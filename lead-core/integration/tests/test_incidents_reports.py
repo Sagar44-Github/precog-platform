@@ -71,7 +71,7 @@ def test_incident_notes_status_and_audit_survive_session_archive(logged_in, worl
 
 def test_report_calculates_session_only_forecast_metrics(logged_in, world):
     forecast = copy.deepcopy(world.forecasts()[0])
-    world.resolve_forecast(forecast["forecast_id"], "hit", {"attempted_host": "server-b", "rank_hit": 1, "blocked": False})
+    world.resolve_forecast(forecast["forecast_id"], "hit", {"attempted_host": "server-b", "rank_hit": 1, "blocked": False, "shadowed": False})
 
     index = logged_in.get("/api/x/reports")
     assert index.status_code == 200

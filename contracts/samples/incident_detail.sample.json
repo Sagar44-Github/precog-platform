@@ -9,15 +9,40 @@
   "status": "open",
   "severity": "HIGH",
   "alert_count": 1,
-  "hosts": ["host-a"],
-  "techniques": [{"technique_id": "T1078", "technique_name": "Valid Accounts"}],
-  "alerts": [{
-    "event_id": "evt-demo-001", "ts": "2026-10-03T10:00:01Z", "host": "host-a", "packet_id": null,
-    "anomaly": true, "risk_score": 90, "severity": "HIGH", "explanation": "Simulated access event.",
-    "technique_id": "T1078", "technique_name": "Valid Accounts", "source": "scripted"
-  }],
+  "hosts": [
+    "host-a"
+  ],
+  "techniques": [
+    {
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts"
+    }
+  ],
+  "alerts": [
+    {
+      "event_id": "evt-demo-001",
+      "ts": "2026-10-03T10:00:01Z",
+      "host": "host-a",
+      "packet_id": null,
+      "anomaly": true,
+      "risk_score": 90,
+      "severity": "HIGH",
+      "explanation": "Simulated access event.",
+      "technique_id": "T1078",
+      "technique_name": "Valid Accounts",
+      "source": "scripted"
+    }
+  ],
   "forecasts": [],
   "actions": [],
-  "timeline": [{"kind": "detection", "ts": "2026-10-03T10:00:01Z", "label": "HIGH alert on host-a", "ref_id": "evt-demo-001", "host": "host-a"}],
+  "timeline": [
+    {
+      "kind": "detection",
+      "ts": "2026-10-03T10:00:01Z",
+      "label": "HIGH alert on host-a",
+      "ref_id": "evt-demo-001",
+      "host": "host-a"
+    }
+  ],
   "notes": []
 }

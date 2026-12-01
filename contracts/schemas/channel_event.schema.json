@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://precog.local/contracts/channel_event.schema.json",
+  "title": "Channel event",
+  "description": "One event observed or emitted on a deception channel.",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^ch-[0-9]{6}$"
+    },
+    "ts": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "attacker_to_target",
+        "target_to_attacker"
+      ]
+    },
+    "route": {
+      "type": "string",
+      "enum": [
+        "real",
+        "decoy"
+      ]
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "opened",
+        "command",
+        "reply",
+        "exfil",
+        "shadowed",
+        "cut"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "ciphertext_len": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "entropy": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 8
+    },
+    "file": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "event_id",
+    "ts",
+    "session_id",
+    "host",
+    "direction",
+    "route",
+    "seq",
+    "kind",
+    "text",
+    "ciphertext_len",
+    "entropy",
+    "file"
+  ],
+  "additionalProperties": false
+}

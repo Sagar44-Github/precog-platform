@@ -129,7 +129,7 @@ def test_a_move_outside_the_top_three_is_a_miss(rig):
 def test_a_predicted_move_that_was_blocked_is_a_blocked_hit(rig):
     compromise(rig)
     rig.engine.on_attempt("host-a", "server-b", True)
-    assert rig.world.forecasts()[0]["outcome"] == {"attempted_host": "server-b", "rank_hit": 1, "blocked": True}
+    assert rig.world.forecasts()[0]["outcome"] == {"attempted_host": "server-b", "rank_hit": 1, "blocked": True, "shadowed": False}
 
 
 def test_an_attempt_with_no_pending_forecast_is_ignored(rig):

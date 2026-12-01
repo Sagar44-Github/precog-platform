@@ -73,7 +73,7 @@ def test_a_new_forecast_supersedes_the_pending_one(w):
 
 def test_resolving_a_forecast_records_the_outcome(w):
     w.set_forecast(sample("forecast"))
-    w.resolve_forecast("fc-000001", "hit", {"attempted_host": "server-b", "rank_hit": 1, "blocked": True})
+    w.resolve_forecast("fc-000001", "hit", {"attempted_host": "server-b", "rank_hit": 1, "blocked": True, "shadowed": False})
     assert w.current_forecast() is None
     resolved = w.forecasts(status="hit")[0]
     assert resolved["outcome"]["blocked"] is True
@@ -81,7 +81,7 @@ def test_resolving_a_forecast_records_the_outcome(w):
 
 def test_resolving_an_unknown_forecast_is_an_error(w):
     with pytest.raises(KeyError):
-        w.resolve_forecast("fc-999999", "hit", {"attempted_host": "x", "rank_hit": 1, "blocked": False})
+        w.resolve_forecast("fc-999999", "hit", {"attempted_host": "x", "rank_hit": 1, "blocked": False, "shadowed": False})
 
 
 def test_resolve_needs_hit_or_miss(w):
@@ -158,3 +158,39 @@ def test_many_threads_writing_at_once_do_not_lose_updates():
         t.join()
     assert w.version == 500
     assert len(w.alerts(limit=10_000)) == MAX_ALERTS
+
+
+def test_channel_writes_are_validated_versioned_and_bounded(w):
+    event = {
+        "event_id": "ch-000001", "ts": "2026-12-01T09:30:00Z", "session_id": "ses-000001",
+        "host": "server-b", "direction": "target_to_attacker", "route": "decoy", "seq": 1,
+        "kind": "reply", "text": "SSH-2.0-OpenSSH_8.9p1", "ciphertext_len": 24,
+        "entropy": 4.2, "file": None,
+    }
+    assert w.add_channel_event(event) == 1
+    events, last_id = w.channel_events()
+    assert events == [event] and last_id == 1
+    bad = dict(event, event_id="wrong-id")
+    with pytest.raises(ContractError):
+        w.add_channel_event(bad)
+    assert w.version == 1
+
+
+def test_channel_state_is_in_changed_snapshots_and_reset_clears_it(w):
+    w.set_channel({"state": "shadowed", "session_id": "ses-000001", "route": "decoy"})
+    assert w.snapshot()["channel"]["state"] == "shadowed"
+    w.add_channel_event({
+        "event_id": "ch-000001", "ts": "2026-12-01T09:30:00Z", "session_id": "ses-000001",
+        "host": "server-b", "direction": "attacker_to_target", "route": "decoy", "seq": 1,
+        "kind": "command", "text": "whoami", "ciphertext_len": 16, "entropy": 3.8, "file": None,
+    })
+    w.reset()
+    assert w.channel() == {"state": "none", "session_id": None, "route": None}
+    assert w.channel_events() == ([], 0)
+
+
+def test_legacy_full_state_defaults_missing_channel(w):
+    state = sample("world_state")
+    state.pop("channel")
+    w.load_full_state(state)
+    assert w.channel() == {"state": "none", "session_id": None, "route": None}

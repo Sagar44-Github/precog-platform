@@ -74,7 +74,7 @@ def test_golden_path_lateral_spread_quiet_scan_and_repeat_determinism(logged_in,
     proposal = logged_in.post('/api/x/containment/propose', json={
         'target_host': 'server-b', 'forecast_id': forecast['forecast_id'], 'requested_by': 'console',
     }).get_json()
-    confirmed = logged_in.post('/api/x/containment/confirm', json={'action_id': proposal['action_id']})
+    confirmed = logged_in.post('/api/x/containment/confirm', json={'action_id': proposal['action_id'], 'confirm_token': proposal['confirm_token']})
     assert confirmed.status_code == 200 and confirmed.get_json()['status'] == 'executed'
     final = poll(logged_in, lambda state: state['replay']['state'] == 'finished')
     cases = incidents(logged_in)

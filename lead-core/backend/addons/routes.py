@@ -131,6 +131,15 @@ def _text(data, key, required=True):
 def _out(contract_name, data):
     """Check data we are about to send against its contract (when checking is switched on)."""
     ctx = _ctx()
+    if contract_name == "containment_action" and isinstance(data, dict):
+        data = dict(data)
+        defaults = {
+            "target_hosts": [data["target_host"]] if data.get("target_host") else [],
+            "operation": "contain", "playbook": None, "related_action_id": None,
+            "session_id": None, "previous_states": [], "mode": "contain", "confirm_token": None,
+        }
+        for key, value in defaults.items():
+            data.setdefault(key, value)
     
     if ctx["contracts"] is not None:
         try:
@@ -139,6 +148,19 @@ def _out(contract_name, data):
             current_app.logger.error("Contract violation: %s", exc)
             raise ApiError("contract_violation", str(exc), 500)
     return data
+
+
+def _signed_action(ctx, action, mode="contain"):
+    action = dict(action)
+    action.setdefault("mode", mode)
+    action["confirm_token"] = None
+    action = _out("containment_action", action)
+    ctx["world"].upsert_action(action)
+    stored = ctx["world"].get_action(action["action_id"])
+    token = ctx["signer"].issue(action["action_id"], action["target_host"], action["mode"])
+    response = dict(stored)
+    response["confirm_token"] = token
+    return response
 
 
 @bp.errorhandler(Exception)
@@ -564,20 +586,32 @@ def containment_propose():
     target = _text(data, "target_host")
     forecast_id = _text(data, "forecast_id", required=False)
     requested_by = data.get("requested_by", "console")
+    mode = data.get("mode", "contain")
     
     if requested_by not in REQUESTERS:
         raise ApiError("bad_request", "'requested_by' must be 'console' or 'mobile'.", 400)
+    if mode not in ("contain", "shadow", "cut"):
+        raise ApiError("bad_request", "'mode' must be 'contain', 'shadow', or 'cut'.", 400)
     action = ctx["hooks"].require("containment").propose(ctx["world"], target, forecast_id, requested_by)
-    
-    return jsonify(_out("containment_action", action))
+    return jsonify(_out("containment_action", _signed_action(ctx, action, mode)))
 
 
 @bp.post("/containment/confirm")
 @auth.role_required("analyst")
 def containment_confirm():
     ctx = _ctx()
-    action = ctx["hooks"].require("containment").confirm(ctx["world"], _text(_body(), "action_id"))
-    
+    data = _body()
+    action_id = _text(data, "action_id")
+    confirm_token = _text(data, "confirm_token")
+    stored = ctx["world"].get_action(action_id)
+    if stored is None:
+        raise ApiError("not_found", "No containment action with id %s." % action_id, 404)
+    mode = stored.get("mode", "contain")
+    ctx["signer"].verify(confirm_token, action_id, stored["target_host"], mode)
+    action = ctx["hooks"].require("containment").confirm(ctx["world"], action_id)
+    action = dict(action)
+    action.setdefault("mode", mode)
+    ctx["world"].upsert_action(action)
     return jsonify(_out("containment_action", action))
 
 
@@ -593,6 +627,27 @@ def containment_cancel():
 @auth.json_login_required
 def containment_actions():
     return jsonify(_ctx()["world"].actions())
+
+
+@bp.get("/channel/feed")
+@auth.json_login_required
+def channel_feed():
+    raw_since = request.args.get("since", "0")
+    if not re.fullmatch(r"[0-9]+", raw_since):
+        raise ApiError("bad_request", "'since' must be a whole number.", 400)
+    events, last_id = _ctx()["world"].channel_events(int(raw_since))
+    return jsonify({"events": events, "last_id": last_id})
+
+
+@bp.get("/channel/status")
+@auth.json_login_required
+def channel_status():
+    ctx = _ctx()
+    result = ctx["world"].channel()
+    channel_hook = ctx["hooks"].get("channel")
+    if channel_hook is not None:
+        result["telemetry"] = channel_hook.telemetry()
+    return jsonify(result)
 
 
 # ---------- governed response playbooks (all actions remain simulated) ----------
@@ -1579,6 +1634,26 @@ def audit_entries():
     page, next_cursor = _page_window(rows, limit, request.args.get("cursor", ""))
     return jsonify(_out("audit_page", {"items": page, "total": total, "next_cursor": next_cursor, "limit": limit, "filters": filters}))
 
+
+@bp.get("/audit/verify")
+@auth.json_login_required
+def audit_verify():
+    events = _ctx()["hooks"].get("events")
+    verify = getattr(events, "verify_audit", None) if events is not None else None
+    if verify is None:
+        raise ApiError("not_built", "Audit verification has not been built yet.", 501)
+    result = verify()
+    if isinstance(result, dict):
+        payload = {
+            "ok": bool(result.get("ok")),
+            "broken_index": result.get("broken_index"),
+            "entries": result.get("entries", 0),
+        }
+    else:
+        ok, broken_index, entries = result
+        payload = {"ok": bool(ok), "broken_index": broken_index, "entries": entries}
+    return jsonify(payload)
+
 def _find_incident(incident_id):
     return next((item for item in _incident_records(_ctx()) if item["incident_id"] == incident_id), None)
 
@@ -1729,16 +1804,17 @@ def containment_playbook_propose():
         targets = [host_id for host_id in targets if host_by_id.get(host_id, {}).get("state") != "contained"]
 
     action = ctx["hooks"].require("containment").propose_many(ctx["world"], targets, forecast_id, "console", playbook)
-    return jsonify(_out("containment_action", action))
+    return jsonify(_out("containment_action", _signed_action(ctx, action, "contain")))
 
 @bp.post("/containment/release/propose")
 @auth.demo_role_required("admin")
 def containment_release_propose():
+    ctx = _ctx()
     data = _body()
-    action = _ctx()["hooks"].require("containment").propose_release(
-        _ctx()["world"], _text(data, "containment_action_id"), "console"
+    action = ctx["hooks"].require("containment").propose_release(
+        ctx["world"], _text(data, "containment_action_id"), "console"
     )
-    return jsonify(_out("containment_action", action))
+    return jsonify(_out("containment_action", _signed_action(ctx, action, "contain")))
 
 def _session_comparison_item(record):
     alerts = record.get("alerts", [])

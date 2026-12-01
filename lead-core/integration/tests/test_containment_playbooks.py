@@ -36,7 +36,7 @@ def test_top_three_playbook_resolves_targets_and_keeps_confirmation_required(log
     assert action["status"] == "pending_confirmation"
     assert graph.host_state("server-b") == "normal"
 
-    confirmed = logged_in.post("/api/x/containment/confirm", json={"action_id": action["action_id"]})
+    confirmed = logged_in.post("/api/x/containment/confirm", json={"action_id": action["action_id"], "confirm_token": action["confirm_token"]})
     assert confirmed.status_code == 200
     assert [graph.host_state(host) for host in action["target_hosts"]] == ["contained"] * 3
     assert world.get_action(action["action_id"])["operation"] == "contain"
@@ -61,7 +61,7 @@ def test_release_is_separate_two_step_admin_action_and_appears_in_history(logged
     assert release["operation"] == "release" and release["status"] == "pending_confirmation"
     assert graph.host_state("server-b") == "contained"
 
-    done = logged_in.post("/api/x/containment/confirm", json={"action_id": release["action_id"]})
+    done = logged_in.post("/api/x/containment/confirm", json={"action_id": release["action_id"], "confirm_token": release["confirm_token"]})
     assert done.status_code == 200 and done.get_json()["operation"] == "release"
     assert graph.host_state("server-b") == "normal"
     actions = logged_in.get("/api/x/containment/actions?include_archived=1").get_json()

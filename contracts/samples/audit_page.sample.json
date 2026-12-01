@@ -1,7 +1,22 @@
 {
-  "items": [{"ts": "2026-10-03T10:00:01Z", "type": "workspace", "ref_id": "demo-6", "summary": "admin (admin): activated workspace demo-6."}],
+  "items": [
+    {
+      "ts": "2026-10-03T10:00:01Z",
+      "type": "workspace",
+      "ref_id": "demo-6",
+      "summary": "admin (admin): activated workspace demo-6.",
+      "prev_hash": "GENESIS",
+      "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  ],
   "total": 1,
   "next_cursor": null,
   "limit": 50,
-  "filters": {"type": "workspace", "ref_id": "", "q": "", "from": "", "to": ""}
+  "filters": {
+    "type": "workspace",
+    "ref_id": "",
+    "q": "",
+    "from": "",
+    "to": ""
+  }
 }

@@ -10,6 +10,7 @@ from collections import deque
 from datetime import datetime, timezone
 
 MAX_ALERTS = 200
+MAX_CHANNEL_EVENTS = 200
 
 MAX_SESSIONS = 20
 MAX_TIME_TRAVEL_SNAPSHOTS = 200
@@ -31,6 +32,10 @@ def _empty_metrics():
     }
 
 
+def _empty_channel():
+    return {"state": "none", "session_id": None, "route": None}
+
+
 class WorldState:
     def __init__(self, contracts=None):
         """contracts: an addons.contracts.Contracts object, or None to skip checking."""
@@ -38,6 +43,8 @@ class WorldState:
         self._lock = threading.RLock()
         self._contracts = contracts
         self._history = deque(maxlen=MAX_TIME_TRAVEL_SNAPSHOTS)
+        self._channel_events = deque(maxlen=MAX_CHANNEL_EVENTS)
+        self._channel_last_id = 0
 
         self.version = 0
         self._reset_locked()
@@ -89,6 +96,9 @@ class WorldState:
         self._metrics = _empty_metrics()
 
         self._session = None
+        self._channel = _empty_channel()
+        self._channel_events.clear()
+        self._channel_last_id = 0
 
     # ---------- reading ----------
     def snapshot(self, since=None):
@@ -102,6 +112,7 @@ class WorldState:
                 "version": self.version, "changed": True, "graph": self._graph,
                 "alerts": self._alerts, "forecast": self._current_forecast_locked(),
                 "actions": self._actions, "replay": self._replay, "metrics": self._metrics,
+                "channel": self._channel,
             })
 
     def _current_forecast_locked(self):
@@ -115,6 +126,15 @@ class WorldState:
 
         with self._lock:
             return copy.deepcopy(self._graph)
+
+    def channel(self):
+        with self._lock:
+            return copy.deepcopy(self._channel)
+
+    def channel_events(self, since=0):
+        with self._lock:
+            events = [event for event in self._channel_events if int(event["event_id"][-6:]) > since]
+            return copy.deepcopy(events), self._channel_last_id
 
     def host_state_history(self, host_id):
         with self._lock:
@@ -264,6 +284,32 @@ class WorldState:
                 del self._session_alerts[:-MAX_ALERTS]
             return self._bump()
 
+    def add_channel_event(self, event):
+        with self._lock:
+            event = copy.deepcopy(event)
+            self._check("channel_event", event)
+            event_id = int(event["event_id"][-6:])
+            self._channel_events.append(event)
+            self._channel_last_id = max(self._channel_last_id, event_id)
+            return self._bump()
+
+    def set_channel(self, channel):
+        with self._lock:
+            self._validate_channel(channel)
+            self._channel = copy.deepcopy(channel)
+            return self._bump()
+
+    @staticmethod
+    def _validate_channel(channel):
+        if not isinstance(channel, dict) or set(channel) != {"state", "session_id", "route"}:
+            raise ValueError("channel must contain state, session_id, and route")
+        if channel["state"] not in ("none", "open", "shadowed", "cut"):
+            raise ValueError("channel state is invalid")
+        if channel["session_id"] is not None and (not isinstance(channel["session_id"], str) or not channel["session_id"]):
+            raise ValueError("channel session_id must be text or null")
+        if channel["route"] not in ("real", "decoy", None):
+            raise ValueError("channel route is invalid")
+
     def set_forecast(self, forecast):
         """Store a new forecast. An older pending forecast becomes 'superseded'."""
         with self._lock:
@@ -282,6 +328,9 @@ class WorldState:
         """status is 'hit' or 'miss'. outcome follows the forecast contract."""
         if status not in ("hit", "miss"):
             raise ValueError("status must be 'hit' or 'miss'")
+        if outcome is not None:
+            outcome = copy.deepcopy(outcome)
+            outcome.setdefault("shadowed", False)
         with self._lock:
             for forecast in self._forecasts:
                 if forecast["forecast_id"] == forecast_id:
@@ -296,6 +345,14 @@ class WorldState:
             action = copy.deepcopy(action)
             if self._session is not None:
                 action.setdefault("session_id", self._session.get("session_id"))
+            action.setdefault("target_hosts", [action.get("target_host")] if action.get("target_host") else [])
+            action.setdefault("operation", "contain")
+            action.setdefault("playbook", None)
+            action.setdefault("related_action_id", None)
+            action.setdefault("session_id", None)
+            action.setdefault("previous_states", [])
+            action.setdefault("mode", "contain")
+            action["confirm_token"] = None
             self._check("containment_action", action)
             for index, existing in enumerate(self._actions):
                 if existing["action_id"] == action["action_id"]:
@@ -318,6 +375,9 @@ class WorldState:
     def set_session(self, record):
         with self._lock:
             prior_id = self._session.get("session_id") if self._session else None
+            record = copy.deepcopy(record)
+            record.setdefault("alerts", copy.deepcopy(self._alerts))
+            record.setdefault("engagement", None)
             self._session = copy.deepcopy(self._check("session_record", record))
             if prior_id != record["session_id"]:
                 self._session_alerts = copy.deepcopy(record.get("alerts", self._alerts))
@@ -360,7 +420,10 @@ class WorldState:
     def load_full_state(self, state):
         """Replace the whole picture at once (used by sample mode). state is a world_state dict."""
         with self._lock:
+            state = copy.deepcopy(state)
+            state.setdefault("channel", _empty_channel())
             self._check("world_state", state)
+            self._validate_channel(state["channel"])
             self._graph = copy.deepcopy(state["graph"])
             self._alerts = copy.deepcopy(state["alerts"])
             forecast = state.get("forecast")
@@ -368,6 +431,7 @@ class WorldState:
             self._actions = copy.deepcopy(state["actions"])
             self._replay = copy.deepcopy(state["replay"])
             self._metrics = copy.deepcopy(state["metrics"])
+            self._channel = copy.deepcopy(state["channel"])
             return self._bump()
 
     def capture_replay_state(self):

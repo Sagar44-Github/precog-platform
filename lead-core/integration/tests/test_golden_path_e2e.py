@@ -74,14 +74,15 @@ def test_the_golden_path_with_containment(logged_in, stack):
     propose = logged_in.post("/api/x/containment/propose", json={"target_host": "server-b", "forecast_id": forecast["forecast_id"], "requested_by": "mobile"})
     assert propose.status_code == 200 and propose.get_json()["status"] == "pending_confirmation"
     assert logged_in.get("/api/x/graph").get_json()["hosts"][2]["state"] == "normal"              # nothing changed yet
-    confirm = logged_in.post("/api/x/containment/confirm", json={"action_id": propose.get_json()["action_id"]})
+    proposed_action = propose.get_json()
+    confirm = logged_in.post("/api/x/containment/confirm", json={"action_id": proposed_action["action_id"], "confirm_token": proposed_action["confirm_token"]})
     assert confirm.status_code == 200 and confirm.get_json()["status"] == "executed"
     final = poll(logged_in, lambda s: s["replay"]["state"] == "finished")
     hosts = {h["host_id"]: h["state"] for h in final["graph"]["hosts"]}
     assert hosts["server-b"] == "contained" and final["graph"]["compromised_path"] == ["host-a"]
     assert any("was blocked" in a["explanation"] and "Web Server B" in a["explanation"] for a in final["alerts"])
     resolved = [f for f in logged_in.get("/api/x/forecasts").get_json() if f["status"] == "hit"]
-    assert len(resolved) == 1 and resolved[0]["outcome"] == {"attempted_host": "server-b", "rank_hit": 1, "blocked": True}
+    assert len(resolved) == 1 and resolved[0]["outcome"] == {"attempted_host": "server-b", "rank_hit": 1, "blocked": True, "shadowed": False}
     metrics = logged_in.get("/api/x/metrics/precog").get_json()
     assert (metrics["forecasts_resolved"], metrics["hits"], metrics["hit_rate"], metrics["precision_at_1"], metrics["containment_success_rate"]) == (1, 1, 1.0, 1.0, 1.0)
     poll(logged_in, lambda s: any("ended early" in (a["result"] or "") for a in s["actions"]), timeout=5)       # the re-evaluation watcher checks every 0.1 s
@@ -103,7 +104,7 @@ def test_the_golden_path_without_containment_lets_the_attacker_through_and_forec
 def test_the_audit_log_has_detections_forecasts_and_containments(logged_in, stack):
     state = start(logged_in)
     action = logged_in.post("/api/x/containment/propose", json={"target_host": "server-b", "forecast_id": state["forecast"]["forecast_id"], "requested_by": "console"}).get_json()
-    logged_in.post("/api/x/containment/confirm", json={"action_id": action["action_id"]})
+    logged_in.post("/api/x/containment/confirm", json={"action_id": action["action_id"], "confirm_token": action["confirm_token"]})
     poll(logged_in, lambda s: s["replay"]["state"] == "finished")
     lines = [json.loads(l) for l in (REPO / "lead-core" / "backend" / "data" / "audit" / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {"detection", "forecast", "containment"} <= {l["type"] for l in lines}
@@ -128,7 +129,7 @@ def test_timing_budgets_hold(logged_in, stack):
     poll(logged_in, lambda s: s["replay"]["state"] == "waiting_for_decision")
     action = logged_in.post("/api/x/containment/propose", json={"target_host": "server-b", "forecast_id": None, "requested_by": "mobile"}).get_json()
     began = time.monotonic()
-    logged_in.post("/api/x/containment/confirm", json={"action_id": action["action_id"]})
+    logged_in.post("/api/x/containment/confirm", json={"action_id": action["action_id"], "confirm_token": action["confirm_token"]})
     poll(logged_in, lambda s: any(a["status"] == "executed" for a in s["actions"]))
     assert time.monotonic() - began < 1.0
     logged_in.post("/api/x/replay/restart")

@@ -67,7 +67,7 @@ class Run:
         self.check("Contain asks for confirmation first", status == 200 and action["status"] == "pending_confirmation")
         self.check("nothing changed before confirmation", self.get("/api/x/graph")["hosts"][2]["state"] == "normal")
         t1 = time.monotonic()
-        status, action = self.post("/api/x/containment/confirm", {"action_id": action["action_id"]})
+        status, action = self.post("/api/x/containment/confirm", {"action_id": action["action_id"], "confirm_token": action["confirm_token"]})
         self.check("confirmation executes the containment", status == 200 and action["status"] == "executed")
         final = self.wait(lambda s: s["replay"]["state"] == "finished")
         if not self.check("replay finishes by itself after the decision", final is not None):
