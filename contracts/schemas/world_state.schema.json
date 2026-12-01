@@ -42,6 +42,39 @@
     },
     "metrics": {
       "$ref": "https://precog.local/contracts/session_metrics.schema.json"
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "session_id",
+        "route"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "none",
+            "open",
+            "shadowed",
+            "cut"
+          ]
+        },
+        "session_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "route": {
+          "enum": [
+            "real",
+            "decoy",
+            null
+          ]
+        }
+      }
     }
   },
   "required": [
@@ -65,7 +98,8 @@
       "forecast",
       "actions",
       "replay",
-      "metrics"
+      "metrics",
+      "channel"
     ]
   }
 }

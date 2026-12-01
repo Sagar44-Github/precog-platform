@@ -68,7 +68,7 @@ def test_what_if_is_read_only_and_requires_a_compromised_host(logged_in, forecas
 
 def test_archiving_retains_forecast_outcome_and_explanation_for_ledger(logged_in, world):
     forecast = copy.deepcopy(world.forecasts()[0])
-    world.resolve_forecast(forecast["forecast_id"], "hit", {"attempted_host": "server-b", "rank_hit": 1, "blocked": False})
+    world.resolve_forecast(forecast["forecast_id"], "hit", {"attempted_host": "server-b", "rank_hit": 1, "blocked": False, "shadowed": False})
     world.archive_session()
     world.reset()
 
@@ -103,7 +103,7 @@ def test_analytics_separates_held_out_evaluation_from_session_counters(logged_in
 
 def test_analytics_updates_session_tally_using_captured_baseline_rankings(logged_in, world):
     forecast = world.forecasts()[0]
-    world.resolve_forecast(forecast["forecast_id"], "miss", {"attempted_host": "file-server", "rank_hit": 2, "blocked": False})
+    world.resolve_forecast(forecast["forecast_id"], "miss", {"attempted_host": "file-server", "rank_hit": 2, "blocked": False, "shadowed": False})
     tally = logged_in.get("/api/x/analytics").get_json()["live_tally"]
     assert tally["forecasts_resolved"] == 1
     assert tally["model"]["rank1_hits"] == 0

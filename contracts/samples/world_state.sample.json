@@ -37,7 +37,7 @@
         "host_id": "domain-controller",
         "name": "Domain Controller",
         "zone": "internal",
-        "state": "normal"
+        "state": "shadowed"
       }
     ],
     "edges": [
@@ -110,13 +110,43 @@
     "status": "pending",
     "outcome": null,
     "explanation": {
-      "model": { "name": "markov", "alpha": 0.01 },
+      "model": {
+        "name": "markov",
+        "alpha": 0.01
+      },
       "technique_hint_source": "repo",
       "candidate_count": 3,
       "candidate_set": [
-        { "host_id": "server-b", "transition_count": 81, "model_probability": 0.447495, "model_rank": 1, "rule_based_probability": 0.42, "rule_based_rank": 1, "uniform_probability": 0.333333, "uniform_rank": 3 },
-        { "host_id": "file-server", "transition_count": 71, "model_probability": 0.392255, "model_rank": 2, "rule_based_probability": 0.35, "rule_based_rank": 2, "uniform_probability": 0.333333, "uniform_rank": 1 },
-        { "host_id": "host-b", "transition_count": 29, "model_probability": 0.160250, "model_rank": 3, "rule_based_probability": 0.23, "rule_based_rank": 3, "uniform_probability": 0.333333, "uniform_rank": 2 }
+        {
+          "host_id": "server-b",
+          "transition_count": 81,
+          "model_probability": 0.447495,
+          "model_rank": 1,
+          "rule_based_probability": 0.42,
+          "rule_based_rank": 1,
+          "uniform_probability": 0.333333,
+          "uniform_rank": 3
+        },
+        {
+          "host_id": "file-server",
+          "transition_count": 71,
+          "model_probability": 0.392255,
+          "model_rank": 2,
+          "rule_based_probability": 0.35,
+          "rule_based_rank": 2,
+          "uniform_probability": 0.333333,
+          "uniform_rank": 1
+        },
+        {
+          "host_id": "host-b",
+          "transition_count": 29,
+          "model_probability": 0.16025,
+          "model_rank": 3,
+          "rule_based_probability": 0.23,
+          "rule_based_rank": 3,
+          "uniform_probability": 0.333333,
+          "uniform_rank": 2
+        }
       ]
     }
   },
@@ -129,7 +159,17 @@
       "status": "pending_confirmation",
       "proposed_at": "2026-10-03T10:00:05Z",
       "confirmed_at": null,
-      "result": null
+      "result": null,
+      "target_hosts": [
+        "server-b"
+      ],
+      "operation": "contain",
+      "playbook": null,
+      "related_action_id": null,
+      "session_id": null,
+      "previous_states": [],
+      "mode": "contain",
+      "confirm_token": null
     }
   ],
   "replay": {
@@ -146,5 +186,10 @@
     "precision_at_3": null,
     "calibration_bins": [],
     "containment_success_rate": null
+  },
+  "channel": {
+    "state": "none",
+    "session_id": null,
+    "route": null
   }
 }

@@ -137,8 +137,9 @@ def test_streaming_labels_incidents_forecasts_and_confirmed_counterfactual(activ
         "target_host": next_attempt[2], "forecast_id": forecast["forecast_id"], "requested_by": "console",
     })
     assert proposal.status_code == 200, proposal.get_data(as_text=True)
-    action_id = proposal.get_json()["action_id"]
-    confirmed = client.post("/api/x/containment/confirm", json={"action_id": action_id})
+    proposed_action = proposal.get_json()
+    action_id = proposed_action["action_id"]
+    confirmed = client.post("/api/x/containment/confirm", json={"action_id": action_id, "confirm_token": proposed_action["confirm_token"]})
     assert confirmed.status_code == 200, confirmed.get_data(as_text=True)
     service._worker.join(30)
     assert not service._worker.is_alive()
@@ -209,7 +210,8 @@ def test_recorded_whatif_playbook_and_action_use_the_same_counterfactual_rule(ac
         "target_host": target, "forecast_id": forecast["forecast_id"], "requested_by": "console",
     })
     assert proposed.status_code == 200, proposed.get_data(as_text=True)
-    confirmed = client.post("/api/x/containment/confirm", json={"action_id": proposed.get_json()["action_id"]})
+    proposed_action = proposed.get_json()
+    confirmed = client.post("/api/x/containment/confirm", json={"action_id": proposed_action["action_id"], "confirm_token": proposed_action["confirm_token"]})
     assert confirmed.status_code == 200, confirmed.get_data(as_text=True)
     assert "simulated what-if on recorded data" in confirmed.get_json()["result"]
 

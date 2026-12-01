@@ -18,13 +18,22 @@
     "summary": {
       "type": "string",
       "minLength": 1
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "contain",
+        "shadow",
+        "cut"
+      ]
     }
   },
   "required": [
     "action_id",
     "attack_progressed",
     "chain_ended_early",
-    "summary"
+    "summary",
+    "mode"
   ],
   "additionalProperties": false
 }

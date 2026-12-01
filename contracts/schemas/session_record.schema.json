@@ -44,6 +44,41 @@
       "items": {
         "$ref": "https://precog.local/contracts/security_event.schema.json"
       }
+    },
+    "engagement": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "shadow_started_at",
+        "commands_after_shadow",
+        "engagement_seconds",
+        "honeytokens_taken"
+      ],
+      "properties": {
+        "shadow_started_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commands_after_shadow": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "engagement_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "honeytokens_taken": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -52,7 +87,9 @@
     "started_at",
     "ended_at",
     "forecasts",
-    "actions"
+    "actions",
+    "alerts",
+    "engagement"
   ],
   "additionalProperties": false
 }

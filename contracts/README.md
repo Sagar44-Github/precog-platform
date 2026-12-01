@@ -19,7 +19,7 @@ Each role builds and tests against these files, so nobody waits for anybody.
 
 `data/hosts.json` is the one list of demo hosts (id, name, zone, network address). Every role reads it. Only LEAD-CORE changes it.
 
-## The original twelve core contracts
+## The thirteen core contracts
 
 | Contract | What it describes | Who produces it | Who reads it |
 |---|---|---|---|
@@ -35,6 +35,7 @@ Each role builds and tests against these files, so nobody waits for anybody.
 | `session_record` | One whole session | LEAD-CORE | history screen |
 | `detection_report` | Offline CICIDS2017 results | DETECT | web apps |
 | `world_state` | What a polling client receives | LEAD-CORE | web apps |
+| `channel_event` | One event on a real or decoy encrypted channel | GRAPH | DETECT, web apps |
 
 The contract directory also contains the Phase B/C contracts. The current checker validates each schema/sample pair automatically. Phase D1 adds these dataset-pack contracts:
 
@@ -64,6 +65,7 @@ Each role's Python package has a `register(ctx)` function. Inside it you hand ov
 | `precog` | LEAD-CORE | `reset()`, `on_compromise(host)`, `on_attempt(from_host, to_host, blocked)` |
 | `containment` | VIZ | `propose(world, target_host, forecast_id, requested_by)`, `confirm(world, action_id)`, `cancel(world, action_id)` |
 | `push` | VIZ | `register(token)` |
+| `channel` | GRAPH | `open_session(...)`, `shadow(host)`, `cut(host)`, `status()`, `telemetry()` |
 
 `ctx` gives you `ctx.world` (the shared state), `ctx.hooks`, `ctx.config`, `ctx.contracts` and `ctx.nids`.
 Raise `addons.errors.HookError(code, message, status)` to send a clean error to the web app.

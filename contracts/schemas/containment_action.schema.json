@@ -17,31 +17,67 @@
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "operation": {
       "type": "string",
-      "enum": ["contain", "release"]
+      "enum": [
+        "contain",
+        "release"
+      ]
     },
     "playbook": {
-      "type": ["string", "null"],
-      "enum": ["host", "zone", "predicted_path", "top_three", "release", null]
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "host",
+        "zone",
+        "predicted_path",
+        "top_three",
+        "release",
+        null
+      ]
     },
     "related_action_id": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "session_id": {
-      "type": ["string", "null"]
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "previous_states": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "host_id": { "type": "string", "minLength": 1 },
-          "state": { "type": "string", "enum": ["normal", "compromised"] }
+          "host_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "shadowed",
+              "compromised",
+              "contained"
+            ]
+          }
         },
-        "required": ["host_id", "state"],
+        "required": [
+          "host_id",
+          "state"
+        ],
         "additionalProperties": false
       }
     },
@@ -84,17 +120,39 @@
         "string",
         "null"
       ]
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "contain",
+        "shadow",
+        "cut"
+      ]
+    },
+    "confirm_token": {
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [
     "action_id",
     "target_host",
+    "target_hosts",
+    "operation",
+    "playbook",
+    "related_action_id",
+    "session_id",
+    "previous_states",
     "forecast_id",
     "requested_by",
     "status",
     "proposed_at",
     "confirmed_at",
-    "result"
+    "result",
+    "mode",
+    "confirm_token"
   ],
   "additionalProperties": false
 }

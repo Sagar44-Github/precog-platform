@@ -1,0 +1,14 @@
+{
+  "event_id": "ch-000001",
+  "ts": "2026-12-01T09:30:00Z",
+  "session_id": "ses-000001",
+  "host": "server-b",
+  "direction": "target_to_attacker",
+  "route": "decoy",
+  "seq": 1,
+  "kind": "reply",
+  "text": "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6",
+  "ciphertext_len": 52,
+  "entropy": 4.31,
+  "file": null
+}

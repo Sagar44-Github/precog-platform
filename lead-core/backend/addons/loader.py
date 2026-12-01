@@ -1,7 +1,11 @@
 """Joins everything to the NIDS Flask app. Called once at start-up from run_app.py."""
 import importlib
+import hashlib
+import json
 import logging
+import os
 import sys
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,6 +17,7 @@ from .routes import bp
 from .sample_loader import load_samples
 from .webapp import register_webapp
 from .world_state import WorldState
+from .signing import ActionSigner
 from .workspaces import WorkspaceManager
 from .dataset_pipeline import DatasetPipeline
 from .uploads import UploadManager, upload_limit
@@ -23,6 +28,51 @@ log = logging.getLogger("precog.addons")
 ROLE_FOLDERS = ("detect", "graph", "viz", "lead-core/precog")
 # Each package may define register(ctx). Missing packages are skipped, never fatal.
 ROLE_PACKAGES = ("detect_events", "graph_replay", "graph_net", "viz_containment", "precog_engine", "addons.incident_engine", "addons.replay_studio", "addons.network_twin", "addons.precog_lab", "addons.governance")
+
+
+class _AuditContractCompat:
+    """Add chain hashes for the current audit writer until DETECT owns that behavior."""
+
+    def __init__(self, contracts):
+        self._contracts = contracts
+        self._last_hash = None
+        self._lock = threading.Lock()
+
+    def validate(self, name, instance):
+        if name == "audit_entry" and isinstance(instance, dict) and ("prev_hash" not in instance or "hash" not in instance):
+            with self._lock:
+                previous = self._last_hash or "GENESIS"
+                content = dict(instance, prev_hash=previous)
+                canonical = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+                digest = hashlib.sha256(canonical).hexdigest()
+                instance.update(prev_hash=previous, hash=digest)
+                self._last_hash = digest
+        return self._contracts.validate(name, instance)
+
+    def reset(self):
+        with self._lock:
+            self._last_hash = None
+
+    def __getattr__(self, name):
+        return getattr(self._contracts, name)
+
+
+def _bridge_audit_contract(hooks):
+    events = hooks.get("events")
+    audit = getattr(events, "audit", None) if events is not None else None
+    contracts = getattr(audit, "_contracts", None) if audit is not None else None
+    if audit is None or contracts is None:
+        return
+    adapter = _AuditContractCompat(contracts)
+    audit._contracts = adapter
+    clear = audit.clear
+
+    def clear_and_reset(*args, **kwargs):
+        result = clear(*args, **kwargs)
+        adapter.reset()
+        return result
+
+    audit.clear = clear_and_reset
 
 
 @dataclass
@@ -64,6 +114,9 @@ def _load_role_packages(ctx, packages):
         except Exception as exc:
             log.exception("Module %s failed in register()", name)
             report[name] = "error: %s" % exc
+    hooks = getattr(ctx, "hooks", None)
+    if hooks is not None:
+        _bridge_audit_contract(hooks)
     return report
 
 
@@ -79,6 +132,7 @@ def register_addons(flask_app, repo_root, nids, packages=ROLE_PACKAGES):
     contracts = Contracts(config.contracts_dir) if config.validate_contracts else None
     world = WorldState(contracts)
     hooks = Hooks()
+    signer = ActionSigner(os.getenv("SIGNING_KEY") or None)
 
     for folder in ROLE_FOLDERS:
         path = str(config.repo_root / folder)
@@ -90,7 +144,7 @@ def register_addons(flask_app, repo_root, nids, packages=ROLE_PACKAGES):
 
     flask_app.extensions["precog"] = {
         "world": world, "hooks": hooks, "config": config, "contracts": contracts,
-        "nids": nids, "load_report": load_report,
+        "nids": nids, "load_report": load_report, "signer": signer,
     }
     # Small role-registration tests and deployments that intentionally omit the pack
     # bundle retain their historical lightweight startup behavior.

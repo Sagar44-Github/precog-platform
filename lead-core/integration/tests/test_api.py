@@ -92,7 +92,7 @@ def test_graph_forecasts_and_filters(logged_in):
 
 
 def test_no_pending_forecast_is_a_clean_404(logged_in, world):
-    world.resolve_forecast("fc-000001", "miss", {"attempted_host": "host-b", "rank_hit": 2, "blocked": False})
+    world.resolve_forecast("fc-000001", "miss", {"attempted_host": "host-b", "rank_hit": 2, "blocked": False, "shadowed": False})
     reply = logged_in.get("/api/x/forecasts/current")
     assert reply.status_code == 404 and err(reply)["code"] == "no_forecast"
 
@@ -134,9 +134,19 @@ def test_containment_two_step_flow_with_a_stand_in(logged_in, hooks, world):
     hooks.register("containment", StandInContainment())
     proposed = logged_in.post("/api/x/containment/propose", json={"target_host": "db-server", "forecast_id": "fc-000001", "requested_by": "mobile"})
     assert proposed.status_code == 200 and proposed.get_json()["status"] == "pending_confirmation"
-    confirmed = logged_in.post("/api/x/containment/confirm", json={"action_id": "act-000009"}).get_json()
+    proposal = proposed.get_json()
+    assert proposal["mode"] == "contain" and proposal["confirm_token"]
+    assert world.get_action("act-000009")["confirm_token"] is None
+    missing = logged_in.post("/api/x/containment/confirm", json={"action_id": "act-000009"})
+    assert missing.status_code == 400
+    confirm_body = {"action_id": "act-000009", "confirm_token": proposal["confirm_token"]}
+    confirmed_reply = logged_in.post("/api/x/containment/confirm", json=confirm_body)
+    confirmed = confirmed_reply.get_json()
     assert confirmed["status"] == "executed"
     assert world.get_action("act-000009")["status"] == "executed"
+    replay = logged_in.post("/api/x/containment/confirm", json=confirm_body)
+    assert replay.status_code == 401
+    assert err(replay)["message"] == "This confirmation was already used."
 
 
 def test_containment_cancel_with_a_stand_in(logged_in, hooks):
@@ -170,7 +180,8 @@ def test_a_module_can_raise_a_clean_error(logged_in, hooks):
             raise HookError("expired", "That action has expired.", 409)
 
     hooks.register("containment", Refuses())
-    reply = logged_in.post("/api/x/containment/confirm", json={"action_id": "act-000001"})
+    proposal = logged_in.post("/api/x/containment/propose", json={"target_host": "server-b"}).get_json()
+    reply = logged_in.post("/api/x/containment/confirm", json={"action_id": proposal["action_id"], "confirm_token": proposal["confirm_token"]})
     assert reply.status_code == 409 and err(reply)["code"] == "expired"
 
 

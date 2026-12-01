@@ -290,6 +290,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   --info: hsl(212 80% 70%);
   --focus-ring: 2px solid var(--accent);
   --state-normal: hsl(0 0% 62%);
+  /* Contrast: #6d8fb8 is 5.80:1 on --surface (#0d0d0d) and 6.27:1 on --bg (#000000). */
+  --state-shadowed: #6d8fb8;
   --state-compromised: hsl(5 72% 65%);
   --state-contained: hsl(164 59% 51%);
   --forecast: hsl(265 78% 75%);
@@ -351,6 +353,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   --error: hsl(5 68% 44%);
   --info: hsl(212 62% 42%);
   --state-normal: hsl(215 12% 42%);
+  /* Contrast: #416584 is 6.14:1 on --surface (#ffffff) and 5.82:1 on --bg (#f7f9fa). */
+  --state-shadowed: #416584;
   --state-compromised: hsl(8 54% 44%);
   --state-contained: hsl(174 58% 31%);
   --forecast: hsl(260 48% 52%);
