@@ -93,13 +93,16 @@ def _rgb_carrier_bytes(img: Image.Image) -> bytes:
 def _load_png_rgb_bytes(raw: bytes) -> tuple[bytes, str]:
     try:
         img = Image.open(io.BytesIO(raw))
-        img.load()
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         return b"", "invalid"
     if img.format != "PNG":
         return b"", "invalid"
     width, height = img.size
     if width < 1 or height < 1 or width * height > MAX_PIXELS:
+        return b"", "invalid"
+    try:
+        img.load()
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         return b"", "invalid"
     return _rgb_carrier_bytes(img), "png"
 

@@ -129,6 +129,8 @@ class ReplayStudio:
                 host_fields = ["host"]
                 if event.get("compromise") is not None and not isinstance(event.get("compromise"), bool):
                     errors.append({"path": event_path + ".compromise", "code": "type", "message": "Compromise must be true or false."})
+            elif kind == "channel_open":
+                host_fields = ["host"]
             elif kind == "attempt":
                 host_fields = ["from_host", "to_host"]
             elif kind == "traffic":

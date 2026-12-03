@@ -102,14 +102,20 @@ def test_pack_validator_rejects_symlinked_contents(tmp_path):
         validate_pack(target, ROOT / "contracts")
 
 
-def test_pack_preserves_four_scenarios_and_label_records():
+def test_pack_preserves_all_shipped_scenarios_and_label_records():
     pack = PackStore(PACK.parent, ROOT / "contracts").open("demo-6")
     files = sorted(path.stem for path in (PACK / "scenarios").glob("*.json"))
     expected = sorted(path.stem for path in (ROOT / "graph/graph_replay/scenarios").glob("*.json"))
-    assert files == expected and len(files) == 4
+    assert files == expected and len(files) == 5
+    assert "golden-path-shadow" in files
     conn = sqlite3.connect(PACK / "pack.sqlite")
     try:
-        assert conn.execute("SELECT COUNT(*) FROM windows").fetchone()[0] == 4
+        assert conn.execute("SELECT COUNT(*) FROM windows").fetchone()[0] == len(expected)
         assert conn.execute("SELECT COUNT(*) FROM labels").fetchone()[0] == pack.manifest["counts"]["labelled_events"]
+        events = conn.execute("SELECT kind, dst, extra_json FROM events WHERE extra_json LIKE '%golden-path-shadow%' ORDER BY event_id").fetchall()
+        channel_rows = [row for row in events if row[0].startswith("channel_")]
+        assert [row[0] for row in channel_rows] == ["channel_open", "channel_command", "channel_command", "channel_command", "channel_command", "channel_command", "channel_close"]
+        assert all(row[1] == "server-b" for row in channel_rows)
+        assert json.loads(channel_rows[1][2])["command"] == "ls /srv/share"
     finally:
         conn.close()

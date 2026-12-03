@@ -20,7 +20,6 @@ _BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+")
 _LONG_HEX = re.compile(r"\b[0-9a-fA-F]{32,}\b")
 _PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)", re.S)
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_HEX_64 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 def scrub(text):
@@ -56,21 +55,34 @@ class AuditLog:
         self._lock = threading.Lock()
         self._last_hash = None
         self._last_size = None
+        self._last_mtime_ns = None
 
     def _read_tail_hash_locked(self):
         if not self.path.is_file():
             return GENESIS_HASH
-        lines = self.path.read_bytes().decode("utf-8", errors="replace").splitlines()
-        for line in reversed(lines):
-            if not line.strip():
-                continue
+        raw_lines = [line for line in self.path.read_bytes().splitlines() if line.strip()]
+        expected_prev = GENESIS_HASH
+        for index, raw_line in enumerate(raw_lines):
             try:
-                entry = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(entry, dict) and isinstance(entry.get("hash"), str) and _HEX_64.fullmatch(entry["hash"]):
-                return entry["hash"]
-        return GENESIS_HASH
+                entry = json.loads(raw_line.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError("Cannot append to a corrupt audit log at entry %d" % index) from exc
+            if not isinstance(entry, dict) or set(entry) != {*HASH_FIELDS, "hash"}:
+                raise ValueError("Cannot append to an invalid audit log at entry %d" % index)
+            if any(not isinstance(entry.get(field), str) or not entry[field] for field in (*HASH_FIELDS, "hash")):
+                raise ValueError("Cannot append to an invalid audit log at entry %d" % index)
+            if entry["type"] not in ENTRY_TYPES or entry["prev_hash"] != expected_prev:
+                raise ValueError("Cannot append to a broken audit chain at entry %d" % index)
+            if self._contracts is not None:
+                try:
+                    self._contracts.validate("audit_entry", entry)
+                except ValueError as exc:
+                    raise ValueError("Cannot append to an invalid audit log at entry %d" % index) from exc
+            expected_hash = compute_entry_hash(entry, expected_prev)
+            if entry["hash"] != expected_hash:
+                raise ValueError("Cannot append to a tampered audit log at entry %d" % index)
+            expected_prev = expected_hash
+        return expected_prev
 
     def record(self, entry_type, ref_id, summary, ts=None):
         if entry_type not in ENTRY_TYPES:
@@ -79,8 +91,9 @@ class AuditLog:
             if not self.path.is_file():
                 prev_hash = GENESIS_HASH
             else:
-                size = self.path.stat().st_size
-                if self._last_hash is not None and self._last_size == size:
+                stat = self.path.stat()
+                if (self._last_hash is not None and self._last_size == stat.st_size
+                        and self._last_mtime_ns == stat.st_mtime_ns):
                     prev_hash = self._last_hash
                 else:
                     prev_hash = self._read_tail_hash_locked()
@@ -98,8 +111,10 @@ class AuditLog:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a", encoding="utf-8") as handle:
                 handle.write(line + "\n")
+            stat = self.path.stat()
             self._last_hash = entry["hash"]
-            self._last_size = self.path.stat().st_size
+            self._last_size = stat.st_size
+            self._last_mtime_ns = stat.st_mtime_ns
         return entry
 
     def read_all(self):
@@ -141,6 +156,8 @@ class AuditLog:
                 return {"ok": False, "broken_index": index, "entries": total}
             if not isinstance(entry, dict):
                 return {"ok": False, "broken_index": index, "entries": total}
+            if set(entry) != {*HASH_FIELDS, "hash"}:
+                return {"ok": False, "broken_index": index, "entries": total}
             for field in (*HASH_FIELDS, "hash"):
                 if not isinstance(entry.get(field), str) or not entry[field]:
                     return {"ok": False, "broken_index": index, "entries": total}
@@ -165,6 +182,7 @@ class AuditLog:
                 self.path.unlink()
             self._last_hash = None
             self._last_size = None
+            self._last_mtime_ns = None
 
 
 def verify_audit(audit_log):

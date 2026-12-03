@@ -79,7 +79,11 @@ class ChannelHook:
             self._telemetry.reset()
             self._session_id = session_id or "ses-channel"
             self._host = host
-            self._tap = Tap(self.world, host, self._session_id, lambda: self._router.session_key() if self._router else None)
+            events = self.hooks.get("events")
+            event_handler = getattr(events, "process_channel_event", None)
+            self._tap = Tap(self.world, host, self._session_id,
+                            lambda: self._router.session_key() if self._router else None,
+                            event_handler=event_handler)
             self._router = ChannelRouter(self._session_id, RealTarget(host),
                                          lambda: Decoy(self._session_id, host, signer=self._signer),
                                          on_frame=self._on_frame, on_exchange=self._on_exchange)

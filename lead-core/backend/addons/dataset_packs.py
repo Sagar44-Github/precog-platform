@@ -127,10 +127,7 @@ def validate_pack(pack_dir, contracts_dir=None, require_matching_dir=True) -> di
         scenario_ids.add(scenario["scenario_id"])
         scenario_files[scenario["scenario_id"]] = scenario_path.name
         for event in scenario["events"]:
-            referenced = ([event["host"]] if event["kind"] == "technique" else
-                          [event["from_host"], event["to_host"]] if event["kind"] == "attempt" else
-                          [host for packet in event.get("packets", []) for host in (packet["src_host"], packet["dst_host"])])
-            if set(referenced) - host_ids:
+            if set(_scenario_host_refs(event)) - host_ids:
                 raise PackError("Scenario %s references an unknown host" % scenario_path.name)
     model = _read_json(pack_dir / "model.json")
     if not isinstance(model.get("alpha"), (int, float)) or not math.isfinite(model["alpha"]) or model["alpha"] <= 0 or not isinstance(model.get("counts"), dict):
@@ -329,14 +326,41 @@ def _sha(path: Path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _scenario_host_refs(event):
+    """Return host IDs explicitly referenced by one replay event."""
+    kind = event["kind"]
+    if kind == "technique":
+        return [event["host"]]
+    if kind == "attempt":
+        return [event["from_host"], event["to_host"]]
+    if kind == "channel_open":
+        return [event["host"]]
+    if kind == "traffic":
+        return [host for packet in event.get("packets", []) for host in (packet["src_host"], packet["dst_host"])]
+    return []
+
+
 def _scenario_events(scenario):
+    channel_host = None
     for event in scenario["events"]:
-        base = {"t": int(event["offset_ms"]), "kind": event["kind"], "severity": event.get("severity", "LOW"), "label": None, "attack_class": None, "protocol": None, "port": None, "bytes": None}
-        if event["kind"] == "technique":
+        kind = event["kind"]
+        base = {"t": int(event["offset_ms"]), "kind": kind, "severity": event.get("severity", "LOW"), "label": None, "attack_class": None, "protocol": None, "port": None, "bytes": None}
+        if kind == "technique":
             base.update(dst=event["host"], label=event["technique_id"], attack_class="simulated-technique")
-        elif event["kind"] == "attempt":
+        elif kind == "attempt":
             base.update(src=event["from_host"], dst=event["to_host"], label=event.get("technique_id"), attack_class="simulated-lateral-movement")
-        else:
+        elif kind == "channel_open":
+            channel_host = event["host"]
+            base.update(dst=channel_host, protocol="TCP", attack_class="simulated-channel")
+            base["extra"] = {"channel_host": channel_host}
+        elif kind == "channel_command":
+            base.update(dst=channel_host, protocol="TCP", attack_class="simulated-channel")
+            base["extra"] = {"channel_host": channel_host, "command": event["command"]}
+        elif kind == "channel_close":
+            base.update(dst=channel_host, protocol="TCP", attack_class="simulated-channel")
+            base["extra"] = {"channel_host": channel_host}
+            channel_host = None
+        elif kind == "traffic":
             packets = event.get("packets", [])
             if packets:
                 packet = packets[0]
@@ -390,7 +414,7 @@ def build_demo6_pack(repo_root, output_dir, contracts_dir=None) -> dict:
             errors = list(Draft202012Validator(scenario_schema).iter_errors(scenario))
             if errors:
                 raise PackError("Shipped scenario %s is invalid: %s" % (scenario_path.name, errors[0].message))
-            if any((e.get("host") not in ids if e["kind"] == "technique" else (e.get("from_host") not in ids or e.get("to_host") not in ids if e["kind"] == "attempt" else any(p.get("src_host") not in ids or p.get("dst_host") not in ids for p in e.get("packets", [])))) for e in scenario["events"]):
+            if any(host not in ids for event in scenario["events"] for host in _scenario_host_refs(event)):
                 raise PackError("Scenario references a host outside demo-6")
             rel = "scenarios/" + scenario_path.name
             (staging / rel).write_bytes(_canonical_json(scenario))
@@ -451,7 +475,7 @@ def build_demo6_pack(repo_root, output_dir, contracts_dir=None) -> dict:
             "redistribution": "project-owned", "size_bytes": payload_size,
             "counts": {"hosts": len(hosts), "edges": len(topology["feasible_edges"]), "events": len(all_events), "labelled_events": sum(1 for _, _, e in all_events if e.get("label") is not None), "routes": len(route_lines), "time_span_ms": max((w[0]["events"][-1]["offset_ms"] for w in scenario_records), default=0)},
             "capabilities": {"detection_labels": "native", "host_compromise": "native", "lateral_movement_routes": "native", "topology": "native"},
-            "attack_classes": [{"id": "simulated-technique", "compromise_semantics": "access-attempt"}, {"id": "simulated-lateral-movement", "compromise_semantics": "lateral-movement"}, {"id": "simulated-traffic", "compromise_semantics": "impact-only"}],
+            "attack_classes": [{"id": "simulated-technique", "compromise_semantics": "access-attempt"}, {"id": "simulated-lateral-movement", "compromise_semantics": "lateral-movement"}, {"id": "simulated-traffic", "compromise_semantics": "impact-only"}, {"id": "simulated-channel", "compromise_semantics": "reconnaissance"}],
             "technique_mapping": [{"attack_class": "simulated-lateral-movement", "technique_ids": ["T1021.004"], "assumption": "The shipped golden-path replay declares this technique; this is a scenario mapping, not inferred from external truth."}],
             "detector_options": ["nids-live"], "default_decision_policy": {"mode": "scenario-pauses", "threshold": 0.0, "minimum_candidates": 1}, "display_hints": {"zones": sorted({h["zone"] for h in hosts}), "clusters": "zone", "layout": "demo-6-default"},
             "source_file_checksums": source_hashes, "content_hash": digest,

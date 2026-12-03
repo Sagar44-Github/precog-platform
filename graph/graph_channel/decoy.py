@@ -10,7 +10,7 @@ from . import honeytoken, lsb
 from .target import HOME, Reply, SimulatedHost
 
 HONEYTOKEN_FILES = ("payroll.png", "passwords.txt", "id_rsa.bak")
-STEGO_NOTE = b"SIMULATED-EXFIL: invented staff list, nothing real"
+STEGO_NOTE = b"SIMULATED-EXFIL: invented staff list, nothing real. " * 4
 
 
 class Decoy(SimulatedHost):

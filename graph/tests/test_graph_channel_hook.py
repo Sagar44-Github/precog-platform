@@ -84,6 +84,27 @@ def test_steganographic_image_can_be_found_with_lsb(chan):
     assert lsb.extract(data).startswith(b"SIMULATED-EXFIL")
 
 
+def test_exfil_payload_is_forwarded_to_the_events_hook(chan, world):
+    class EventSpy:
+        def __init__(self):
+            self.calls = []
+
+        def process_channel_event(self, event, payload=None):
+            self.calls.append((event, payload))
+
+    spy = EventSpy()
+    chan.hooks.register("events", spy)
+    chan.open_session("server-b", SID)
+    chan.shadow("server-b")
+    reply = chan.send("download org-chart.png")
+
+    exfil = [(event, payload) for event, payload in spy.calls if event["kind"] == "exfil"]
+    assert len(exfil) == 1
+    assert exfil[0][0]["file"] == "org-chart.png"
+    assert exfil[0][1] == reply["data"]
+    assert exfil[0][0] in events(world)
+
+
 def test_cut_closes_socket_contains_host_and_writes_final_event(chan, world, graph):
     chan.open_session("server-b", SID)
     chan.shadow("server-b")

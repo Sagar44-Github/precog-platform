@@ -4,7 +4,7 @@ import random
 
 from PIL import Image
 
-from detect_events.stego import detect_lsb_chi_square, shannon_entropy
+from detect_events.stego import MAX_PIXELS, PNG_MAGIC, detect_lsb_chi_square, shannon_entropy
 
 
 def _make_structured_png(size=(128, 128), mode="RGB"):
@@ -123,6 +123,20 @@ def test_chi_square_handles_raw_bytes_and_invalid_inputs_safely(tmp_path):
     raw_res = detect_lsb_chi_square(bytes([i % 256 for i in range(512)]))
     assert raw_res["input_kind"] == "bytes"
     assert 0.0 <= raw_res["score"] <= 1.0
+
+
+def test_oversized_png_is_rejected_before_pixel_decode(monkeypatch):
+    class OversizedImage:
+        format = "PNG"
+        size = (MAX_PIXELS + 1, 1)
+
+        def load(self):
+            raise AssertionError("oversized images must be rejected before decoding pixels")
+
+    monkeypatch.setattr("detect_events.stego.Image.open", lambda _source: OversizedImage())
+    result = detect_lsb_chi_square(PNG_MAGIC + b"header")
+    assert result["input_kind"] == "invalid"
+    assert result["suspicious"] is False
 
 
 # ---------- process_channel_event ----------

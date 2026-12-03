@@ -54,3 +54,29 @@ def test_status_includes_world_channel_and_hook_telemetry(logged_in, hooks, worl
 def test_channel_routes_require_login(client):
     assert client.get("/api/x/channel/feed").status_code == 401
     assert client.get("/api/x/channel/status").status_code == 401
+
+
+def test_decoy_stego_exfil_reaches_detect_and_audit(logged_in, ctx, world, tmp_path):
+    channel = ctx["hooks"].require("channel")
+    events = ctx["hooks"].require("events")
+    original_audit_path = events.audit.path
+    events.audit.path = tmp_path / "audit.jsonl"
+    events.audit.clear()
+    channel.open_session("server-b", "ses-channel-detect")
+    try:
+        channel.shadow("server-b")
+        reply = channel.send("download org-chart.png")
+        assert reply["file"] == "org-chart.png" and reply["data"]
+        alerts = [item for item in world.alerts() if item["technique_id"] == "T1027.003"]
+        assert len(alerts) == 1
+        assert alerts[0]["host"] == "server-b"
+
+        verified = logged_in.get("/api/x/audit/verify")
+        assert verified.status_code == 200
+        assert verified.get_json()["ok"] is True
+        assert verified.get_json()["entries"] == 1
+    finally:
+        if channel.status()["state"] in ("open", "shadowed"):
+            channel.cut("server-b")
+        events.audit.clear()
+        events.audit.path = original_audit_path

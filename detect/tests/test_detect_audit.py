@@ -134,7 +134,6 @@ def test_verify_detects_tampered_prev_hash_hash_and_corrupt_line(audit):
     audit.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     assert audit.verify() == {"ok": False, "broken_index": 0, "entries": 2}
 
-    lines[0] = json.dumps(audit.record("detection", "evt-reset", "ignored") and json.loads(lines[0]))
     audit.clear()
     audit.record("detection", "evt-1", "entry zero", ts="2026-10-03T10:00:00Z")
     audit.record("detection", "evt-2", "entry one", ts="2026-10-03T10:00:01Z")
@@ -142,3 +141,26 @@ def test_verify_detects_tampered_prev_hash_hash_and_corrupt_line(audit):
     lines[1] = "{not valid json"
     audit.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     assert audit.verify() == {"ok": False, "broken_index": 1, "entries": 2}
+
+
+def test_record_refuses_to_extend_a_corrupt_audit_chain(tmp_path):
+    path = tmp_path / "audit.jsonl"
+    audit = AuditLog(path)
+    audit.record("detection", "evt-1", "first")
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write("{invalid json}\n")
+
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="corrupt audit log"):
+        AuditLog(path).record("detection", "evt-2", "second")
+    assert path.read_bytes() == before
+
+
+def test_verify_rejects_unsigned_extra_fields_without_contracts(tmp_path):
+    audit = AuditLog(tmp_path / "audit.jsonl")
+    audit.record("detection", "evt-1", "entry zero")
+    entry = json.loads(audit.path.read_text(encoding="utf-8"))
+    entry["unhashed"] = "tampered"
+    audit.path.write_text(json.dumps(entry) + "\n", encoding="utf-8")
+
+    assert audit.verify() == {"ok": False, "broken_index": 0, "entries": 1}
