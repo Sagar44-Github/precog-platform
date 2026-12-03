@@ -4,15 +4,28 @@ import { coneOpacity, coneWidth } from './sceneModel.js'
 
 // Three.js objects for the scene (owner: VIZ). Everything here except makeLabel works without a browser, so it is tested in Node.
 
+export function hostStateLabel(node) {
+  if (node?.label) return node.label
+  if (node?.state === 'shadowed') return 'Shadowed'
+  return String(node?.state || 'normal').toUpperCase()
+}
+
 export function makeHostMesh(node, colors, compact = false) {
   const color = colors[node.state] || colors.normal
   const geometry = node.shape === 'octahedron' ? new THREE.OctahedronGeometry(node.radius)
     : node.shape === 'cube' ? new THREE.BoxGeometry(node.radius, node.radius, node.radius)
       : new THREE.SphereGeometry(node.radius, compact ? 8 : 16, compact ? 6 : 12)
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.68, metalness: 0.08 }))
+  const isShadowed = node.state === 'shadowed'
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.68,
+    metalness: 0.08,
+    ...(isShadowed || node.wireframe ? { wireframe: true } : {}),
+    ...(isShadowed || node.translucent ? { transparent: true, opacity: 0.55, depthWrite: false } : {}),
+  }))
   mesh.name = 'body'
-  mesh.castShadow = !compact
-  mesh.receiveShadow = !compact
+  mesh.castShadow = !compact && !isShadowed
+  mesh.receiveShadow = !compact && !isShadowed
   return mesh
 }
 
@@ -108,6 +121,17 @@ export function makeHostObject(node, colors, { compact = false } = {}) {
     shockwave.visible = false
     group.add(shockwave)
   }
+  if (node.state === 'shadowed') {
+    const ring = makeRing(node.radius * 1.9, colors.shadowed || colors.normal, true)
+    ring.name = 'shadowed-ring'
+    group.add(ring)
+    if (!compact) {
+      const orbit = makeRing(node.radius * 2.35, colors.shadowed || colors.normal, false)
+      orbit.rotation.x = Math.PI / 2
+      orbit.name = 'shadowed-orbit'
+      group.add(orbit)
+    }
+  }
   if (!compact && node.state === 'contained') {
     group.add(makeRing(node.radius * 1.9, colors.contained, false))
     const orbit = makeRing(node.radius * 2.35, colors.contained, false)
@@ -147,21 +171,28 @@ export function makeHostObject(node, colors, { compact = false } = {}) {
       group.add(marker)
     })
   }
-  if (!compact || node.isCluster || node.selected) {
+  if (!compact || node.isCluster || node.selected || node.state === 'shadowed') {
     const name = makeLabel(node.name, colors.text, node.twin ? 5 : compact ? 5 : 3.5)
     if (name) { name.position.set(0, -node.radius * 2.2, 0); group.add(name) }
-    if (!compact) {
-      const stateLabel = makeLabel(String(node.state || 'normal').toUpperCase(), colors[node.state] || colors.muted, 2.4)
-      if (stateLabel) { stateLabel.position.set(0, -node.radius * 3.1, 0); group.add(stateLabel) }
+    if (!compact || node.state === 'shadowed') {
+      const stateLabel = makeLabel(hostStateLabel(node), colors[node.state] || colors.muted, compact ? 2.8 : 2.4)
+      if (stateLabel) {
+        stateLabel.name = 'state-label'
+        stateLabel.position.set(0, -node.radius * 3.1, 0)
+        group.add(stateLabel)
+      }
     }
   }
   return group
 }
 
 /** A cone from one host toward another: the wider and stronger, the more confident the forecast. */
-export function makeCone(colors, confidence) {
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 24, 1, true), new THREE.MeshBasicMaterial({ color: colors.forecast, transparent: true, opacity: coneOpacity(confidence), side: THREE.DoubleSide, depthWrite: false }))
-  cone.userData = { confidence }
+export function makeCone(colors, confidence, { dimmed = false } = {}) {
+  const cone = new THREE.Mesh(
+    new THREE.ConeGeometry(1, 1, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: colors.forecast, transparent: true, opacity: coneOpacity(confidence, dimmed), side: THREE.DoubleSide, depthWrite: false }),
+  )
+  cone.userData = { confidence, dimmed: Boolean(dimmed) }
   return cone
 }
 

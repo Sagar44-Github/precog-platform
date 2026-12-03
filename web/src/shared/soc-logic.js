@@ -9,6 +9,7 @@ export const SEVERITY = {
 
 export const HOST_STATE = {
   normal: { word: 'Normal', icon: '○', color: 'var(--state-normal)' },
+  shadowed: { word: 'Shadowed', icon: '◈', color: 'var(--state-shadowed)' },
   compromised: { word: 'Compromised', icon: '⬣', color: 'var(--state-compromised)' },
   contained: { word: 'Contained', icon: '⛨', color: 'var(--state-contained)' },
 }
@@ -33,11 +34,13 @@ export function threatLevel(state) {
   if (!state || !state.graph) return null
   const hosts = state.graph.hosts || []
   const compromised = hosts.filter((h) => h.state === 'compromised').length
+  const shadowed = hosts.filter((h) => h.state === 'shadowed').length
   const contained = hosts.filter((h) => h.state === 'contained').length
   const alerts = (state.alerts || []).length
   const pending = state.forecast && state.forecast.status === 'pending' ? 1 : 0
   let key
   if (compromised > 0) key = 'attack'
+  else if (shadowed > 0) key = 'shadowed'
   else if (contained > 0) key = 'contained'
   else if (alerts > 0) key = 'watching'
   else key = 'calm'
@@ -45,10 +48,12 @@ export function threatLevel(state) {
     calm: { word: 'Calm', icon: '○', color: 'var(--severity-low)' },
     watching: { word: 'Watching', icon: '◆', color: 'var(--severity-medium)' },
     attack: { word: 'Under attack', icon: '⬣', color: 'var(--severity-critical)' },
+    shadowed: { word: 'Shadowed', icon: '◈', color: 'var(--state-shadowed)' },
     contained: { word: 'Contained', icon: '⛨', color: 'var(--state-contained)' },
   }[key]
   const parts = []
   if (compromised) parts.push(`${compromised} ${compromised === 1 ? 'host' : 'hosts'} compromised`)
+  if (shadowed) parts.push(`${shadowed} ${shadowed === 1 ? 'host' : 'hosts'} shadowed`)
   if (pending) parts.push('1 forecast pending')
   if (!parts.length && contained) parts.push(`${contained} ${contained === 1 ? 'host' : 'hosts'} contained`)
   if (!parts.length && alerts) parts.push(`${alerts} ${alerts === 1 ? 'alert' : 'alerts'}`)
@@ -95,9 +100,15 @@ export function outcomeText(forecast, state) {
   if (!forecast || !forecast.outcome || forecast.status === 'pending' || forecast.status === 'superseded') return null
   const target = hostName(state, forecast.outcome.attempted_host)
   if (forecast.status === 'hit') {
+    if (forecast.outcome.shadowed) {
+      return { tone: 'shadowed', text: `Precog was right. The attacker was redirected to a decoy at ${target}.` }
+    }
     return forecast.outcome.blocked
       ? { tone: 'contained', text: `Precog was right. The move toward ${target} was blocked.` }
       : { tone: 'happened', text: `Precog was right. The attacker reached ${target}.` }
+  }
+  if (forecast.outcome.shadowed) {
+    return { tone: 'muted', text: `Precog missed, though the attacker was redirected to a decoy at ${target}.` }
   }
   return { tone: 'muted', text: `Precog missed. The attacker went to ${target} instead.` }
 }

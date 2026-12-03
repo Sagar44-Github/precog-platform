@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { api } from '../../shared/api.js'
 import { LoadingState, StaleBanner, ToastProvider, useToast } from '../../shared/components.jsx'
 import { useWorldState } from '../../shared/usePolling.js'
-import { AlertsPanel, ForecastPanel, LeftRail, NodeDetailPanel, ReportsPanel, SceneSummary, TimelineStrip, TopBar } from './panels.jsx'
+import { AlertsPanel, ForecastPanel, LeftRail, NodeDetailPanel, ReportsPanel, SceneSummary, TimelineStrip, TopBar, useChannelFeed, useEngagementSession } from './panels.jsx'
 import Scene3D from './Scene3D.jsx'
 import { buildScene } from './sceneModel.js'
 import { useAuth } from '../../shared/AuthContext.jsx'
@@ -18,6 +18,8 @@ function Console({ state, stale }) {
   const [view, setView] = useState('graph')
   const [selected, setSelected] = useState(null)
   const [resolved, setResolved] = useState(null)
+  const channelFeed = useChannelFeed(state)
+  const engagement = useEngagementSession(state)
   const model = useMemo(() => buildScene(state), [state && state.version])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // the newest forecast that has an outcome, for the outcome card
@@ -25,16 +27,16 @@ function Console({ state, stale }) {
     let alive = true
     api.forecasts().then((list) => { if (alive) setResolved([...list].reverse().find((f) => f.status === 'hit' || f.status === 'miss') || null) }).catch(() => {})
     return () => { alive = false }
-  }, [state && state.metrics ? state.metrics.forecasts_resolved : 0])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state && state.metrics ? state.metrics.forecasts_resolved : 0, state && state.forecast ? state.forecast.forecast_id : null, state && state.forecast ? state.forecast.status : null])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const pending = Boolean(state && state.forecast && state.forecast.status === 'pending')
 
   let panel
   if (!state) panel = <LoadingState />
   else if (view === 'alerts') panel = <AlertsPanel state={state} />
-  else if (view === 'reports') panel = <ReportsPanel state={state} />
-  else if (selected) panel = <NodeDetailPanel state={state} hostId={selected} onClose={() => setSelected(null)} onDone={show} canOperate={canOperate} />
-  else panel = <ForecastPanel state={state} resolved={resolved} onDone={show} canOperate={canOperate} />
+  else if (view === 'reports') panel = <ReportsPanel state={state} engagement={engagement} />
+  else if (selected) panel = <NodeDetailPanel state={state} hostId={selected} onClose={() => setSelected(null)} onDone={show} canOperate={canOperate} channelFeed={channelFeed} engagement={engagement} />
+  else panel = <ForecastPanel state={state} resolved={resolved} onDone={show} canOperate={canOperate} channelFeed={channelFeed} engagement={engagement} />
 
   return (
     <div className="c-app" data-waiting={pending ? 'true' : 'false'}>
@@ -47,7 +49,7 @@ function Console({ state, stale }) {
         {state && <SceneSummary state={state} />}
       </main>
       <aside className="c-right" data-focus={pending ? 'true' : 'false'}>{panel}</aside>
-      <TimelineStrip alerts={state ? state.alerts : []} forecast={state ? state.forecast : null} />
+      <TimelineStrip alerts={state ? state.alerts : []} actions={state ? state.actions : []} channelEvents={channelFeed ? channelFeed.events : []} forecast={state ? state.forecast : null} />
     </div>
   )
 }

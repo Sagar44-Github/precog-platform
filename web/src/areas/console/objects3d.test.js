@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { makeCone, makeHostObject, placeCone } from './objects3d.js'
+import { hostStateLabel, makeCone, makeHostObject, placeCone } from './objects3d.js'
 import { readSceneColors } from './theme3d.js'
 
 const colors = readSceneColors(() => 'white')
@@ -54,4 +54,36 @@ test('scene colours come from the CSS variables, with a safe fallback', () => {
   const read = readSceneColors((name) => (name === '--forecast' ? ' violet ' : ''))
   assert.equal(read.forecast, 'violet')
   assert.equal(read.bg, 'white')
+})
+
+test('a shadowed host is a translucent wireframe cube with a visible ring and Shadowed label', () => {
+  const themedColors = readSceneColors((name) => (name === '--state-shadowed' ? 'rgb(109, 143, 184)' : 'white'))
+  const node = {
+    id: 'sh', name: 'Web Server B', shape: 'cube', radius: 7, state: 'shadowed',
+    wireframe: true, translucent: true, ring: true, label: 'Shadowed', predicted: 74,
+  }
+  const group = makeHostObject(node, themedColors)
+  const body = group.getObjectByName('body')
+  assert.equal(body.geometry.type, 'BoxGeometry')
+  assert.equal(body.material.wireframe, true)
+  assert.equal(body.material.transparent, true)
+  assert.ok(body.material.opacity > 0 && body.material.opacity < 1)
+  assert.equal(body.material.color.getHexString(), new THREE.Color('rgb(109, 143, 184)').getHexString())
+  assert.ok(group.getObjectByName('shadowed-ring'))
+  assert.ok(group.getObjectByName('shadowed-orbit'))
+  assert.equal(group.getObjectByName('contained-ring'), undefined)
+  assert.equal(hostStateLabel(node), 'Shadowed')
+
+  // Compact / low-detail mode still retains the distinguishing shadowed ring.
+  const compact = makeHostObject(node, themedColors, { compact: true })
+  assert.equal(compact.getObjectByName('body').material.wireframe, true)
+  assert.ok(compact.getObjectByName('shadowed-ring'))
+})
+
+test('a dimmed forecast cone for a shadowed target remains visible at reduced opacity', () => {
+  const normal = makeCone(colors, 0.74)
+  const dimmed = makeCone(colors, 0.74, { dimmed: true })
+  assert.equal(normal.userData.dimmed, false)
+  assert.equal(dimmed.userData.dimmed, true)
+  assert.ok(dimmed.material.opacity > 0 && dimmed.material.opacity < normal.material.opacity)
 })

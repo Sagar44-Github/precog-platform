@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  CONFIRM_SECONDS, accuracyText, attackPath, containReducer, filterAlerts, forecastRows, formatTime, highAlertCount, hostName, initialContain,
+  CONFIRM_SECONDS, HOST_STATE, accuracyText, attackPath, containReducer, filterAlerts, forecastRows, formatTime, highAlertCount, hostName, hostStateMeta, initialContain,
   mitreUrl, outcomeText, percent, severityMeta, sliderComplete, threatLevel,
 } from './soc-logic.js'
 
@@ -9,15 +9,20 @@ const hosts = (states) => ['host-a', 'host-b', 'server-b'].map((id, i) => ({ hos
 const world = (over = {}) => ({ graph: { hosts: hosts(over.states || []), edges: [], compromised_path: over.path || [] }, alerts: over.alerts || [], forecast: over.forecast || null, metrics: over.metrics || null })
 const forecast = { forecast_id: 'fc-1', status: 'pending', targets: [{ rank: 1, host_id: 'server-b', confidence: 0.74 }, { rank: 2, host_id: 'host-b', confidence: 0.15 }], technique_hint: null, outcome: null }
 
-test('threat level: calm, watching, under attack, contained', () => {
+test('threat level: calm, watching, under attack, shadowed, contained', () => {
   assert.equal(threatLevel(world()).word, 'Calm')
   assert.equal(threatLevel(world({ alerts: [{}] })).word, 'Watching')
   assert.equal(threatLevel(world({ states: ['compromised'], alerts: [{}] })).word, 'Under attack')
+  assert.equal(threatLevel(world({ states: ['normal', 'shadowed', 'contained'] })).word, 'Shadowed')
   assert.equal(threatLevel(world({ states: ['normal', 'normal', 'contained'] })).word, 'Contained')
+  assert.equal(HOST_STATE.shadowed.icon, '◈')
+  assert.equal(hostStateMeta('shadowed').word, 'Shadowed')
 })
 
-test('under attack outranks contained when both are present', () => {
-  assert.equal(threatLevel(world({ states: ['compromised', 'normal', 'contained'] })).key, 'attack')
+test('threat priority enforces Under attack > Shadowed > Contained', () => {
+  assert.equal(threatLevel(world({ states: ['compromised', 'shadowed', 'contained'] })).key, 'attack')
+  assert.equal(threatLevel(world({ states: ['normal', 'shadowed', 'contained'] })).key, 'shadowed')
+  assert.equal(threatLevel(world({ states: ['normal', 'normal', 'contained'] })).key, 'contained')
 })
 
 test('threat caption lists compromised hosts and the pending forecast', () => {
@@ -82,9 +87,17 @@ test('outcome wording: blocked hit, hit, miss, and nothing while pending', () =>
   const w = world()
   const hit = { status: 'hit', outcome: { attempted_host: 'server-b', rank_hit: 1, blocked: true } }
   assert.deepEqual(outcomeText(hit, w), { tone: 'contained', text: 'Precog was right. The move toward Web Server B was blocked.' })
+  assert.deepEqual(
+    outcomeText({ status: 'hit', outcome: { attempted_host: 'server-b', rank_hit: 1, blocked: false, shadowed: true } }, w),
+    { tone: 'shadowed', text: 'Precog was right. The attacker was redirected to a decoy at Web Server B.' },
+  )
   assert.equal(outcomeText({ ...hit, outcome: { ...hit.outcome, blocked: false } }, w).tone, 'happened')
   const miss = { status: 'miss', outcome: { attempted_host: 'host-b', rank_hit: null, blocked: false } }
   assert.deepEqual(outcomeText(miss, w), { tone: 'muted', text: 'Precog missed. The attacker went to Workstation B instead.' })
+  assert.deepEqual(
+    outcomeText({ status: 'miss', outcome: { attempted_host: 'host-b', rank_hit: null, blocked: false, shadowed: true } }, w),
+    { tone: 'muted', text: 'Precog missed, though the attacker was redirected to a decoy at Workstation B.' },
+  )
   assert.equal(outcomeText(forecast, w), null)
 })
 
