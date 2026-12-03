@@ -104,7 +104,7 @@ def test_a_broken_audit_log_never_stops_a_forecast(rig):
 def test_a_move_to_the_top_host_is_a_hit_at_rank_one(rig, contracts):
     compromise(rig)
     outcome = rig.engine.on_attempt("host-a", "server-b", False)
-    assert outcome == {"attempted_host": "server-b", "rank_hit": 1, "blocked": False}
+    assert outcome == {"attempted_host": "server-b", "rank_hit": 1, "blocked": False, "shadowed": False}
     done = rig.world.forecasts()[0]
     contracts.validate("forecast", done)
     assert done["status"] == "hit" and done["outcome"]["rank_hit"] == 1
@@ -130,6 +130,18 @@ def test_a_predicted_move_that_was_blocked_is_a_blocked_hit(rig):
     compromise(rig)
     rig.engine.on_attempt("host-a", "server-b", True)
     assert rig.world.forecasts()[0]["outcome"] == {"attempted_host": "server-b", "rank_hit": 1, "blocked": True, "shadowed": False}
+
+
+def test_a_predicted_move_to_a_shadowed_host_is_a_shadowed_hit(rig):
+    compromise(rig)
+    rig.execute_containment("server-b", forecast_id="fc-000001", mode="shadow")
+
+    outcome = rig.engine.on_attempt("host-a", "server-b", True, shadowed=True)
+
+    assert outcome == {"attempted_host": "server-b", "rank_hit": 1, "blocked": False, "shadowed": True}
+    assert rig.world.forecasts()[0]["status"] == "hit"
+    assert rig.world.forecasts()[0]["outcome"] == outcome
+    assert rig.world.metrics()["containment_success_rate"] == 1.0
 
 
 def test_an_attempt_with_no_pending_forecast_is_ignored(rig):
@@ -162,10 +174,24 @@ def test_no_containment_means_no_success_rate(rig):
     assert rig.world.metrics()["containment_success_rate"] is None
 
 
+def test_an_action_after_the_attempt_does_not_change_containment_success(rig):
+    compromise(rig)
+    rig.engine.on_attempt("host-a", "server-b", False)
+    rig.execute_containment("server-b", forecast_id="fc-000001")
+
+    assert rig.engine.refresh_metrics()["containment_success_rate"] is None
+
+
 def test_resolution_is_audited(rig):
     compromise(rig)
     rig.engine.on_attempt("host-a", "server-b", True)
     assert "hit at rank 1, the move was blocked" in rig.events.audit[-1][2]
+
+
+def test_shadowed_resolution_is_audited_as_a_decoy_redirect(rig):
+    compromise(rig)
+    rig.engine.on_attempt("host-a", "server-b", True, shadowed=True)
+    assert "hit at rank 1, redirected to a decoy" in rig.events.audit[-1][2]
 
 
 def test_reset_forgets_forecasts_counts_and_numbers(rig):
