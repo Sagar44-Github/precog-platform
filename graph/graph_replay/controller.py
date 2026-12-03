@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from addons.errors import HookError
 
 from .packet_store import PACKET_FIELDS
+from .scenario import CHANNEL_KINDS, uses_channel
 
 log = logging.getLogger("precog.replay")
 
@@ -64,6 +65,9 @@ class ReplayController:
         self._checkpoints = {}
         self.last_error = None
         self.last_decision = None  # why the last wait ended: executed, cancelled, expired, manual or timeout
+        self._channel_used = False
+        self.channel_results = []  # one entry per channel_command: seq, command, ok, text, file
+        self.channel_errors = []   # Shadow / Cut that the channel hook refused
 
     # ---------- the hook interface ----------
     def list_scenarios(self):
@@ -170,6 +174,8 @@ class ReplayController:
         for needed in ("events", "graph"):
             if not self.hooks.has(needed):
                 raise HookError("not_built", "The replay needs the '%s' part, which has not been built yet." % needed, 501)
+        if uses_channel(scenario) and not self.hooks.has("channel"):
+            raise HookError("not_built", "This scenario needs the 'channel' part, which has not been built yet.", 501)
         return self._begin(scenario, float(speed), initially_paused=paused)
 
     def pause(self):
@@ -216,6 +222,7 @@ class ReplayController:
             if self._status["state"] in BUSY_STATES:
                 self._status["state"] = "idle"
                 self._publish_locked()
+        self._reset_channel()
 
     def wait_until_done(self, timeout=30.0):
         """For tests and the demo: blocks until the replay finishes. Returns True if it did."""
@@ -241,6 +248,9 @@ class ReplayController:
 
     def _begin(self, scenario, speed, initially_paused=False):
         self._session_counter += 1
+        self._reset_channel()
+        self._channel_used = False
+        self.channel_results, self.channel_errors = [], []
         self.world.reset()
         self.store.clear()
         self.hooks.get("events").reset()
@@ -327,6 +337,7 @@ class ReplayController:
         if checkpoint.get("packets") is not None and hasattr(self.store, "restore_checkpoint"):
             self.store.restore_checkpoint(checkpoint["packets"])
         self._session = deepcopy(checkpoint.get("session"))
+        self._reset_channel()
 
     def _sleep(self, seconds):
         """Waits `seconds` of replay time, in small steps, while honouring pause and stop. False means stop."""
@@ -352,7 +363,7 @@ class ReplayController:
             self._status["state"] = "waiting_for_decision"
             self._publish_locked()
         started = time.monotonic()
-        reason = None
+        reason, decided = None, None
         while reason is None:
             with self._cond:
                 if self._stop:
@@ -362,7 +373,7 @@ class ReplayController:
                 else:
                     for action in self.world.actions():
                         if action["status"] in ("executed", "cancelled", "expired") and seen.get(action["action_id"]) != action["status"]:
-                            reason = action["status"]
+                            reason, decided = action["status"], action
                             break
                     if reason is None and self.decision_timeout > 0 and time.monotonic() - started >= self.decision_timeout:
                         reason = "timeout"
@@ -370,6 +381,8 @@ class ReplayController:
                     self._cond.wait(0.05)
         self.last_decision = reason
         log.info("Decision point finished: %s", reason)
+        if reason == "executed":
+            self._apply_channel_decision(decided)  # Shadow / Cut confirmed by the analyst
         with self._cond:
             self._status["state"] = "running"
             self._publish_locked()
@@ -415,7 +428,11 @@ class ReplayController:
                 self._studio.finish(self, self.last_error)
 
     def _finish(self):
+        self._close_channel()
         session = dict(self._session, ended_at=_now_text(), forecasts=self.world.forecasts(), actions=self.world.actions())
+        channel = self._channel()
+        if self._channel_used and channel is not None:
+            session["engagement"] = channel.telemetry()  # shadow_started_at, commands_after_shadow, engagement_seconds, honeytokens_taken
         self.world.set_session(session)
         self.world.archive_session()
         precog = self.hooks.get("precog")
@@ -439,8 +456,61 @@ class ReplayController:
             self._handle_traffic(event)
         elif kind == "technique":
             self._handle_technique(event)
+        elif kind in CHANNEL_KINDS:
+            self._handle_channel(event)
         else:
             self._handle_attempt(event)
+
+    # ---------- the deception channel (GRAPH's 'channel' hook) ----------
+    def _channel(self):
+        return self.hooks.get("channel")
+
+    def _close_channel(self):
+        """End a channel that is still open when the replay ends (no containment)."""
+        channel = self._channel()
+        if channel is not None and hasattr(channel, "close"):
+            channel.close()
+
+    def _reset_channel(self):
+        """Drop any channel from an earlier run. A live socket cannot be checkpointed, so seek/restart start without one."""
+        channel = self._channel()
+        if channel is not None and hasattr(channel, "reset"):
+            channel.reset()
+
+    def _handle_channel(self, event):
+        channel = self._channel()
+        if channel is None:
+            raise HookError("not_built", "The replay needs the 'channel' part, which has not been built yet.", 501)
+        kind = event["kind"]
+        if kind == "channel_open":
+            channel.open_session(event["host"], self._session["session_id"])
+            self._channel_used = True
+        elif kind == "channel_command":
+            try:
+                reply = channel.send(event["command"])
+                self.channel_results.append({"seq": event["seq"], "command": event["command"], "ok": reply["ok"], "text": reply["text"], "file": reply["file"]})
+            except ConnectionError as exc:  # the channel was cut: the attacker's connection is gone
+                self.channel_results.append({"seq": event["seq"], "command": event["command"], "ok": False, "text": "connection reset", "file": None})
+                log.info("Channel command after the channel closed: %s", exc)
+        else:  # channel_close
+            channel.close()  # a no-op after a Cut
+
+    def _apply_channel_decision(self, action):
+        """A confirmed containment action with mode 'shadow' or 'cut' drives the channel hook. Other actions are untouched.
+        (The signed confirmation itself was already done by LEAD-CORE; this only acts on its result.)"""
+        mode = (action or {}).get("mode", "contain")
+        channel = self._channel()
+        if mode not in ("shadow", "cut") or channel is None:
+            return
+        state = channel.status().get("state")
+        if (mode == "shadow" and state == "shadowed") or (mode == "cut" and state == "cut"):
+            return
+        host = action["target_host"]
+        try:
+            (channel.shadow if mode == "shadow" else channel.cut)(host)
+        except HookError as exc:
+            self.channel_errors.append("%s %s: %s" % (mode, host, exc.message))
+            log.warning("Could not %s %s: %s", mode, host, exc.message)
 
     def _handle_traffic(self, event):
         rows, pairs = [], []
@@ -478,8 +548,12 @@ class ReplayController:
         graph, source, target = self.hooks.get("graph"), event["from_host"], event["to_host"]
         outcome = graph.attempt(source, target)
         blocked = outcome["result"] == "blocked"
+        shadowed = outcome["result"] == "shadowed"
         shown = self._name.get(target, target)
-        words = "The move toward %s was blocked." % shown if blocked else "The move toward %s succeeded." % shown
+        if shadowed:
+            words = "The move toward %s was redirected to a decoy." % shown
+        else:
+            words = "The move toward %s was blocked." % shown if blocked else "The move toward %s succeeded." % shown
         note = ((event.get("note") or "").strip().rstrip(".") + ". " if event.get("note") else "") + words
         events = self.hooks.get("events")
         if event.get("severity") and _accepts_keyword(events.process_technique, "severity"):
@@ -488,6 +562,14 @@ class ReplayController:
             events.process_technique(source, event["technique_id"], note=note.rstrip("."))
         precog = self.hooks.get("precog")
         if precog is not None:
-            precog.on_attempt(source, target, blocked)
-            if not blocked:
-                precog.on_compromise(target)
+            if shadowed:
+                # The attacker did not get through to the real host. Precog's on_attempt only knows 'blocked'; use the
+                # 'shadowed' keyword when LEAD-CORE adds it, otherwise report it as blocked (never as a success).
+                if _accepts_keyword(precog.on_attempt, "shadowed"):
+                    precog.on_attempt(source, target, True, shadowed=True)
+                else:
+                    precog.on_attempt(source, target, True)
+            else:
+                precog.on_attempt(source, target, blocked)
+                if not blocked:
+                    precog.on_compromise(target)

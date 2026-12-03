@@ -2,3 +2,7 @@
 networkx==3.6.1
 # attackgraph is NOT on PyPI (its README says it is). Install it from GitHub at the exact version tested.
 attackgraph @ git+https://github.com/cwccie/attackgraph.git@cfeb580801e1ad19625a57e038612365248b4548
+
+# Deception channel (graph_channel): X25519 / HKDF / AES-GCM and PNG LSB. (cryptography is also required by lead-core's signing.py.)
+cryptography==44.0.0
+Pillow==11.0.0
