@@ -61,7 +61,7 @@ def nids():
 def test_replay_registers_with_real_nids(live, nids):
     ctx = register_addons(live, REPO_ROOT, nids, packages=("graph_replay", "graph_net"))
     assert ctx.hooks.has("replay") and ctx.hooks.has("graph")
-    assert {s["scenario_id"] for s in ctx.hooks.get("replay").list_scenarios()} == {"direct-hit", "golden-path", "lateral-spread", "quiet-scan"}
+    assert {s["scenario_id"] for s in ctx.hooks.get("replay").list_scenarios()} == {"direct-hit", "golden-path", "golden-path-shadow", "lateral-spread", "quiet-scan"}
 
 
 @pytest.mark.skipif(not real_detect_available(), reason="DETECT's real package is not merged yet")
