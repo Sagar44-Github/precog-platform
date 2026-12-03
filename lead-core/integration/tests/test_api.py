@@ -109,8 +109,10 @@ def test_session_metrics_and_detection_report(logged_in):
 class StandInContainment:
     """A tiny fake of VIZ's module, only for these tests."""
 
-    def propose(self, world, target_host, forecast_id, requested_by):
+    def propose(self, world, target_host, forecast_id, requested_by, mode=None):
         action = dict(copy.deepcopy(SAMPLE_ACTION), target_host=target_host, forecast_id=forecast_id, requested_by=requested_by)
+        if mode is not None:
+            action["mode"] = mode
         world.upsert_action(action)
         return action
 
@@ -162,9 +164,18 @@ def test_containment_input_checks(logged_in, hooks):
     assert logged_in.post("/api/x/containment/confirm", json={"action_id": ""}).status_code == 400
 
 
+def test_containment_mode_is_forwarded_before_signing(logged_in, hooks, world):
+    hooks.register("containment", StandInContainment())
+    reply = logged_in.post("/api/x/containment/propose", json={"target_host": "server-b", "mode": "shadow"})
+    assert reply.status_code == 200
+    action = reply.get_json()
+    assert action["mode"] == "shadow"
+    assert world.get_action(action["action_id"])["mode"] == "shadow"
+
+
 def test_a_module_returning_bad_data_is_caught_as_contract_violation(logged_in, hooks):
     class Broken(StandInContainment):
-        def propose(self, world, target_host, forecast_id, requested_by):
+        def propose(self, world, target_host, forecast_id, requested_by, mode=None):
             return {"action_id": "act-1", "status": "pending_confirmation"}  # most fields missing
 
     hooks.register("containment", Broken())
