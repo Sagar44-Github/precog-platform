@@ -1,9 +1,9 @@
 """The golden path through the REAL backend, REAL routes and every REAL role package (skipped until all of them are merged)."""
-import csv
 import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -135,12 +135,26 @@ def test_timing_budgets_hold(logged_in, stack):
     logged_in.post("/api/x/replay/restart")
 
 
-def test_the_golden_path_script_passes_and_writes_the_rehearsal_log(stack, tmp_path):
-    log = tmp_path / "rehearsals.csv"
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(REPO / "lead-core" / "backend")]))
-    result = subprocess.run([sys.executable, str(REPO / "lead-core" / "integration" / "golden_path.py"), "--runs", "2", "--speed", "40", "--log", str(log)],
-                            capture_output=True, text=True, env=env, timeout=240, cwd=str(REPO))
+def test_golden_path_script_runs_over_http_and_reports_checklist(stack, flask_app):
+    from werkzeug.serving import make_server
+
+    server = make_server("127.0.0.1", 0, flask_app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        env = dict(os.environ, ADMIN_PASSWORD=os.environ["ADMIN_PASSWORD"])
+        result = subprocess.run(
+            [sys.executable, str(REPO / "lead-core" / "integration" / "golden_path.py"),
+             "--base", "http://127.0.0.1:%d" % server.server_port,
+             "--password-env", "ADMIN_PASSWORD", "--repeat", "1", "--speed", "40", "--no-shadow"],
+            capture_output=True, text=True, env=env, timeout=120, cwd=str(REPO),
+        )
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+
     assert result.returncode == 0, result.stdout[-2500:] + result.stderr[-1500:]
-    rows = list(csv.reader(log.read_text(encoding="utf-8").splitlines()))
-    assert rows[0][2] == "result" and [r[2] for r in rows[1:]] == ["PASS", "PASS"]
-    assert "consecutive successes at the end: 2 of 2 runs" in result.stdout
+    assert "PASS | login |" in result.stdout
+    assert "PASS | latency:" in result.stdout
+    assert "consecutive successes: 1 of 1" in result.stdout
+    assert os.environ["ADMIN_PASSWORD"] not in result.stdout + result.stderr

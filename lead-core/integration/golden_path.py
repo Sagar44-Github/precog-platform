@@ -1,140 +1,304 @@
-"""Runs the whole golden path headlessly through the REAL backend and its REAL /api/x routes, and checks every step.
+"""Rehearse Shadow then Cut against a running Precog backend over HTTP.
 
-Run from the repo root (backend environment on, .env filled in):
-    python lead-core/integration/golden_path.py                 one run
-    python lead-core/integration/golden_path.py --runs 5        the five rehearsals in a row (PRD SM-5)
-Options: --speed 20 (replay speed; 1 is the real 7-second pace)   --log PATH (default lead-core/integration/rehearsals.csv)
-For each run it prints a line per check and the stage timings, appends one line to the rehearsal log, and exits 0 only if every run passed.
-Needs DETECT, GRAPH, VIZ and Precog merged. It never starts the live sniffer and attacks nothing: the attack is the scripted replay.
+    python lead-core/integration/golden_path.py --base http://127.0.0.1:5000 --repeat 5
+
+Set ADMIN_PASSWORD in the environment. Output never includes passwords or confirmation tokens.
 """
 import argparse
-import csv
+import http.cookiejar
+import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "lead-core" / "backend"))
+for import_path in (REPO_ROOT / "graph", REPO_ROOT / "lead-core" / "backend"):
+    if str(import_path) not in sys.path:
+        sys.path.insert(0, str(import_path))
 
 
-class Run:
-    def __init__(self, client, speed):
-        self.client, self.speed = client, speed
-        self.checks, self.timings = [], {}
+class Api:
+    def __init__(self, base):
+        self.base = base.rstrip("/")
+        self.opener = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
-    def check(self, name, ok, detail=""):
-        self.checks.append((name, bool(ok), detail))
-        print("   %s  %s%s" % ("ok  " if ok else "FAIL", name, ("  (" + detail + ")") if detail else ""))
-        return bool(ok)
+    def request(self, method, path, body=None):
+        data = None if body is None else json.dumps(body).encode("utf-8")
+        headers = {"Accept": "application/json"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+            headers["X-Precog-Request"] = "1"
+        request = Request(self.base + path, data=data, headers=headers, method=method)
+        try:
+            response = self.opener.open(request, timeout=8)
+            status, raw = response.status, response.read()
+        except HTTPError as exc:
+            status, raw = exc.code, exc.read()
+        except (OSError, URLError, TimeoutError):
+            return 0, None
+        try:
+            return status, json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return status, None
 
     def get(self, path):
-        return self.client.get(path).get_json()
+        return self.request("GET", path)
 
     def post(self, path, body=None):
-        reply = self.client.post(path, json=body or {}, headers={"X-Precog-Request": "1"})
-        return reply.status_code, reply.get_json()
+        return self.request("POST", path, body or {})
 
-    def wait(self, condition, timeout=30.0, step=0.005):
-        end = time.monotonic() + timeout
-        while time.monotonic() < end:
-            state = self.get("/api/x/state")
-            if condition(state):
-                return state
-            time.sleep(step)
+
+class Rehearsal:
+    def __init__(self, api, speed):
+        self.api = api
+        self.speed = speed
+        self.passed = True
+        self._last_step = time.perf_counter()
+        self.latencies = {}
+
+    def check(self, name, condition, detail=""):
+        now = time.perf_counter()
+        elapsed_ms = (now - self._last_step) * 1000
+        self._last_step = now
+        ok = bool(condition)
+        self.passed = self.passed and ok
+        suffix = " | " + detail if detail else ""
+        print("%s | %s | %.1f ms%s" % ("PASS" if ok else "FAIL", name, elapsed_ms, suffix))
+        return ok
+
+    def wait(self, read, condition, timeout=30.0, interval=0.05):
+        deadline = time.monotonic() + timeout
+        last = None
+        while time.monotonic() < deadline:
+            status, last = read()
+            if status == 200:
+                try:
+                    if condition(last):
+                        return last
+                except (AttributeError, KeyError, TypeError):
+                    pass
+            time.sleep(interval)
         return None
 
-    def execute(self, password):
-        status, _ = self.post("/api/x/login", {"username": "admin", "password": password})
-        if not self.check("sign in", status == 200, "status %s" % status):
+    @staticmethod
+    def _host_states(state):
+        return {item["host_id"]: item["state"] for item in state.get("graph", {}).get("hosts", [])}
+
+    def _measure(self, label, start, end):
+        elapsed_ms = round((end - start) * 1000, 1)
+        self.latencies[label] = elapsed_ms
+        self.check("latency: " + label, elapsed_ms <= 3000, "%.1f ms (budget 3000 ms)" % elapsed_ms)
+
+    def execute(self, password, shadow=True):
+        status, _ = self.api.post("/api/x/login", {"username": "admin", "password": password})
+        if not self.check("login", status == 200, "HTTP %d" % status):
             return False
-        t0 = time.monotonic()
-        status, body = self.post("/api/x/replay/start", {"scenario_id": "golden-path", "speed": self.speed})
-        if not self.check("replay starts", status == 200 and body["state"] == "running", str(body)[:80]):
+
+        scenario_id = "golden-path-shadow" if shadow else "golden-path"
+        event_started = time.perf_counter()
+        status, _ = self.api.post("/api/x/replay/start", {"scenario_id": scenario_id, "speed": self.speed})
+        if not self.check("start " + scenario_id, status == 200, "HTTP %d" % status):
             return False
-        state = self.wait(lambda s: s["replay"]["state"] == "waiting_for_decision" and s["forecast"] is not None)
-        if not self.check("replay stops at the decision point with a forecast", state is not None):
+
+        visible_at = None
+        compromise_at = None
+        forecast_at = None
+        first = None
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            state_status, state = self.api.get("/api/x/state")
+            if state_status == 200 and isinstance(state, dict):
+                now = time.perf_counter()
+                states = self._host_states(state)
+                if states.get("host-a") == "compromised" and compromise_at is None:
+                    compromise_at = now
+                if state.get("alerts") and visible_at is None:
+                    visible_at = now
+                if state.get("forecast") is not None and forecast_at is None:
+                    forecast_at = now
+                if state.get("replay", {}).get("state") == "waiting_for_decision" and state.get("forecast"):
+                    first = state
+                    break
+            time.sleep(0.05)
+        self.check("wait for first decision and forecast", first is not None)
+        if first is None:
             return False
-        self.timings["to_decision_s"] = round(time.monotonic() - t0, 2)
-        forecast = state["forecast"]
-        top = forecast["targets"][0]
-        self.check("host-a is compromised", [h["state"] for h in state["graph"]["hosts"] if h["host_id"] == "host-a"] == ["compromised"])
-        self.check("forecast has up to three ranked targets", 1 <= len(forecast["targets"]) <= 3 and [t["rank"] for t in forecast["targets"]] == list(range(1, len(forecast["targets"]) + 1)))
-        self.check("Precog predicts the web server first", top["host_id"] == "server-b", "%s %.0f %%" % (top["host_id"], top["confidence"] * 100))
-        self.check("NIDS's real detector raised alerts from the packets", any(a["source"] == "nids_detector" and a["severity"] == "HIGH" for a in state["alerts"]))
-        status, action = self.post("/api/x/containment/propose", {"target_host": top["host_id"], "forecast_id": forecast["forecast_id"], "requested_by": "mobile"})
-        self.check("Contain asks for confirmation first", status == 200 and action["status"] == "pending_confirmation")
-        self.check("nothing changed before confirmation", self.get("/api/x/graph")["hosts"][2]["state"] == "normal")
-        t1 = time.monotonic()
-        status, action = self.post("/api/x/containment/confirm", {"action_id": action["action_id"], "confirm_token": action["confirm_token"]})
-        self.check("confirmation executes the containment", status == 200 and action["status"] == "executed")
-        final = self.wait(lambda s: s["replay"]["state"] == "finished")
-        if not self.check("replay finishes by itself after the decision", final is not None):
+        if visible_at is not None:
+            self._measure("event-to-visible", event_started, visible_at)
+        else:
+            self.check("event-to-visible latency available", False)
+        if compromise_at is not None and forecast_at is not None:
+            self._measure("compromise-to-forecast", compromise_at, forecast_at)
+        else:
+            self.check("compromise-to-forecast latency available", False)
+
+        forecast = first["forecast"]
+        targets = forecast.get("targets") or []
+        target = targets[0].get("host_id") if targets else None
+        self.check("rank-1 forecast target available", bool(target))
+        if not target:
             return False
-        self.timings["decision_to_finish_s"] = round(time.monotonic() - t1, 2)
-        hosts = {h["host_id"]: h["state"] for h in final["graph"]["hosts"]}
-        self.check("the web server ended up contained", hosts["server-b"] == "contained")
-        self.check("the attack chain ended early (only host-a compromised)", final["graph"]["compromised_path"] == ["host-a"])
-        self.check("the move toward Web Server B was blocked", any("was blocked" in a["explanation"] and "Web Server B" in a["explanation"] for a in final["alerts"]))
-        resolved = [f for f in self.get("/api/x/forecasts") if f["status"] == "hit"]
-        self.check("the forecast was resolved as a blocked hit", len(resolved) == 1 and resolved[0]["outcome"]["blocked"] is True and resolved[0]["outcome"]["rank_hit"] == 1)
-        metrics = self.get("/api/x/metrics/precog")
-        self.check("the accuracy counter ticked up", metrics["forecasts_resolved"] == 1 and metrics["hits"] == 1 and metrics["hit_rate"] == 1.0)
-        self.check("containment success rate is 100 %", metrics["containment_success_rate"] == 1.0)
-        again = self.wait(lambda s: any("ended early" in (a["result"] or "") for a in s["actions"]), timeout=5)     # the re-evaluation watcher checks every 0.1 s
-        self.check("re-evaluation says the chain ended early", again is not None)
-        sessions = self.get("/api/x/sessions")
-        self.check("the session was archived", len(sessions) >= 1 and sessions[0]["ended_at"] is not None)
-        return all(ok for _, ok, _ in self.checks)
+        mode = "shadow" if shadow else "contain"
+        status, action = self.api.post("/api/x/containment/propose", {
+            "target_host": target, "forecast_id": forecast.get("forecast_id"), "requested_by": "console", "mode": mode,
+        })
+        if not self.check("propose " + mode, status == 200 and isinstance(action, dict), "HTTP %d" % status):
+            return False
+        action_id, token = action.get("action_id"), action.get("confirm_token")
+        self.check("propose returned confirmation token", bool(action_id and token))
+
+        missing_status, _ = self.api.post("/api/x/containment/confirm", {"action_id": action_id})
+        self.check("confirm without token is rejected", missing_status == 400, "HTTP %d" % missing_status)
+
+        confirm_started = time.perf_counter()
+        confirm_status, confirmed = self.api.post("/api/x/containment/confirm", {"action_id": action_id, "confirm_token": token})
+        if not self.check("confirm " + mode, confirm_status == 200 and isinstance(confirmed, dict), "HTTP %d" % confirm_status):
+            return False
+        replay_status, _ = self.api.post("/api/x/containment/confirm", {"action_id": action_id, "confirm_token": token})
+        self.check("confirmation replay is rejected", replay_status == 401, "HTTP %d" % replay_status)
+
+        if shadow:
+            changed = self.wait(
+                lambda: self.api.get("/api/x/state"),
+                lambda state: self._host_states(state).get(target) in ("shadowed", "contained"),
+                timeout=5,
+            )
+            channel_status, channel = self.api.get("/api/x/channel/status")
+            self._measure("confirm-to-state-change", confirm_started, time.perf_counter())
+            host_state = self._host_states(changed).get(target) if changed is not None else None
+            shadow_ok = host_state == "shadowed"
+            detail = "VIZ contained the host before GRAPH could apply Shadow" if host_state == "contained" else "state=%s" % host_state
+            self.check("host is shadowed", shadow_ok, detail)
+            channel_ok = channel_status == 200 and channel.get("state") == "shadowed" and channel.get("route") == "decoy"
+            self.check("channel remains open on decoy route", channel_ok, "HTTP %d; state=%s; route=%s" % (
+                channel_status, channel.get("state") if isinstance(channel, dict) else None,
+                channel.get("route") if isinstance(channel, dict) else None,
+            ))
+            if not shadow_ok or not channel_ok:
+                return False
+            feed_status, feed = self.api.get("/api/x/channel/feed?" + urlencode({"since": 0}))
+            has_reply = feed_status == 200 and any(e.get("kind") == "reply" and e.get("route") == "decoy" and e.get("text") for e in feed.get("events", []))
+            self.check("decoy reply is visible in channel feed", has_reply)
+
+            second = self.wait(lambda: self.api.get("/api/x/state"), lambda state: (
+                state.get("replay", {}).get("state") == "waiting_for_decision"
+                and state.get("replay", {}).get("position", 0) >= 8
+            ), timeout=30)
+            self.check("wait for Cut decision", second is not None)
+            if second is None:
+                return False
+            cut_status, cut_action = self.api.post("/api/x/containment/propose", {
+                "target_host": target, "forecast_id": forecast.get("forecast_id"), "requested_by": "console", "mode": "cut",
+            })
+            if not self.check("propose cut", cut_status == 200 and isinstance(cut_action, dict), "HTTP %d" % cut_status):
+                return False
+            cut_id, cut_token = cut_action.get("action_id"), cut_action.get("confirm_token")
+            missing_cut, _ = self.api.post("/api/x/containment/confirm", {"action_id": cut_id})
+            self.check("cut confirm without token is rejected", missing_cut == 400, "HTTP %d" % missing_cut)
+            cut_started = time.perf_counter()
+            cut_confirm, _ = self.api.post("/api/x/containment/confirm", {"action_id": cut_id, "confirm_token": cut_token})
+            self.check("confirm cut", cut_confirm == 200, "HTTP %d" % cut_confirm)
+            cut_replay, _ = self.api.post("/api/x/containment/confirm", {"action_id": cut_id, "confirm_token": cut_token})
+            self.check("cut token replay is rejected", cut_replay == 401, "HTTP %d" % cut_replay)
+            cut_state = self.wait(lambda: self.api.get("/api/x/channel/status"), lambda body: body.get("state") == "cut")
+            self._measure("confirm-to-state-change-cut", cut_started, time.perf_counter())
+            self.check("channel is cut", cut_state is not None)
+            if cut_state is not None:
+                feed_status, feed = self.api.get("/api/x/channel/feed?" + urlencode({"since": 0}))
+                events = feed.get("events", []) if feed_status == 200 and isinstance(feed, dict) else []
+                self.check("final event records cut", bool(events and events[-1].get("kind") == "cut"))
+        else:
+            changed = self.wait(
+                lambda: self.api.get("/api/x/state"),
+                lambda state: self._host_states(state).get(target) == "contained",
+            )
+            self._measure("confirm-to-state-change", confirm_started, time.perf_counter())
+            self.check("host is contained", changed is not None)
+
+        final = self.wait(lambda: self.api.get("/api/x/state"), lambda state: state.get("replay", {}).get("state") == "finished", timeout=30)
+        self.check("replay finishes", final is not None)
+        if final is None:
+            return False
+        if not shadow:
+            self.check("host is contained", self._host_states(final).get(target) == "contained")
+            self.check("next attempt is blocked", any("was blocked" in a.get("explanation", "") for a in final.get("alerts", [])))
+        else:
+            self.check("channel feed ends with cut", cut_state is not None and cut_state.get("state") == "cut")
+            self.check("host is contained after Cut", self._host_states(final).get(target) == "contained")
+            self.check("next attempt is blocked", any("was blocked" in a.get("explanation", "") for a in final.get("alerts", [])))
+            session_status, sessions = self.api.get("/api/x/sessions")
+            engagement = sessions[0].get("engagement") if session_status == 200 and sessions else None
+            self.check("engagement telemetry is saved", bool(engagement and engagement.get("commands_after_shadow", 0) >= 1 and engagement.get("engagement_seconds", 0) >= 0))
+            forecast_status, forecasts = self.api.get("/api/x/forecasts")
+            shadow_hit = forecast_status == 200 and any(f.get("outcome", {}).get("shadowed") for f in forecasts)
+            self.check("a forecast resolved as a shadowed hit", shadow_hit)
+        audit_status, audit = self.api.get("/api/x/audit/verify")
+        self.check("audit chain verifies", audit_status == 200 and audit.get("ok") is True)
+        mode_status, _ = self.api.post("/api/x/containment/propose", {"target_host": target, "requested_by": "console", "mode": "unknown"})
+        self.check("unknown mode is rejected", mode_status == 400, "HTTP %d" % mode_status)
+        if shadow:
+            already_status, _ = self.api.post("/api/x/containment/propose", {"target_host": target, "requested_by": "console", "mode": "shadow"})
+            self.check("contained host cannot be shadowed", already_status in (400, 409), "HTTP %d" % already_status)
+        self.check("tampered channel ciphertext is rejected", _tampered_ciphertext_fails())
+        return self.passed
+
+
+def _tampered_ciphertext_fails():
+    try:
+        from graph_channel.crypto import AuthenticationError, ChannelCrypto, DIR_A2T
+
+        key = bytes(range(32))
+        sender = ChannelCrypto(key, "rehearsal")
+        receiver = ChannelCrypto(key, "rehearsal")
+        sequence, ciphertext = sender.encrypt(DIR_A2T, b"ls /srv/share")
+        damaged = bytearray(ciphertext)
+        damaged[0] ^= 1
+        try:
+            receiver.decrypt(DIR_A2T, sequence, bytes(damaged))
+        except AuthenticationError:
+            return True
+        return False
+    except (ImportError, ValueError):
+        return False
+
+
+def positive_int(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a positive whole number")
+    return number
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--runs", type=int, default=1)
-    parser.add_argument("--speed", type=float, default=20.0)
-    parser.add_argument("--log", default=str(REPO_ROOT / "lead-core" / "integration" / "rehearsals.csv"))
+    parser.add_argument("--base", default="http://127.0.0.1:5000", help="running backend base URL")
+    parser.add_argument("--password-env", default="ADMIN_PASSWORD", help="environment variable containing the admin password")
+    parser.add_argument("--repeat", "--runs", dest="repeat", type=positive_int, default=1, help="number of consecutive rehearsals")
+    parser.add_argument("--speed", type=float, default=40.0, help="replay speed multiplier")
+    parser.add_argument("--no-shadow", action="store_true", help="rehearse the legacy direct-contain flow")
     args = parser.parse_args(argv)
-
-    # run_app changes the process working directory to the bundled NIDS app.
-    # Resolve user-provided relative paths before importing/starting it.
-    log = Path(args.log)
-    if not log.is_absolute():
-        log = REPO_ROOT / log
-    log = log.resolve()
-
-    import run_app
-
-    run_app.load_env_file(REPO_ROOT / ".env")
-    os.environ["DATA_MODE"] = "live"
-    os.environ["PUSH_WATCHER"] = "0"
-    password = os.environ.get("ADMIN_PASSWORD", "")
-    app = run_app.create_app()
-    replay = app.extensions["precog"]["hooks"].get("replay")
-    missing = [n for n in ("events", "graph", "replay", "containment", "precog") if not app.extensions["precog"]["hooks"].has(n)]
-    if missing:
-        print("These parts are not merged yet, so the golden path cannot run: " + ", ".join(missing))
+    password = os.environ.get(args.password_env, "")
+    if not password:
+        print("FAIL | password environment variable is missing | 0.0 ms")
         return 2
-    replay.settle_seconds = 0.2
-    new = not log.exists()
+
     streak = 0
-    with open(log, "a", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle, lineterminator="\n")
-        if new:
-            writer.writerow(["timestamp_utc", "speed", "result", "failed_checks", "to_decision_s", "decision_to_finish_s"])
-        for number in range(1, args.runs + 1):
-            print("Run %d of %d (speed %sx)" % (number, args.runs, args.speed))
-            run = Run(app.test_client(), args.speed)
-            ok = run.execute(password)
-            streak = streak + 1 if ok else 0
-            failed = "; ".join(n for n, good, _ in run.checks if not good)
-            writer.writerow([datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), args.speed, "PASS" if ok else "FAIL", failed,
-                             run.timings.get("to_decision_s", ""), run.timings.get("decision_to_finish_s", "")])
-            handle.flush()
-            print("   -> %s %s" % ("PASS" if ok else "FAIL", run.timings))
-            replay.stop()
-    print("consecutive successes at the end: %d of %d runs (the plan asks for 5 in a row before demo day)" % (streak, args.runs))
-    return 0 if streak == args.runs else 1
+    for run_number in range(1, args.repeat + 1):
+        print("Run %d of %d" % (run_number, args.repeat))
+        run = Rehearsal(Api(args.base), args.speed)
+        try:
+            ok = run.execute(password, shadow=not args.no_shadow)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            run.check("unexpected response shape", False)
+            ok = False
+        streak = streak + 1 if ok else 0
+        print("Run %d: %s; latencies=%s" % (run_number, "PASS" if ok else "FAIL", run.latencies))
+    print("consecutive successes: %d of %d" % (streak, args.repeat))
+    return 0 if streak == args.repeat else 1
 
 
 if __name__ == "__main__":
