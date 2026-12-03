@@ -5,16 +5,19 @@ EventProcessor, through the 'events' hook:
 
     ctx.hooks.get("events").process_packets(rows)                       -> list of security_event dicts
     ctx.hooks.get("events").process_technique(host, technique_id, ...)  -> one security_event dict
+    ctx.hooks.get("events").process_channel_event(record)               -> security_event dict or None
     ctx.hooks.get("events").audit_record(type, ref_id, summary)         -> audit line (other roles use this)
+    ctx.hooks.get("events").verify_audit()                              -> {ok, broken_index, entries}
     ctx.hooks.get("events").reset()                                     -> new replay, numbering restarts
 """
 import logging
 from pathlib import Path
 
-from .audit import AuditLog
+from .audit import AuditLog, verify_audit
 from .events import EventProcessor, packet_to_dict
 from .hosts import HostMap
 from .reports import load_detection_report
+from .stego import detect_lsb_chi_square, shannon_entropy
 from .techniques import TechniqueTable
 
 log = logging.getLogger("precog.detect")
@@ -22,7 +25,17 @@ log = logging.getLogger("precog.detect")
 PACKAGE_DIR = Path(__file__).resolve().parent
 TECHNIQUES_FILE = PACKAGE_DIR / "data" / "attack_techniques.json"
 
-__all__ = ["register", "EventProcessor", "HostMap", "TechniqueTable", "AuditLog", "packet_to_dict"]
+__all__ = [
+    "register",
+    "EventProcessor",
+    "HostMap",
+    "TechniqueTable",
+    "AuditLog",
+    "packet_to_dict",
+    "verify_audit",
+    "detect_lsb_chi_square",
+    "shannon_entropy",
+]
 
 
 def register(ctx):

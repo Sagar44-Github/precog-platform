@@ -68,3 +68,16 @@ def explain_dataset_event(host_name, label, attack_class, technique=None, blocke
     if blocked:
         text += " The recorded event would reach a contained host and was blocked in this simulated what-if on recorded data."
     return text
+
+
+def explain_channel_event(host_name, kind, file_name=None, technique=None, detail=None):
+    """Plain-English explanation for a channel-event detection."""
+    target = "file '%s'" % file_name if file_name else "a %s payload" % (kind or "channel")
+    text = "%s observed suspicious %s activity involving %s on the deception channel." % (
+        host_name, kind or "channel", target)
+    if detail:
+        text += " %s." % detail.strip().rstrip(".")
+    if technique:
+        text += " Activity matches %s (%s), a %s technique." % (
+            technique["name"], technique["id"], tactic_words(technique))
+    return text
