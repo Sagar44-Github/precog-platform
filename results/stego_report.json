@@ -1,0 +1,75 @@
+{
+  "experiment": "offline_lsb_steganography_calibration",
+  "generated_at": "2026-12-03T14:36:29Z",
+  "data_origin": "synthetic_offline_experiment",
+  "seed": 42,
+  "image_size": [
+    128,
+    128
+  ],
+  "clean_images": 200,
+  "stego_images_per_rate": 200,
+  "total_samples_evaluated": 1000,
+  "false_positives": 0,
+  "false_positive_rate": 0.0,
+  "clean_mean_score": 0.0,
+  "clean_median_score": 0.0,
+  "embedding_rates": {
+    "10%": {
+      "embedding_rate": 0.1,
+      "stego_images": 200,
+      "detected": 200,
+      "detection_rate": 1.0,
+      "mean_payload_bytes": 614,
+      "mean_score": 0.996729,
+      "median_score": 0.999828
+    },
+    "25%": {
+      "embedding_rate": 0.25,
+      "stego_images": 200,
+      "detected": 200,
+      "detection_rate": 1.0,
+      "mean_payload_bytes": 1534,
+      "mean_score": 0.998668,
+      "median_score": 0.999966
+    },
+    "50%": {
+      "embedding_rate": 0.5,
+      "stego_images": 200,
+      "detected": 200,
+      "detection_rate": 1.0,
+      "mean_payload_bytes": 3068,
+      "mean_score": 0.999696,
+      "median_score": 0.999991
+    },
+    "100%": {
+      "embedding_rate": 1.0,
+      "stego_images": 200,
+      "detected": 200,
+      "detection_rate": 1.0,
+      "mean_payload_bytes": 6136,
+      "mean_score": 0.999877,
+      "median_score": 0.999995
+    }
+  },
+  "detection_rates": {
+    "10%": 1.0,
+    "25%": 1.0,
+    "50%": 1.0,
+    "100%": 1.0
+  },
+  "detector_config": {
+    "detector": "detect_events.stego.detect_lsb_chi_square",
+    "method": "Pairs-of-Values (PoV) chi-square over prefix windows of PNG RGB channels",
+    "threshold": 0.5,
+    "min_pairs": 4,
+    "prefix_fractions": [
+      0.1,
+      0.25,
+      0.5,
+      1.0
+    ],
+    "lsb_embedder": "graph.graph_channel.lsb.embed"
+  },
+  "notes": "Controlled offline experiment on synthetic gradient/geometric PNG cover images (80% RGB, 20% RGBA) with pseudo-random byte payloads embedded sequentially via GRAPH's graph.graph_channel.lsb.embed(). Results reflect synthetic lab covers rather than real-world photographic images or live network traffic; chi-square PoV statistics are heuristic triage indicators and not proof of steganography."
+}

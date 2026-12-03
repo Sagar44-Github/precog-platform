@@ -17,7 +17,7 @@ OUT_FILE = Path(__file__).resolve().parents[1] / "detect_events" / "data" / "att
 TECHNIQUE_IDS = [
     "T1046", "T1110", "T1110.001", "T1110.003", "T1078", "T1021", "T1021.001", "T1021.002", "T1021.003",
     "T1021.004", "T1571", "T1048", "T1041", "T1059", "T1087", "T1018", "T1083", "T1005", "T1560", "T1003",
-    "T1570", "T1105", "T1190", "T1135", "T1133", "T1068",
+    "T1570", "T1105", "T1190", "T1135", "T1133", "T1068", "T1027.003",
 ]
 # Service-based hints for the ports NIDS treats as suspicious. None = no defensible mapping.
 PORT_HINTS = {

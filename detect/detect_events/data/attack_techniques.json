@@ -1,9 +1,9 @@
 {
   "meta": {
-    "source": "MITRE ATT&CK Enterprise, version 20.0",
+    "source": "MITRE ATT&CK Enterprise, version 20.1",
     "source_data": "https://github.com/mitre-attack/attack-stix-data (enterprise-attack/enterprise-attack.json)",
     "notice": "(c) The MITRE Corporation. ATT&CK(R) is a registered trademark of The MITRE Corporation. Technique names and tactics are reproduced from https://attack.mitre.org under the ATT&CK Terms of Use: https://attack.mitre.org/resources/legal-and-branding/terms-of-use/",
-    "curated": "A small hand-picked subset (26 techniques) used by this project. Rebuild with detect/tools/build_attack_table.py.",
+    "curated": "A small hand-picked subset (27 techniques) used by this project. Rebuild with detect/tools/build_attack_table.py.",
     "port_hints_note": "Service-based hints only. A port number alone does not prove a technique. null means no defensible mapping, so no technique is shown."
   },
   "port_hints": {
@@ -231,6 +231,14 @@
         "privilege-escalation"
       ],
       "url": "https://attack.mitre.org/techniques/T1068/"
+    },
+    {
+      "id": "T1027.003",
+      "name": "Steganography",
+      "tactics": [
+        "stealth"
+      ],
+      "url": "https://attack.mitre.org/techniques/T1027/003/"
     }
   ]
 }
