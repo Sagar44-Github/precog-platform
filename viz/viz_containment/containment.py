@@ -1,13 +1,17 @@
-"""Containment and re-evaluation (simulated). Nothing real is ever changed: a host's state becomes 'contained' and a log entry is written.
+"""Containment and re-evaluation (simulated). Nothing real is ever changed: a host's state becomes 'shadowed' or 'contained' and a log entry is written.
 
 The flow is two steps, so no client can skip the confirmation (TRD DD-10):
     propose(...)  -> an action in 'pending_confirmation'
-    confirm(...)  -> the host becomes 'contained' (graph hook), the action becomes 'executed'
+    confirm(...)  -> applies 'shadow' (host -> 'shadowed', channel.shadow),
+                     'cut' (host -> 'contained', channel.cut), or
+                     'contain' (host -> 'contained', channel.cut if open/shadowed),
+                     and the action becomes 'executed'
     cancel(...)   -> the action becomes 'cancelled'
 A pending action that nobody answers becomes 'expired' after confirm_seconds (default 60).
-The replay (GRAPH) notices the decision and carries on; the next move toward the contained host is blocked.
+The replay (GRAPH) notices the decision and carries on; a contained host blocks movement,
+while a shadowed host redirects the attacker onto the decoy channel.
 
-Re-evaluation: after a containment is executed, a small watcher waits until the forecast it was made for is resolved
+Re-evaluation: after a containment or shadow action is executed, a small watcher waits until the forecast it was made for is resolved
 (Precog does that when the attacker's next move is seen) and writes the result into the action's text, the audit log
 and a reeval_result record.
 """
@@ -19,6 +23,10 @@ from datetime import datetime, timezone
 from addons.errors import HookError
 
 log = logging.getLogger("precog.containment")
+
+MODES = ("contain", "shadow", "cut")
+SHADOW_ALLOWED_STATES = ("normal", "compromised")
+CONTAIN_ALLOWED_STATES = ("normal", "compromised", "shadowed")
 
 
 def utc_now():
@@ -68,11 +76,13 @@ class ContainmentService:
                 timer.start()
 
     # ---------- the hook interface ----------
-    def propose(self, world, target_host, forecast_id, requested_by):
-        return self.propose_many(world, [target_host], forecast_id, requested_by, "host")
+    def propose(self, world, target_host, forecast_id, requested_by, mode=None):
+        return self.propose_many(world, [target_host], forecast_id, requested_by, "host", mode=mode)
 
-    def propose_many(self, world, target_hosts, forecast_id, requested_by, playbook):
+    def propose_many(self, world, target_hosts, forecast_id, requested_by, playbook, mode=None):
         """Propose one confirmed action that affects a bounded, explicit set of simulated hosts."""
+        if mode is not None and mode not in MODES:
+            raise HookError("bad_request", "'mode' must be 'contain', 'shadow', or 'cut'.", 400)
         graph = self._graph()
         targets = list(dict.fromkeys(target_hosts or []))
         if not targets:
@@ -82,10 +92,12 @@ class ContainmentService:
             previous_states = []
             for host_id in targets:
                 state = self._host_state(graph, host_id)
-                if state == "contained":
+                if mode is not None:
+                    self._check_transition(graph, host_id, state, mode)
+                elif state == "contained":
                     raise HookError("already_contained", "%s is already contained." % self._name(graph, host_id), 409)
                 previous_states.append({"host_id": host_id, "state": state})
-            return self._propose_action(graph, targets, forecast_id, requested_by, "contain", playbook, previous_states)
+            return self._propose_action(graph, targets, forecast_id, requested_by, "contain", playbook, previous_states, mode=mode)
 
     def propose_release(self, world, containment_action_id, requested_by):
         """Propose a two-step release for a previously executed containment action."""
@@ -111,13 +123,16 @@ class ContainmentService:
             ]
             return self._propose_action(graph, targets, None, requested_by, "release", "release", previous_states, containment_action_id)
 
-    def _propose_action(self, graph, targets, forecast_id, requested_by, operation, playbook, previous_states, related_action_id=None):
+    def _propose_action(self, graph, targets, forecast_id, requested_by, operation, playbook, previous_states, related_action_id=None, mode=None):
         for action_id in self._pending:
             existing = self._get(action_id)
-            if existing and existing.get("operation", "contain") == operation and existing.get("target_hosts", [existing["target_host"]]) == targets:
+            same_targets = existing and existing.get("operation", "contain") == operation and existing.get("target_hosts", [existing["target_host"]]) == targets
+            same_mode = mode is None or existing.get("mode", "contain") == mode
+            if same_targets and same_mode:
                 return existing
             raise HookError("pending_exists", "Another response request is waiting for an answer. Confirm or cancel it first.", 409)
         self._counter += 1
+        session = self.world.session()
         action = {
             "action_id": "act-%06d" % self._counter,
             "target_host": targets[0],
@@ -125,6 +140,7 @@ class ContainmentService:
             "operation": operation,
             "playbook": playbook,
             "related_action_id": related_action_id,
+            "session_id": session.get("session_id") if session else None,
             "previous_states": previous_states,
             "forecast_id": forecast_id,
             "requested_by": requested_by,
@@ -132,15 +148,27 @@ class ContainmentService:
             "proposed_at": self._clock(),
             "confirmed_at": None,
             "result": None,
+            "confirm_token": None,
         }
-        self._validate(action)
+        # Only attach 'mode' when explicitly supplied so routes calling propose()
+        # without mode can still apply _signed_action(..., mode) via setdefault().
+        if mode is not None:
+            action["mode"] = mode
+        self._validate(dict(action))
         self.world.upsert_action(action)
         timer = threading.Timer(self.confirm_seconds, self._expire, args=(action["action_id"],))
         timer.daemon = True
         self._pending[action["action_id"]] = {"timer": timer}
         timer.start()
         names = ", ".join(self._name(graph, host_id) for host_id in targets)
-        verb = "Release of" if operation == "release" else "Containment of"
+        if operation == "release":
+            verb = "Release of"
+        elif mode == "shadow":
+            verb = "Shadow deception for"
+        elif mode == "cut":
+            verb = "Channel cut and containment of"
+        else:
+            verb = "Containment of"
         self._audit(action["action_id"], "%s %s proposed from the %s playbook by %s." % (verb, names, playbook, requested_by))
         return dict(action)
 
@@ -151,40 +179,76 @@ class ContainmentService:
             action = self._existing(action_id)
             if action["status"] != "pending_confirmation":
                 raise HookError("not_pending", "This request is already %s." % action["status"], 409)
+            targets = action.get("target_hosts") or [action["target_host"]]
+            operation = action.get("operation", "contain")
+            mode = action.get("mode", "contain")
+            if mode not in MODES:
+                raise HookError("bad_request", "'mode' must be 'contain', 'shadow', or 'cut'.", 400)
             entry = self._pending.pop(action_id, None)
             if entry is not None:
                 entry["timer"].cancel()
-            targets = action.get("target_hosts") or [action["target_host"]]
-            operation = action.get("operation", "contain")
+            baseline_resolved = (
+                {f["forecast_id"] for f in self.world.forecasts() if f["status"] in ("hit", "miss")}
+                if operation == "contain"
+                else None
+            )
             if operation == "release":
                 for host_id in targets:
                     if self._host_state(graph, host_id) != "contained":
                         action.update(status="cancelled", result="Release cancelled because a target was no longer contained.")
                         self.world.upsert_action(action)
                         raise HookError("not_contained", "%s is no longer contained." % self._name(graph, host_id), 409)
-                previous = {entry["host_id"]: entry["state"] for entry in action.get("previous_states", [])}
+                previous = {item["host_id"]: item["state"] for item in action.get("previous_states", [])}
                 for host_id in targets:
                     graph.set_host_state(host_id, previous.get(host_id, "normal"))
                 result = "Released %d host%s (simulated). Nothing on a real network changed." % (len(targets), "" if len(targets) == 1 else "s")
             else:
+                prior_states = {}
                 for host_id in targets:
-                    if self._host_state(graph, host_id) == "contained":
-                        action.update(status="cancelled", result="Containment cancelled because a target was already contained.")
+                    state = self._host_state(graph, host_id)
+                    try:
+                        self._check_transition(graph, host_id, state, mode)
+                    except HookError as exc:
+                        action.update(status="cancelled", result="Containment cancelled: %s" % exc.message)
                         self.world.upsert_action(action)
-                        raise HookError("already_contained", "%s is already contained." % self._name(graph, host_id), 409)
-                for host_id in targets:
-                    graph.set_host_state(host_id, "contained")
-                result = "Contained %d host%s (simulated). Nothing on a real network changed." % (len(targets), "" if len(targets) == 1 else "s")
+                        raise
+                    prior_states[host_id] = state
+
+                channel = self.hooks.get("channel")
+                active_world = world or self.world
+                channel_state = active_world.channel().get("state") if hasattr(active_world, "channel") else None
+                if mode == "shadow":
+                    for host_id in targets:
+                        graph.set_host_state(host_id, "shadowed")
+                        if channel is not None:
+                            channel.shadow(host_id)
+                    result = "Shadowed %d host%s onto decoy (simulated). Nothing on a real network changed." % (len(targets), "" if len(targets) == 1 else "s")
+                else:
+                    for host_id in targets:
+                        graph.set_host_state(host_id, "contained")
+                        if channel is not None and (mode == "cut" or prior_states[host_id] == "shadowed" or channel_state in ("open", "shadowed")):
+                            channel.cut(host_id)
+                    if mode == "cut":
+                        result = "Cut channel and contained %d host%s (simulated). Nothing on a real network changed." % (len(targets), "" if len(targets) == 1 else "s")
+                    else:
+                        result = "Contained %d host%s (simulated). Nothing on a real network changed." % (len(targets), "" if len(targets) == 1 else "s")
             if getattr(graph, "recorded_data", False):
                 result += " This is a simulated what-if on recorded data: later destination events are blocked, contained sources are suppressed, and the pack is unchanged."
-            action.update(status="executed", confirmed_at=self._clock(), result=result)
+            action.update(mode=mode, status="executed", confirmed_at=self._clock(), result=result)
             self._validate(action)
             self.world.upsert_action(action)
             names = ", ".join(self._name(graph, host_id) for host_id in targets)
-            verb = "Release of" if operation == "release" else "Containment of"
+            if operation == "release":
+                verb = "Release of"
+            elif mode == "shadow":
+                verb = "Shadow deception for"
+            elif mode == "cut":
+                verb = "Channel cut and containment of"
+            else:
+                verb = "Containment of"
             self._audit(action_id, "%s %s confirmed and executed (simulated)." % (verb, names))
             if operation == "contain":
-                self._start_reeval(action_id)
+                self._start_reeval(action_id, baseline_resolved=baseline_resolved)
             return dict(action)
 
     def cancel(self, world, action_id):
@@ -219,6 +283,20 @@ class ContainmentService:
         if graph is None:
             raise HookError("not_built", "Containment needs the 'graph' part, which has not been built yet.", 501)
         return graph
+
+    def _check_transition(self, graph, host_id, state, mode):
+        if mode == "shadow":
+            if state == "shadowed":
+                raise HookError("already_shadowed", "%s is already shadowed." % self._name(graph, host_id), 409)
+            if state == "contained":
+                raise HookError("already_contained", "%s is already contained." % self._name(graph, host_id), 409)
+            if state not in SHADOW_ALLOWED_STATES:
+                raise HookError("invalid_state", "%s cannot be shadowed from state '%s'." % (self._name(graph, host_id), state), 409)
+            return
+        if state == "contained":
+            raise HookError("already_contained", "%s is already contained." % self._name(graph, host_id), 409)
+        if state not in CONTAIN_ALLOWED_STATES:
+            raise HookError("invalid_state", "%s cannot be contained from state '%s'." % (self._name(graph, host_id), state), 409)
 
     def _host_state(self, graph, host_id):
         try:
@@ -273,12 +351,17 @@ class ContainmentService:
                 self._audit(action_id, "Containment request expired without an answer.")
 
     # ---------- re-evaluation ----------
-    def _start_reeval(self, action_id):
+    def _start_reeval(self, action_id, baseline_resolved=None):
         generation = self._generation
-        thread = threading.Thread(target=self._reeval_loop, args=(action_id, generation), name="reeval-" + action_id, daemon=True)
+        if baseline_resolved is None:
+            baseline_resolved = {f["forecast_id"] for f in self.world.forecasts() if f["status"] in ("hit", "miss")}
+        thread = threading.Thread(
+            target=self._reeval_loop, args=(action_id, generation, baseline_resolved),
+            name="reeval-" + action_id, daemon=True,
+        )
         thread.start()
 
-    def _reeval_loop(self, action_id, generation=None):
+    def _reeval_loop(self, action_id, generation=None, baseline_resolved=None):
         end = time.monotonic() + self.reeval_wait
         while time.monotonic() < end and not self._stopped.is_set():
             with self._lock:
@@ -287,15 +370,20 @@ class ContainmentService:
                 action = self._get(action_id)
                 if action is None:
                     return
-                forecast = self._resolved_forecast(action)
+                forecast = self._resolved_forecast(action, baseline_resolved)
                 if forecast is not None:
                     self._write_reeval(action, forecast, generation)
                     return
             time.sleep(self.poll)
 
-    def _resolved_forecast(self, action):
-        for forecast in self.world.forecasts():
-            if forecast["status"] in ("hit", "miss") and forecast.get("outcome") and (action["forecast_id"] in (None, forecast["forecast_id"])):
+    def _resolved_forecast(self, action, baseline_resolved=None):
+        for forecast in reversed(self.world.forecasts()):
+            if forecast["status"] not in ("hit", "miss") or not forecast.get("outcome"):
+                continue
+            if action["forecast_id"] is not None:
+                if forecast["forecast_id"] == action["forecast_id"]:
+                    return forecast
+            elif baseline_resolved is None or forecast["forecast_id"] not in baseline_resolved:
                 return forecast
         return None
 
@@ -303,18 +391,34 @@ class ContainmentService:
         if generation is not None and generation != self._generation:
             return
         graph = self.hooks.get("graph")
+        mode = action.get("mode", "contain")
+        targets = set(action.get("target_hosts") or [action["target_host"]])
         outcome = forecast["outcome"]
         where = self._name(graph, outcome["attempted_host"]) if graph is not None else outcome["attempted_host"]
-        if forecast["status"] == "hit" and outcome["blocked"]:
+        redirected = mode == "shadow" and (
+            bool(outcome.get("shadowed"))
+            or (forecast["status"] == "hit" and not outcome.get("blocked") and outcome.get("attempted_host") in targets)
+        )
+        if redirected:
+            progressed, ended = False, False
+            summary = "The attacker tried to reach %s and was redirected to the decoy. The real host remained untouched." % where
+        elif (forecast["status"] == "hit" or mode == "cut") and outcome["blocked"]:
             progressed, ended = False, True
-            summary = "The attacker tried to reach %s and was blocked. The attack chain ended early." % where
+            if mode == "cut":
+                summary = "The channel to %s was cut and the move was blocked. The attack chain ended early." % where
+            else:
+                summary = "The attacker tried to reach %s and was blocked. The attack chain ended early." % where
         else:
             progressed, ended = True, False
             summary = "The attacker went on to %s. The attack progressed elsewhere, so Precog forecasts again." % where
-        result = {"action_id": action["action_id"], "attack_progressed": progressed, "chain_ended_early": ended, "summary": summary}
+        result = {"action_id": action["action_id"], "attack_progressed": progressed, "chain_ended_early": ended, "summary": summary, "mode": mode}
         if self.contracts is not None:
             self.contracts.validate("reeval_result", result)
         self._reeval[action["action_id"]] = result
-        action["result"] = "Contained (simulated). Re-evaluation: " + summary
+        prefix = {
+            "shadow": "Shadowed onto decoy (simulated). Re-evaluation: ",
+            "cut": "Cut channel and contained (simulated). Re-evaluation: ",
+        }.get(mode, "Contained (simulated). Re-evaluation: ")
+        action["result"] = prefix + summary
         self.world.upsert_action(action)
         self._audit(action["action_id"], "Re-evaluation: " + summary)

@@ -1,11 +1,12 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { api, apiGet } from '../../shared/api.js'
+import { ApiError, api, apiGet, apiPost } from '../../shared/api.js'
+import { POLL_INTERVAL_MS } from '../../shared/usePolling.js'
 import { CollapsibleSection } from '../../shared/components.jsx'
-import { AccuracyCounter, AttackPath2D, ForecastBars, OutcomeCard, SeverityBadge, StateChip } from '../../shared/operational-widgets.jsx'
+import { AccuracyCounter, AttackPath2D, ForecastBars, SeverityBadge, StateChip } from '../../shared/operational-widgets.jsx'
 import { AlertVolumeChart, ForecastAccuracyChart } from '../charts/index.jsx'
-import { chooseReplayScenario, containReducer, formatTime, hostName, initialContain, replayButtons, replayWord, sceneSummary, SPEEDS, threatLevel, timelineMarks } from './logic.js'
+import { availableHostActions, CHANNEL_DIRECTION_META, CHANNEL_KIND_META, CHANNEL_ROUTE_META, channelFeedUrl, chooseReplayScenario, CONTAIN_COPY, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatTime, hostName, initialChannelFeed, initialContain, initialEngagementSession, replayButtons, replayWord, resolveForecastOutcome, sceneSummary, SPEEDS, summarizeAuditVerify, threatLevel, timelineMarks } from './logic.js'
 import '../../shared/security-widgets.css'
 
 // The operator panels reuse shared event and forecast facts while keeping the app shell's presentation consistent.
@@ -107,27 +108,81 @@ export function LeftRail({ view, onChange }) {
   )
 }
 
-/** Contain button for the console: propose, then confirm in a dialog. It mirrors the phone's wording (UI/UX brief 6.7). */
-export function ConsoleContain({ state, client = api, onDone, allowed = true }) {
+export function containmentClient(client = api) {
+  if (client !== api) return client
+  return {
+    proposeContainment: (targetHost, forecastId, requestedBy, mode = 'contain') =>
+      apiPost('/api/x/containment/propose', { target_host: targetHost, forecast_id: forecastId, requested_by: requestedBy, mode }),
+    confirmContainment: (actionId, confirmToken) =>
+      apiPost('/api/x/containment/confirm', { action_id: actionId, confirm_token: confirmToken }),
+    cancelContainment: (actionId) => client.cancelContainment(actionId),
+  }
+}
+
+function HostStateBadge({ state }) {
+  if (state === 'shadowed') {
+    return <span className="soc-status-badge c-host-shadowed"><span aria-hidden="true">◈</span>Shadowed</span>
+  }
+  return <StateChip state={state} />
+}
+
+export function ContainmentConfirmDialog({ mode, name, step, secondsLeft, confirmButtonRef, onConfirm, onCancel }) {
+  const copy = CONTAIN_COPY[mode] || CONTAIN_COPY.contain
+  const buttonClass = { shadow: 'c-btn c-btn-shadow', cut: 'c-btn c-btn-cut', contain: 'c-btn c-btn-contain' }
+  return (
+    <section className="c-dialog" role="dialog" aria-modal="true" aria-labelledby="contain-dialog-title" aria-describedby="contain-dialog-copy">
+      <span className="c-dialog-kicker">SIMULATED RESPONSE · REVIEW REQUIRED</span>
+      <h3 id="contain-dialog-title">{copy.title(name)}</h3>
+      <p id="contain-dialog-copy">{copy.body}</p>
+      <div className="c-dialog-actions">
+        <button ref={confirmButtonRef} type="button" className={buttonClass[mode] || 'c-btn c-btn-contain'} onClick={onConfirm} disabled={step === 'sending'}>{step === 'sending' ? 'Applying…' : copy.confirmLabel}</button>
+        <button type="button" className="c-btn" onClick={onCancel} disabled={step === 'sending'}>Cancel</button>
+        <span className="c-mono c-muted">Expires in {secondsLeft}s</span>
+      </div>
+    </section>
+  )
+}
+
+/** Response controls (Shadow, Cut channel, Contain) using propose -> signed confirm. */
+export function ConsoleContain({ state, client = api, onDone, allowed = true, hostId = null, includeContain = true }) {
   const [flow, dispatch] = useReducer(containReducer, initialContain)
+  const transport = containmentClient(client)
   const forecast = state && state.forecast && state.forecast.status === 'pending' ? state.forecast : null
-  const target = forecast ? forecast.targets[0] : null
-  const name = target ? hostName(state, target.host_id) : ''
-  const targetHost = target ? state.graph.hosts.find((host) => host.host_id === target.host_id) : null
+  const forecastTarget = forecast ? forecast.targets[0] : null
+  const shadowedHost = !hostId && !forecastTarget && Array.isArray(state?.graph?.hosts)
+    ? state.graph.hosts.find((host) => host.state === 'shadowed')
+    : null
+  const resolvedHostId = hostId || (forecastTarget ? forecastTarget.host_id : (shadowedHost ? shadowedHost.host_id : null))
+  const targetHost = resolvedHostId && state?.graph?.hosts
+    ? state.graph.hosts.find((host) => host.host_id === resolvedHostId)
+    : null
+  const name = targetHost ? targetHost.name : (resolvedHostId ? hostName(state, resolvedHostId) : '')
   const open = flow.step === 'confirming' || flow.step === 'sending'
   const trigger = useRef(null)
   const confirmButton = useRef(null)
+  const submitting = useRef(false)
 
   const cancel = () => {
-    if (flow.action) client.cancelContainment(flow.action.action_id).catch(() => {})
+    if (flow.step !== 'confirming') return
+    if (flow.action) transport.cancelContainment(flow.action.action_id).catch(() => {})
     dispatch({ type: 'cancel' })
     window.requestAnimationFrame(() => trigger.current?.focus())
   }
 
   useEffect(() => {
-    if (flow.step !== 'proposing' || !target || targetHost?.state === 'contained') return
-    client.proposeContainment(target.host_id, forecast.forecast_id, 'console').then((action) => dispatch({ type: 'proposed', action })).catch((e) => dispatch({ type: 'error', message: e.message }))
-  }, [flow.step])  // eslint-disable-line react-hooks/exhaustive-deps
+    if (flow.step === 'done' || flow.step === 'error' || flow.step === 'expired') {
+      dispatch({ type: 'reset' })
+    }
+  }, [targetHost?.host_id, targetHost?.state])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (flow.step !== 'proposing' || !flow.targetHostId) return undefined
+    let active = true
+    executeProposeStep(transport, { targetHostId: flow.targetHostId, forecastId: flow.forecastId, requestedBy: 'console', mode: flow.mode })
+      .then((action) => { if (active) dispatch({ type: 'proposed', action }) })
+      .catch((e) => { if (active) dispatch({ type: 'error', message: e.message }) })
+    return () => { active = false }
+  }, [flow.step, flow.targetHostId, flow.mode])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (flow.step !== 'confirming') return undefined
     const timer = setInterval(() => dispatch({ type: 'tick' }), 1000)
@@ -144,34 +199,76 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true }) 
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open, flow.step])
 
-  if (!target || !allowed) return null
+  if (!resolvedHostId || !allowed) return null
   if (!targetHost) return <p className="c-containment-note" role="status">This forecast target is not part of the active workspace. Refresh the console before proposing a response.</p>
   if (targetHost.state === 'contained') return <p className="c-containment-note" role="status"><strong>Already contained</strong><span>{name} is already contained in this simulation. No additional action is available.</span></p>
-  const confirm = () => {
-    dispatch({ type: 'confirm' })
-    client.confirmContainment(flow.action.action_id).then((action) => {
-      dispatch({ type: 'confirmed', action })
-      if (onDone) onDone({ kind: 'success', title: 'Containment completed', message: `${name} is contained in this simulation.`, status: 'SIMULATION' })
-    }).catch((e) => dispatch({ type: 'error', message: e.message }))
+
+  const actions = availableHostActions(targetHost, { includeContain })
+  if (!actions.length) return null
+
+  const backendPending = Array.isArray(state?.actions) && state.actions.some(
+    (action) => action.status === 'pending_confirmation' && ((action.target_hosts && action.target_hosts.includes(targetHost.host_id)) || action.target_host === targetHost.host_id),
+  )
+  const busy = flow.step === 'proposing' || open || flow.step === 'sending' || backendPending
+  const copy = CONTAIN_COPY[flow.mode] || CONTAIN_COPY.contain
+
+  const startAction = (mode, event) => {
+    if (busy) return
+    trigger.current = event?.currentTarget || null
+    const forecastId = forecast && forecast.targets.some((t) => t.host_id === targetHost.host_id) ? forecast.forecast_id : null
+    dispatch({ type: 'tap', mode, targetHostId: targetHost.host_id, forecastId })
   }
+
+  const confirm = () => {
+    if (flow.step !== 'confirming' || submitting.current || !flow.action) return
+    submitting.current = true
+    dispatch({ type: 'confirm' })
+    executeConfirmStep(transport, flow.action)
+      .then((action) => {
+        dispatch({ type: 'confirmed', action })
+        if (onDone) onDone({ kind: 'success', title: copy.doneTitle, message: copy.doneMessage(name), status: 'SIMULATION' })
+      })
+      .catch((e) => dispatch({ type: 'error', message: e.message }))
+      .finally(() => { submitting.current = false })
+  }
+
+  const buttonClass = { shadow: 'c-btn c-btn-shadow', cut: 'c-btn c-btn-cut', contain: 'c-btn c-btn-contain' }
+  const buttonLabel = (mode) => {
+    if (flow.step === 'proposing' && flow.mode === mode) return 'Asking…'
+    if (mode === 'shadow') return `Shadow ${name}`
+    if (mode === 'cut') return `Cut channel on ${name}`
+    return `Contain ${name}`
+  }
+
   return (
-    <div>
-      <button ref={trigger} type="button" className="c-btn c-btn-contain" disabled={flow.step === 'proposing' || open} onClick={() => dispatch({ type: 'tap' })}>
-        {flow.step === 'proposing' ? 'Asking…' : `Contain ${name}`}
-      </button>
+    <div className="c-contain-controls">
+      <div className="c-action-group" role="group" aria-label={`Response actions for ${name}`}>
+        {actions.map((mode) => (
+          <button
+            key={mode}
+            ref={mode === actions[0] ? trigger : undefined}
+            type="button"
+            className={buttonClass[mode]}
+            disabled={busy}
+            onClick={(event) => startAction(mode, event)}
+          >
+            {buttonLabel(mode)}
+          </button>
+        ))}
+      </div>
+      {backendPending && !open && <p className="c-containment-note" role="status"><strong>Confirmation pending</strong><span>Finish or cancel the pending request for {name} before proposing another.</span></p>}
       <div className="c-error" role="alert">{flow.step === 'error' || flow.step === 'expired' ? flow.message : ''}</div>
-      {open && createPortal(
+      {open && typeof document !== 'undefined' && createPortal(
         <div className="c-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && flow.step === 'confirming') cancel() }}>
-          <section className="c-dialog" role="dialog" aria-modal="true" aria-labelledby="contain-dialog-title" aria-describedby="contain-dialog-copy">
-            <span className="c-dialog-kicker">SIMULATED RESPONSE · REVIEW REQUIRED</span>
-            <h3 id="contain-dialog-title">Contain {name}?</h3>
-            <p id="contain-dialog-copy">This marks the host as contained in the simulation. No real network or system changes.</p>
-            <div className="c-dialog-actions">
-              <button ref={confirmButton} type="button" className="c-btn c-btn-contain" onClick={confirm} disabled={flow.step === 'sending'}>{flow.step === 'sending' ? 'Applying…' : 'Confirm containment'}</button>
-              <button type="button" className="c-btn" onClick={cancel} disabled={flow.step === 'sending'}>Cancel</button>
-              <span className="c-mono c-muted">Expires in {flow.secondsLeft}s</span>
-            </div>
-          </section>
+          <ContainmentConfirmDialog
+            mode={flow.mode}
+            name={name}
+            step={flow.step}
+            secondsLeft={flow.secondsLeft}
+            confirmButtonRef={confirmButton}
+            onConfirm={confirm}
+            onCancel={cancel}
+          />
         </div>,
         document.body,
       )}
@@ -179,36 +276,266 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true }) 
   )
 }
 
-export function ForecastPanel({ state, resolved, onDone, canOperate = true }) {
+export function useChannelFeed(state, { client = api, intervalMs = POLL_INTERVAL_MS } = {}) {
+  const [feed, setFeed] = useState(initialChannelFeed)
+  const pollerRef = useRef(null)
+
+  useEffect(() => {
+    const fetchFeed = client !== api && typeof client?.channelFeed === 'function'
+      ? (since) => client.channelFeed(since)
+      : (since) => apiGet(channelFeedUrl(since))
+    const poller = createChannelFeedPoller({
+      fetchFeed,
+      intervalMs,
+      onChange: (next) => setFeed(next),
+      onAuthError: () => {},
+    })
+    pollerRef.current = poller
+    if (state) poller.sync(state)
+    return () => {
+      poller.dispose()
+      if (pollerRef.current === poller) pollerRef.current = null
+    }
+  }, [client, intervalMs])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    pollerRef.current?.sync(state)
+  }, [state?.channel?.state, state?.channel?.session_id, state?.replay?.state, state?.version])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  return feed
+}
+
+export function useEngagementSession(state, { client = api, pollIntervalMs = 2500, tickIntervalMs = 1000 } = {}) {
+  const [sessionState, setSessionState] = useState(initialEngagementSession)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const pollerRef = useRef(null)
+
+  useEffect(() => {
+    const fetchSession = typeof client?.session === 'function' ? () => client.session() : () => api.session()
+    const poller = createSessionEngagementPoller({
+      fetchSession,
+      intervalMs: pollIntervalMs,
+      onChange: (next) => {
+        setSessionState(next)
+        setNowMs(Date.now())
+      },
+      onAuthError: () => {},
+    })
+    pollerRef.current = poller
+    if (state) poller.sync(state)
+    return () => {
+      poller.dispose()
+      if (pollerRef.current === poller) pollerRef.current = null
+    }
+  }, [client, pollIntervalMs])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    pollerRef.current?.sync(state)
+  }, [state?.channel?.state, state?.channel?.session_id, state?.replay?.state, state?.version])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  const view = deriveEngagementView(state, sessionState.session, nowMs)
+  useEffect(() => {
+    if (!view.active) return undefined
+    setNowMs(Date.now())
+    const timer = setInterval(() => setNowMs(Date.now()), tickIntervalMs)
+    return () => clearInterval(timer)
+  }, [view.active, tickIntervalMs])
+
+  return {
+    ...view,
+    session: sessionState.session,
+    loading: sessionState.loading,
+    error: sessionState.error,
+  }
+}
+
+export function EngagementTimer({ engagement, state }) {
+  const view = engagement && typeof engagement.headline === 'string'
+    ? engagement
+    : deriveEngagementView(state, engagement?.session || null)
+  if (!view.visible) return null
+
+  return (
+    <section className={`c-engagement${view.active ? ' is-active' : ' is-stopped'}`} aria-label="Attacker engagement timer">
+      <div className="c-engagement-head">
+        <span className="c-eyebrow">DECEPTION ENGAGEMENT</span>
+        <span className={`c-engagement-badge${view.active ? ' is-active' : ''}`}>
+          {view.active ? 'Live' : (view.stoppedReason || 'Stopped')}
+        </span>
+      </div>
+      <p className="c-engagement-time" role="status" aria-live="off">
+        <strong>{view.headline}</strong>
+      </p>
+      {view.error && <p className="c-error c-engagement-error" role="alert">{view.error}</p>}
+      {(view.commandsAfterShadow !== null || view.honeytokensTaken !== null) && (
+        <dl className="c-engagement-metrics">
+          {view.commandsAfterShadow !== null && (
+            <div>
+              <dt>Commands after shadow</dt>
+              <dd>{view.commandsAfterShadow}</dd>
+            </div>
+          )}
+          {view.honeytokensTaken !== null && (
+            <div>
+              <dt>Honeytokens taken</dt>
+              <dd>
+                {view.honeytokensTaken.length === 0
+                  ? '0'
+                  : `${view.honeytokensTaken.length} (${view.honeytokensTaken.join(', ')})`}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </section>
+  )
+}
+
+export function ChannelFeed({ feed = initialChannelFeed, state, hostId = null }) {
+  const allEvents = Array.isArray(feed?.events) ? feed.events : []
+  const events = hostId ? allEvents.filter((event) => !event.host || event.host === hostId) : allEvents
+  const channelState = state?.channel?.state || 'none'
+  const route = state?.channel?.route || null
+  let statusText = 'Channel inactive'
+  if (feed?.error) statusText = 'Feed disconnected'
+  else if (channelState === 'shadowed') statusText = 'Live · redirected to decoy'
+  else if (channelState === 'open') statusText = 'Live · real host route'
+  else if (channelState === 'cut') statusText = 'Channel cut · polling stopped'
+  else if (feed?.mode === 'ended') statusText = 'Replay ended · polling stopped'
+
+  return (
+    <div className="c-channel-feed" aria-label="Deception channel feed">
+      <div className="c-channel-status-bar">
+        <span className={`c-channel-status c-channel-status-${channelState}`} role="status">{statusText}</span>
+        {route && <span className={`c-route-badge c-route-${route}`}>{CHANNEL_ROUTE_META[route]?.label || route.toUpperCase()}</span>}
+      </div>
+      {feed?.error && <p className="c-error c-channel-error" role="alert">{feed.error}</p>}
+      {feed?.loading && events.length === 0 && <p className="c-muted">Loading channel activity…</p>}
+      {!feed?.loading && !feed?.error && events.length === 0 && (
+        <p className="c-muted">
+          {channelState === 'none'
+            ? 'No channel events yet. Activity appears once a simulated channel opens.'
+            : 'No channel events recorded yet for this view.'}
+        </p>
+      )}
+      {events.length > 0 && (
+        <ol className="c-channel-list" aria-live="polite">
+          {events.map((event) => {
+            const direction = CHANNEL_DIRECTION_META[event.direction] || { label: event.direction || '', arrow: '•' }
+            const routeMeta = CHANNEL_ROUTE_META[event.route] || { label: String(event.route || '').toUpperCase(), icon: '•' }
+            const kindMeta = CHANNEL_KIND_META[event.kind] || { label: String(event.kind || 'event'), lifecycle: false }
+            return (
+              <li
+                key={event.event_id}
+                className={`c-channel-item c-channel-item-${event.route || 'real'}${kindMeta.lifecycle ? ' c-channel-item-lifecycle' : ''}`}
+              >
+                <div className="c-channel-meta">
+                  <span className="c-mono c-muted">{formatTime(event.ts)}</span>
+                  <span className="c-channel-dir" title={direction.label}>
+                    <span aria-hidden="true">{direction.arrow}</span> {direction.label}
+                  </span>
+                  <span className={`c-route-badge c-route-${event.route || 'real'}`}>
+                    <span aria-hidden="true">{routeMeta.icon}</span> {routeMeta.label}
+                  </span>
+                </div>
+                <div className="c-channel-tags">
+                  <span className={`c-channel-kind${kindMeta.lifecycle ? ' is-lifecycle' : ''}`}>{kindMeta.label}</span>
+                  {event.host && <span className="c-mono c-muted">{hostName(state, event.host)}</span>}
+                  {Number.isInteger(event.seq) && <span className="c-mono c-muted">#{event.seq}</span>}
+                </div>
+                {event.text && <p className="c-channel-text">{event.text}</p>}
+                {event.file && <small className="c-mono c-muted">File: {event.file}</small>}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+export function ConsoleOutcomeCard({ forecast, state, reeval = null }) {
+  const outcome = resolveForecastOutcome(forecast, state, reeval)
+  if (!outcome) return null
+  return (
+    <section className={`soc-outcome c-outcome soc-outcome-${outcome.tone} c-outcome-${outcome.tone}`} aria-label="Latest forecast outcome">
+      <p>{outcome.text}</p>
+      {outcome.chainEndedEarly !== null && (
+        <small className="c-outcome-chain">
+          {outcome.chainEndedEarly ? 'Attack chain ended early' : 'Attack chain continued'}
+        </small>
+      )}
+    </section>
+  )
+}
+
+function AlertTechniqueTag({ alert }) {
+  const technique = formatAlertTechnique(alert)
+  if (!technique) return null
+  return (
+    <span className={`c-technique-badge${technique.highlighted ? ' is-highlighted' : ''}`}>
+      {technique.label}
+    </span>
+  )
+}
+
+export function ForecastPanel({ state, resolved, onDone, canOperate = true, client = api, channelFeed = initialChannelFeed, engagement = null, reeval = null }) {
+  const channelActive = state?.channel?.state && state.channel.state !== 'none'
+  const feedCount = Array.isArray(channelFeed?.events) ? channelFeed.events.length : 0
+  const resolvedMeta = resolved?.status === 'hit'
+    ? (resolved?.outcome?.shadowed ? 'Hit · Decoy' : 'Hit')
+    : 'Miss'
   return (
     <div className="c-panel-body">
       <div className="c-panel-heading"><span className="c-eyebrow">PRECOG ENGINE / MODEL ESTIMATE</span><h2>Next likely targets</h2><p>Ranked from the current scripted attack path</p></div>
       {state.replay?.state === 'idle' && <div className="c-empty-callout c-console-ready"><strong>Workspace ready</strong><span>Select an available scenario from Replay controls when you want to start the simulation.</span><Link to="/replay">Open Replay Studio ↗</Link></div>}
       <ForecastBars state={state} />
-      {canOperate ? <ConsoleContain state={state} onDone={onDone} /> : <p className="c-muted">Viewer access is read-only. An analyst can propose and confirm simulated containment.</p>}
+      {canOperate ? <ConsoleContain state={state} client={client} onDone={onDone} /> : <p className="c-muted">Viewer access is read-only. An analyst can propose and confirm simulated containment.</p>}
+      <EngagementTimer engagement={engagement} state={state} />
       <CollapsibleSection className="c-module" title="Observed attack path" meta={`${state.graph.compromised_path.length} hosts`} open>
         <AttackPath2D state={state} />
       </CollapsibleSection>
-      {resolved && <CollapsibleSection className="c-module" title="Latest forecast outcome" meta={resolved.status === 'hit' ? 'Hit' : 'Miss'}><OutcomeCard forecast={resolved} state={state} /></CollapsibleSection>}
+      <CollapsibleSection className="c-module" title="Channel feed" meta={`${feedCount} events`} open={Boolean(channelActive || feedCount > 0)}>
+        <ChannelFeed feed={channelFeed} state={state} />
+      </CollapsibleSection>
+      {resolved && <CollapsibleSection className="c-module" title="Latest forecast outcome" meta={resolvedMeta} open><ConsoleOutcomeCard forecast={resolved} state={state} reeval={reeval} /></CollapsibleSection>}
     </div>
   )
 }
 
-export function NodeDetailPanel({ state, hostId, onClose, onDone, canOperate = true }) {
+export function NodeDetailPanel({ state, hostId, onClose, onDone, canOperate = true, client = api, channelFeed = initialChannelFeed, engagement = null }) {
   const host = state.graph.hosts.find((h) => h.host_id === hostId)
   if (!host) return null
   const alerts = state.alerts.filter((a) => a.host === hostId).slice(0, 5)
   const predicted = state.forecast && state.forecast.status === 'pending' && state.forecast.targets.some((t) => t.host_id === hostId)
+  const hostFeedCount = (channelFeed?.events || []).filter((event) => !event.host || event.host === hostId).length
+  const showFeedOpen = Boolean(host.state === 'shadowed' || hostFeedCount > 0 || (state?.channel?.state && state.channel.state !== 'none'))
   return (
     <div className="c-panel-body">
       <button type="button" className="c-btn c-btn-text" onClick={onClose}>‹ Back to forecast</button>
       <h2>{host.name}</h2>
       <p className="c-mono c-muted">{host.host_id} · zone {host.zone}</p>
-      <StateChip state={host.state} />
+      <HostStateBadge state={host.state} />
       <h3>Recent alerts</h3>
       {alerts.length === 0 ? <p className="c-muted">No alerts for this host.</p> : alerts.map((a) => (
-        <p key={a.event_id} className="c-row"><SeverityBadge severity={a.severity} /><span>{a.explanation}</span></p>))}
-      {predicted && <><ForecastBars state={state} />{canOperate ? <ConsoleContain state={state} onDone={onDone} /> : <p className="c-muted">Viewer access is read-only. Ask an analyst to propose containment.</p>}</>}
+        <div key={a.event_id} className="c-alert-item">
+          <div className="c-row">
+            <SeverityBadge severity={a.severity} />
+            <span className="c-mono c-muted">{formatTime(a.ts)}</span>
+            <AlertTechniqueTag alert={a} />
+          </div>
+          {a.title && <strong className="c-alert-title">{a.title}</strong>}
+          <p className="c-alert-explanation">{a.explanation}</p>
+        </div>
+      ))}
+      {predicted && <ForecastBars state={state} />}
+      {canOperate
+        ? <ConsoleContain state={state} hostId={hostId} includeContain={Boolean(predicted)} client={client} onDone={onDone} />
+        : <p className="c-muted">Viewer access is read-only. Ask an analyst to propose containment.</p>}
+      <EngagementTimer engagement={engagement} state={state} />
+      <CollapsibleSection className="c-module" title="Channel feed" meta={`${hostFeedCount} events`} open={showFeedOpen}>
+        <ChannelFeed feed={channelFeed} state={state} hostId={hostId} />
+      </CollapsibleSection>
     </div>
   )
 }
@@ -220,7 +547,12 @@ export function AlertsPanel({ state }) {
       <CollapsibleSection className="c-module" title="Recent events" meta={`${state.alerts.length} records`} open>
           {state.alerts.length === 0 ? <p className="c-muted">No alerts yet. Start the replay to see activity.</p> : state.alerts.slice(0, 50).map((a) => (
             <Link key={a.event_id} to={`/alerts/${encodeURIComponent(a.event_id)}`} className="c-alert c-alert-link">
-              <div className="c-row"><SeverityBadge severity={a.severity} /><span className="c-mono c-muted">{formatTime(a.ts)}</span></div>
+              <div className="c-row">
+                <SeverityBadge severity={a.severity} />
+                <span className="c-mono c-muted">{formatTime(a.ts)}</span>
+                <AlertTechniqueTag alert={a} />
+              </div>
+              {a.title && <strong className="c-alert-title">{a.title}</strong>}
               <p>{a.explanation}</p><small className="c-mono c-muted">{hostName(state, a.host)} · {a.event_id} ↗</small>
             </Link>))}
           <Link to="/alerts" className="c-panel-link">Open alert explorer ↗</Link>
@@ -229,10 +561,54 @@ export function AlertsPanel({ state }) {
   )
 }
 
-export function ReportsPanel({ state }) {
+export function AuditVerifyStatus({ auditStatus = null, client = api }) {
+  const [state, setState] = useState(() => auditStatus || { result: null, error: '', loading: false })
+  const effective = auditStatus || state
+
+  const runVerify = () => {
+    setState({ result: null, error: '', loading: true })
+    const fetchVerify = client !== api && typeof client?.verifyAudit === 'function'
+      ? () => client.verifyAudit()
+      : () => apiGet('/api/x/audit/verify')
+    fetchVerify()
+      .then((result) => setState({ result, error: '', loading: false }))
+      .catch((reason) => setState({ result: null, error: reason?.message || 'Audit verification failed.', loading: false }))
+  }
+
+  useEffect(() => {
+    if (auditStatus) return undefined
+    let active = true
+    const fetchVerify = client !== api && typeof client?.verifyAudit === 'function'
+      ? () => client.verifyAudit()
+      : () => apiGet('/api/x/audit/verify')
+    fetchVerify()
+      .then((result) => { if (active) setState({ result, error: '', loading: false }) })
+      .catch((reason) => { if (active) setState({ result: null, error: reason?.message || 'Audit verification unavailable.', loading: false }) })
+    return () => { active = false }
+  }, [auditStatus, client])
+
+  const summary = summarizeAuditVerify(effective?.result, effective?.error)
+  const modifier = summary.status === 'verified' ? ' is-verified' : summary.status === 'failed' || summary.status === 'error' ? ' is-failed' : ''
+  return (
+    <div className={`c-audit-verify${modifier}`} role={summary.status === 'failed' || summary.status === 'error' ? 'alert' : 'status'}>
+      <div className="c-audit-verify-head">
+        <span className="c-audit-verify-badge"><span aria-hidden="true">{summary.icon}</span>{summary.title}</span>
+        {!auditStatus && <button type="button" className="c-btn c-btn-text" onClick={runVerify} disabled={effective?.loading}>Verify</button>}
+      </div>
+      <p>{summary.detail}</p>
+    </div>
+  )
+}
+
+export function ReportsPanel({ state, engagement = null, auditStatus = null, client = api }) {
   return (
     <div className="c-panel-body">
       <div className="c-panel-heading"><span className="c-eyebrow">SESSION INTELLIGENCE</span><h2>Session metrics</h2><p>Replay counters and model calibration</p></div>
+      <EngagementTimer engagement={engagement} state={state} />
+      <CollapsibleSection className="c-module" title="Audit integrity" meta="Hash chain" open>
+        <AuditVerifyStatus auditStatus={auditStatus} client={client} />
+        <Link to="/audit" className="c-panel-link">Open full audit log ↗</Link>
+      </CollapsibleSection>
       <CollapsibleSection className="c-module" title="Forecast outcomes" meta={`${state.metrics.forecasts_resolved} resolved`} open><AccuracyCounter metrics={state.metrics} /><ForecastAccuracyChart metrics={state.metrics} /><p className="c-honesty-note">Session counters describe this replay. Precision@3 is trivial when three or fewer hosts are reachable.</p></CollapsibleSection>
       <CollapsibleSection className="c-module" title="Alert volume" meta={`${state.alerts.length} signals`}><AlertVolumeChart alerts={state.alerts} /></CollapsibleSection>
       <Link to="/reports" className="c-panel-link">Open session reports ↗</Link>
@@ -240,13 +616,39 @@ export function ReportsPanel({ state }) {
   )
 }
 
-export function TimelineStrip({ alerts, forecast }) {
-  const marks = timelineMarks(alerts)
+export function TimelineStrip({ alerts = [], actions = [], channelEvents = [], forecast }) {
+  const marks = timelineMarks(alerts, actions, channelEvents)
+  const shadowedCount = marks.filter((m) => m.kind === 'shadowed').length
+  const cutCount = marks.filter((m) => m.kind === 'cut').length
+  const statusParts = []
+  if (alerts.length) statusParts.push(`${alerts.length} signals`)
+  if (shadowedCount) statusParts.push('Shadowed')
+  if (cutCount) statusParts.push('Cut')
+  const markClass = (mark) => {
+    if (mark.kind === 'shadowed') return 'c-mark c-mark-shadowed'
+    if (mark.kind === 'cut') return 'c-mark c-mark-cut'
+    if (mark.kind === 'contained') return 'c-mark c-mark-contained'
+    if (mark.kind === 'released') return 'c-mark c-mark-released'
+    return 'c-mark'
+  }
+  const markTitle = (mark) => {
+    const time = formatTime(mark.ts)
+    return `${mark.label}${time ? ` · ${time}` : ''}`
+  }
   return (
-    <div className="c-timeline" role="img" aria-label={`${alerts.length} alerts on the timeline`}>
-      <div className="c-timeline-label"><span className="c-eyebrow">EVENT TIMELINE</span><small>{alerts.length ? `${alerts.length} signals` : 'Awaiting replay signals'}</small></div>
+    <div className="c-timeline" role="img" aria-label={`${alerts.length} alerts on the timeline${shadowedCount ? ', shadowed' : ''}${cutCount ? ', channel cut' : ''}`}>
+      <div className="c-timeline-label"><span className="c-eyebrow">EVENT TIMELINE</span><small>{statusParts.length ? statusParts.join(' · ') : 'Awaiting replay signals'}</small></div>
       <div className="c-timeline-track" aria-hidden="true">
-        {marks.map((m) => <span key={m.id} className="c-mark" data-severity={m.severity} style={{ left: `${m.position * 100}%` }} title={m.severity} />)}
+        {marks.map((m) => (
+          <span
+            key={m.id}
+            className={markClass(m)}
+            data-kind={m.kind}
+            data-severity={m.severity || undefined}
+            style={{ left: `${m.position * 100}%` }}
+            title={markTitle(m)}
+          />
+        ))}
         {forecast && forecast.status === 'pending' && <span className="c-forecast-mark" title="A forecast was made">◌</span>}
       </div>
       {marks.length === 0 && <span className="c-timeline-empty">Timeline populates as the simulation runs.</span>}

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import ForceGraph3D from '3d-force-graph'
 import { makeCone, makeHostObject, placeCone } from '../../areas/console/objects3d.js'
 import { createSceneDecorations, disposeSceneDecorations } from '../../areas/console/sceneDecorations.js'
-import { pulseScale, shouldPulseHost } from '../../areas/console/sceneModel.js'
+import { pulseScale, reconcileSceneGraph, shouldPulseHost } from '../../areas/console/sceneModel.js'
 import { browserVar, prefersReducedMotion, readSceneColors } from '../../areas/console/theme3d.js'
 import { useTheme } from '../theme-context.jsx'
 import { CAMERA_PRESETS } from './camera-presets.js'
@@ -33,7 +33,7 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
   const [reducedMotion, setReducedMotion] = useState(() => prefersReducedMotion())
   const holder = useRef(null)
   const graphRef = useRef(null)
-  const live = useRef({ model, pendingForecast, previousStates: {}, nodesById: {}, pulses: {}, cones: [], onQualityChange, lowDetail: Boolean(model?.lowDetail), cameraPreset, reducedMotion: false })
+  const live = useRef({ model, pendingForecast, previousStates: {}, nodesById: {}, sceneCache: null, pulses: {}, cones: [], onQualityChange, lowDetail: Boolean(model?.lowDetail), cameraPreset, reducedMotion: false })
   live.current.model = model
   live.current.pendingForecast = pendingForecast
   live.current.onQualityChange = onQualityChange
@@ -44,6 +44,7 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
   useEffect(() => {
     live.current.cones = []
     live.current.previousStates = {}
+    live.current.sceneCache = null
     live.current.pulses = {}
     const colors = readSceneColors(browserVar)
     const motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
@@ -145,15 +146,15 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
       })
       // forecast cones: rebuild when the forecast changes, "breathe" slowly
       const wanted = current.model.cones
-      if (current.cones.length !== wanted.length || current.cones.some((c, i) => c.userData.to !== wanted[i].to || c.userData.confidence !== wanted[i].confidence)) {
+      if (current.cones.length !== wanted.length || current.cones.some((c, i) => c.userData.to !== wanted[i].to || c.userData.confidence !== wanted[i].confidence || Boolean(c.userData.dimmed) !== Boolean(wanted[i].dimmed))) {
         current.cones.forEach((c) => { coneGroup.remove(c); c.geometry.dispose(); c.material.dispose() })
-        current.cones = wanted.map((w) => { const cone = makeCone(colors, w.confidence); cone.userData.to = w.to; coneGroup.add(cone); return cone })
+        current.cones = wanted.map((w) => { const cone = makeCone(colors, w.confidence, { dimmed: w.dimmed }); cone.userData.to = w.to; coneGroup.add(cone); return cone })
       }
       wanted.forEach((w, i) => {
         const from = current.nodesById[w.from]; const to = current.nodesById[w.to]
         if (!from || !to || from.x === undefined) return
         placeCone(current.cones[i], from, to, w.confidence)
-        current.cones[i].material.opacity = w.opacity * (current.reducedMotion ? 1 : 1 + 0.08 * Math.sin(((now - start) / 2400) * Math.PI * 2))
+        current.cones[i].material.opacity = w.opacity * (current.reducedMotion || w.dimmed ? 1 : 1 + 0.08 * Math.sin(((now - start) / 2400) * Math.PI * 2))
       })
       controls.autoRotate = autoRotate && !current.reducedMotion && !current.pendingForecast       // keep the cones still while a decision is pending
       frame = requestAnimationFrame(tick)
@@ -190,13 +191,15 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
     }
   }, [theme])  // Rebuild the shared network scene when CSS theme tokens change.
 
-  // feed new data into the scene
+  // feed new data into the scene without rebuilding unchanged hosts on every poll
   useEffect(() => {
     const graph = graphRef.current
     if (!graph) return
-    const nodes = model.nodes.map((n) => ({ ...n, fx: n.x, fy: n.y, fz: n.z }))
-    graph.graphData({ nodes, links: model.links.map((l) => ({ ...l })) })
     const current = live.current
+    const plan = reconcileSceneGraph(current.sceneCache, model)
+    current.sceneCache = plan.nextCache
+    if (!plan.changed) return
+    graph.graphData({ nodes: plan.nodes, links: plan.links })
     current.nodesById = Object.fromEntries(graph.graphData().nodes.map((node) => [node.id, node]))
     const now = performance.now()
     current.nodesById && Object.values(current.nodesById).forEach((node) => {
@@ -213,7 +216,7 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
     if (model.lowDetail) {
       graph.renderer().shadowMap.enabled = false
     }
-  }, [model, theme, cameraPreset])
+  }, [model, theme])
 
   const geometryKey = nodeGeometryKey(model.nodes)
   useEffect(() => {

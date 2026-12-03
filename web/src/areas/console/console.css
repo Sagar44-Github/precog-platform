@@ -15,6 +15,7 @@
 .c-threat small { color: var(--text-muted); font: 8px var(--font-mono); letter-spacing: 0.1em; }
 .c-threat b { color: var(--text); font-size: 12px; white-space: nowrap; }
 .c-threat-attack > span:first-child, .c-threat-attack b { color: var(--severity-critical); }
+.c-threat-shadowed > span:first-child, .c-threat-shadowed b { color: var(--state-shadowed); }
 .c-threat-watching > span:first-child, .c-threat-watching b { color: var(--severity-medium); }
 .c-threat-contained > span:first-child, .c-threat-contained b { color: var(--state-contained); }
 .c-replay { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 340px; padding: 5px 7px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface-sunken); }
@@ -78,6 +79,10 @@
 .c-mark { position: absolute; top: 50%; z-index: 2; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid var(--surface); border-radius: 50%; background: var(--severity-low); }
 .c-mark[data-severity="HIGH"] { background: var(--severity-high); }
 .c-mark[data-severity="MEDIUM"] { background: var(--severity-medium); }
+.c-mark-shadowed { width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px dashed var(--state-shadowed); border-radius: 2px; background: var(--surface); }
+.c-mark-cut { width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--text); border-radius: 1px; background: var(--severity-critical); }
+.c-mark-contained { border-radius: 1px; background: var(--state-contained); }
+.c-mark-released { border-color: var(--state-normal); background: var(--surface); }
 .c-forecast-mark { position: absolute; right: 22px; top: 50%; color: var(--forecast-text); font-size: 18px; transform: translateY(-50%); }
 .c-panel-body .c-alert { padding: 12px 0; border-color: var(--border); }
 .c-panel-body .c-alert:first-of-type { border-top: 1px solid var(--border); }
@@ -97,10 +102,64 @@
 .c-console-ready strong { color: var(--text); font-size: 14px; }
 .c-console-ready span { font-size: 13px; line-height: 1.45; }
 .c-console-ready a { width: fit-content; font-size: 13px; text-decoration: none; }
+.c-contain-controls { display: grid; gap: 8px; }
+.c-action-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.c-host-shadowed { color: var(--state-shadowed); border-color: var(--state-shadowed); }
 .c-panel-body .c-btn-contain { border-radius: 10px; background: var(--surface-contained-wash); }
 .c-panel-body .c-btn-contain:hover:not(:disabled) { background: var(--surface-contained-wash-hover); }
+.c-panel-body .c-btn-shadow { border-radius: 10px; border-color: var(--state-shadowed); color: var(--state-shadowed); }
+.c-panel-body .c-btn-shadow:hover:not(:disabled) { background: var(--interactive-hover); border-color: var(--accent); color: var(--text); }
+.c-panel-body .c-btn-cut { border-radius: 10px; border-color: var(--severity-critical); color: var(--text-red); }
+.c-panel-body .c-btn-cut:hover:not(:disabled) { background: var(--interactive-hover); border-color: var(--severity-critical); }
 .c-panel-body .c-btn-text { padding: 0; color: var(--accent); }
 .c-empty-callout { display: grid; gap: 8px; padding: 16px; border: 1px dashed var(--border-strong); border-radius: 12px; color: var(--text-muted); font-size: 12px; }
+.c-channel-feed { display: grid; gap: 8px; }
+.c-channel-status-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.c-channel-status { color: var(--text-muted); font: 10px var(--font-mono); letter-spacing: 0.04em; }
+.c-channel-status-shadowed { color: var(--state-shadowed); }
+.c-channel-status-open { color: var(--severity-medium); }
+.c-channel-status-cut { color: var(--state-contained); }
+.c-channel-error { margin: 0; }
+.c-channel-list { display: grid; gap: 8px; max-height: 250px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.c-channel-item { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-left: 2px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface-sunken); }
+.c-channel-item-real { border-left-color: var(--severity-high); }
+.c-channel-item-decoy { border-left-color: var(--state-shadowed); border-left-style: dashed; }
+.c-channel-item-lifecycle { background: var(--surface-raised); }
+.c-channel-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 10px; }
+.c-channel-dir { color: var(--text-muted); font-size: 10px; }
+.c-route-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); font: 9px var(--font-mono); letter-spacing: 0.06em; }
+.c-route-real { color: var(--severity-high); border-color: var(--severity-high); }
+.c-route-decoy { color: var(--state-shadowed); border-color: var(--state-shadowed); border-style: dashed; }
+.c-channel-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 10px; }
+.c-channel-kind { color: var(--text-muted); font: 10px var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; }
+.c-channel-kind.is-lifecycle { color: var(--accent); font-weight: 600; }
+.c-channel-text { margin: 2px 0 0; color: var(--text); font: 11px/1.45 var(--font-mono); overflow-wrap: anywhere; }
+.c-engagement { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-left: 2px solid var(--state-shadowed); border-radius: var(--radius-s); background: var(--surface-sunken); }
+.c-engagement.is-stopped { border-left-color: var(--state-contained); }
+.c-engagement-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.c-engagement-badge { padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); color: var(--text-muted); font: 9px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+.c-engagement-badge.is-active { border-color: var(--state-shadowed); color: var(--state-shadowed); }
+.c-engagement-time { margin: 0; color: var(--text); font: 13px var(--font-mono); }
+.c-engagement-error { margin: 0; }
+.c-engagement-metrics { display: grid; gap: 4px; margin: 0; padding-top: 6px; border-top: 1px solid var(--border); }
+.c-engagement-metrics div { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; }
+.c-engagement-metrics dt { color: var(--text-muted); }
+.c-engagement-metrics dd { margin: 0; color: var(--text); font-family: var(--font-mono); overflow-wrap: anywhere; }
+.c-alert-item { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.c-alert-title { color: var(--text); font-size: 12px; }
+.c-alert-explanation { margin: 0; color: var(--text); font-size: 12px; line-height: 1.45; }
+.c-technique-badge { display: inline-flex; align-items: center; padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); color: var(--text-muted); font: 9px var(--font-mono); }
+.c-technique-badge.is-highlighted { border-color: var(--severity-high); color: var(--severity-high); }
+.c-outcome-shadowed { border-left-color: var(--state-shadowed); }
+.c-outcome-chain { display: block; margin-top: 6px; color: var(--text-muted); font: 10px var(--font-mono); }
+.c-audit-verify { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-left: 2px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface-sunken); }
+.c-audit-verify.is-verified { border-left-color: var(--state-contained); }
+.c-audit-verify.is-failed { border-left-color: var(--severity-critical); }
+.c-audit-verify-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.c-audit-verify-badge { display: inline-flex; align-items: center; gap: 6px; font: 11px var(--font-mono); font-weight: 600; color: var(--text); }
+.c-audit-verify.is-verified .c-audit-verify-badge { color: var(--state-contained); }
+.c-audit-verify.is-failed .c-audit-verify-badge { color: var(--severity-critical); }
+.c-audit-verify p { margin: 0; color: var(--text-muted); font-size: 11px; }
 
 @keyframes c-pulse { 50% { opacity: 0.48; transform: scale(0.82); } }
 

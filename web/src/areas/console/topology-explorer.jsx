@@ -141,7 +141,7 @@ export default function TopologyExplorerPage() {
           {actualMode === '3d' ? <Scene3D model={model} pendingForecast={pendingForecast} selectedHostId={selectedHostId} focusHostId={focusHostId} cameraPreset={cameraPreset} onSelect={selectHost} onReady={handleGraph} onQualityChange={handleQuality} autoRotate={false} /> : <LiteNetworkScene model={model} selectedHostId={selectedHostId} onSelect={selectHost} />}
           {actualMode === '3d' && <div className="topology-view-cube" aria-label="Camera view cube">{['isometric', 'top', 'side'].map((preset) => <button type="button" key={preset} aria-label={`${preset} camera view`} aria-pressed={cameraPreset === preset} onClick={() => { setFocusHostId(null); setCameraPreset(preset) }}>{preset.slice(0, 1).toUpperCase()}</button>)}</div>}
           {actualMode === '3d' && <div className="topology-minimap-wrap"><span>MINIMAP</span><MiniMap model={model} selectedHostId={selectedHostId} onSelect={selectHost} /></div>}
-          <div className="topology-legend" aria-label="Topology legend"><span><i className="state-normal" /> Normal</span><span><i className="state-compromised" /> Compromised</span><span><i className="state-contained" /> Contained</span><span><i className="legend-forecast" /> Forecast</span></div>
+          <div className="topology-legend" aria-label="Topology legend"><span><i className="state-normal" /> Normal</span><span><i className="state-shadowed" /> Shadowed</span><span><i className="state-compromised" /> Compromised</span><span><i className="state-contained" /> Contained</span><span><i className="legend-forecast" /> Forecast</span></div>
         </div>
       </section>
 

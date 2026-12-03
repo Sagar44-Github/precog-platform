@@ -33,10 +33,44 @@ class FakeGraph:
 
     def set_host_state(self, host_id, state):
         self.host_state(host_id)
+        if state not in ("normal", "shadowed", "compromised", "contained"):
+            raise ValueError("Unknown state '%s'" % state)
         self.states[host_id] = state
 
     def snapshot(self):
         return {"hosts": [{"host_id": h, "name": n, "zone": z, "state": self.states[h]} for h, n, z in HOSTS], "edges": [], "compromised_path": []}
+
+
+class FakeChannel:
+    """A tiny stand-in for GRAPH's 'channel' hook for Shadow -> Cut tests."""
+
+    def __init__(self, world=None):
+        self.world = world
+        self.shadow_calls = []
+        self.cut_calls = []
+        self.state = "open"
+        self.route = "real"
+        self.session_id = "ses-000001"
+
+    def shadow(self, host_id):
+        self.shadow_calls.append(host_id)
+        self.state = "shadowed"
+        self.route = "decoy"
+        if self.world is not None:
+            self.world.set_channel({"state": "shadowed", "session_id": self.session_id, "route": "decoy"})
+
+    def cut(self, host_id):
+        self.cut_calls.append(host_id)
+        self.state = "cut"
+        self.route = None
+        if self.world is not None:
+            self.world.set_channel({"state": "cut", "session_id": self.session_id, "route": None})
+
+    def status(self):
+        return {"state": self.state, "session_id": self.session_id, "route": self.route}
+
+    def telemetry(self):
+        return {"shadow_calls": list(self.shadow_calls), "cut_calls": list(self.cut_calls)}
 
 
 class FakeEvents:
@@ -48,11 +82,14 @@ class FakeEvents:
 
 
 class Rig:
-    def __init__(self, world, contracts, confirm_seconds=5.0):
+    def __init__(self, world, contracts, confirm_seconds=5.0, with_channel=True):
         self.world, self.graph, self.events = world, FakeGraph(), FakeEvents()
+        self.channel = FakeChannel(world)
         self.hooks = Hooks()
         self.hooks.register("graph", self.graph)
         self.hooks.register("events", self.events)
+        if with_channel:
+            self.hooks.register("channel", self.channel)
         self.service = ContainmentService(world, self.hooks, confirm_seconds=confirm_seconds, contracts=contracts, poll=0.01, reeval_wait=3.0)
 
     def wait(self, check, timeout=5.0):

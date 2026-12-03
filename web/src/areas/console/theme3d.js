@@ -2,7 +2,7 @@
 // CSS variables in theme.css while the app runs. getVar is injectable so this can be tested.
 
 export const SCENE_VARS = {
-  bg: '--bg', text: '--text', muted: '--text-muted', normal: '--state-normal', compromised: '--state-compromised',
+  bg: '--bg', text: '--text', muted: '--text-muted', normal: '--state-normal', shadowed: '--state-shadowed', compromised: '--state-compromised',
   contained: '--state-contained', forecast: '--forecast', accent: '--accent', high: '--severity-high', medium: '--severity-medium', low: '--severity-low',
 }
 

@@ -39,6 +39,7 @@
 .topology-minimap-edge { stroke: var(--border-strong); stroke-width: 1.4; }
 .topology-minimap-edge.is-on-path { stroke: var(--severity-high); stroke-width: 2.5; }
 .topology-minimap-host { cursor: pointer; stroke: var(--bg); stroke-width: 1.5; fill: var(--state-normal); }
+.topology-minimap-host.state-shadowed { fill: var(--surface); stroke: var(--state-shadowed); stroke-dasharray: 2 1.5; }
 .topology-minimap-host.state-compromised { fill: var(--state-compromised); }
 .topology-minimap-host.state-contained { fill: var(--state-contained); }
 .topology-minimap-host.is-selected { stroke: var(--accent); stroke-width: 3; }
@@ -46,6 +47,7 @@
 .topology-legend { position: absolute; z-index: 2; bottom: 11px; left: 12px; display: flex; flex-wrap: wrap; gap: 12px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); }
 .topology-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); font: 9px var(--font-mono); }
 .topology-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--state-normal); }
+.topology-legend i.state-shadowed { border: 1.5px dashed var(--state-shadowed); border-radius: 2px; background: transparent; }
 .topology-legend i.state-compromised { background: var(--state-compromised); }
 .topology-legend i.state-contained { background: var(--state-contained); }
 .topology-legend i.legend-forecast { border: 1px dashed var(--forecast); background: transparent; }
@@ -55,6 +57,7 @@
 .topology-host-role { margin: 5px 0 12px; color: var(--text-muted); font-size: 10px; line-height: 1.4; }
 .topology-state-line { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 11px; text-transform: capitalize; }
 .topology-state-square { width: 9px; height: 9px; background: var(--state-normal); }
+.topology-state-square.state-shadowed { border: 1.5px dashed var(--state-shadowed); background: transparent; }
 .topology-state-square.state-compromised { background: var(--state-compromised); }
 .topology-state-square.state-contained { background: var(--state-contained); }
 .topology-asset-stats { display: grid; gap: 0; margin: 12px 0 0; border-top: 1px solid var(--border); }
@@ -84,15 +87,19 @@
 .lite-host:focus-visible .lite-host-body, .lite-host.is-selected .lite-host-body { stroke: var(--accent); stroke-width: 3; }
 .lite-host-body { stroke: var(--bg); stroke-width: 1.5; }
 .lite-host-body.state-normal { fill: var(--state-normal); }
+.lite-host-body.state-shadowed { fill: var(--state-shadowed); fill-opacity: 0.22; stroke: var(--state-shadowed); stroke-width: 2; stroke-dasharray: 4 2; }
+.lite-shadowed-ring { fill: transparent; stroke: var(--state-shadowed); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .lite-host-body.state-compromised { fill: var(--state-compromised); }
 .lite-host-body.state-contained { fill: var(--state-contained); }
 .lite-forecast-ring { fill: transparent; stroke: var(--forecast); stroke-width: 2; stroke-dasharray: 5 4; }
+.lite-forecast-ring.is-shadowed { opacity: 0.45; }
 .lite-heat-ring { fill: none; stroke-width: 5; }
 .lite-heat-ring.overlay-risk { stroke: var(--severity-high); }
 .lite-heat-ring.overlay-weakness { stroke: var(--severity-medium); }
 .lite-forecast-label { fill: var(--forecast); font: 11px var(--font-mono); }
 .lite-host-name { fill: var(--text); font: 11px var(--font-ui); }
 .lite-host-state { fill: var(--state-normal); font: 8px var(--font-mono); letter-spacing: 0.06em; }
+.lite-host-state.state-shadowed { fill: var(--state-shadowed); }
 .lite-host-state.state-compromised { fill: var(--state-compromised); }
 .lite-host-state.state-contained { fill: var(--state-contained); }
 .lite-host-role { fill: var(--text-muted); font: 7px var(--font-mono); }
@@ -131,6 +138,7 @@
   .lite-network-svg { min-height: 300px; }
   .lite-host-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; padding-bottom: 54px; }
   .lite-host-list-item { display: grid; min-width: 0; gap: 4px; padding: 7px; border: 1px solid var(--border); border-left: 2px solid var(--state-normal); border-radius: 4px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+  .lite-host-list-item.state-shadowed { border-left-color: var(--state-shadowed); }
   .lite-host-list-item.state-compromised { border-left-color: var(--state-compromised); }
   .lite-host-list-item.state-contained { border-left-color: var(--state-contained); }
   .lite-host-list-item.is-selected { outline: 1px solid var(--accent); }

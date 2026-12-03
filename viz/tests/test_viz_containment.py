@@ -134,11 +134,16 @@ def test_containment_works_without_the_events_part(rig):
 
 
 # ---------- re-evaluation ----------
-def resolve(rig, status, blocked, attempted="server-b"):
-    rig.world.set_forecast({"forecast_id": "fc-000001", "ts": "2026-10-03T10:00:03Z", "from_host": "host-a",
+def resolve(rig, status, blocked, attempted="server-b", shadowed=False, forecast_id="fc-000001"):
+    rig.world.set_forecast({"forecast_id": forecast_id, "ts": "2026-10-03T10:00:03Z", "from_host": "host-a",
                             "targets": [{"rank": 1, "host_id": "server-b", "confidence": 0.74}], "technique_hint": None,
                             "source": "lookup", "status": "pending", "outcome": None})
-    rig.world.resolve_forecast("fc-000001", status, {"attempted_host": attempted, "rank_hit": 1 if status == "hit" else None, "blocked": blocked})
+    rig.world.resolve_forecast(forecast_id, status, {
+        "attempted_host": attempted,
+        "rank_hit": 1 if status == "hit" else None,
+        "blocked": blocked,
+        "shadowed": shadowed,
+    })
 
 
 def test_re_evaluation_says_the_chain_ended_early_after_a_blocked_hit(rig, contracts):
@@ -171,3 +176,177 @@ def test_without_a_resolved_forecast_the_action_keeps_its_plain_result(rig):
     done = rig.service.confirm(rig.world, propose(rig)["action_id"])
     time.sleep(0.2)
     assert rig.world.actions()[0]["result"] == done["result"]
+
+
+# ---------- shadow & cut containment ----------
+@pytest.mark.parametrize("initial_state", ["normal", "compromised"])
+def test_shadow_from_normal_or_compromised_sets_shadowed_and_calls_channel(rig, initial_state):
+    rig.graph.states["server-b"] = initial_state
+    action = rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
+    assert action["mode"] == "shadow"
+    assert rig.graph.states["server-b"] == initial_state
+
+    done = rig.service.confirm(rig.world, action["action_id"])
+    assert done["status"] == "executed"
+    assert done["mode"] == "shadow"
+    assert rig.graph.states["server-b"] == "shadowed"
+    assert rig.channel.shadow_calls == ["server-b"]
+    assert rig.channel.cut_calls == []
+    assert rig.world.channel()["state"] == "shadowed"
+    assert rig.world.channel()["route"] == "decoy"
+
+
+@pytest.mark.parametrize("initial_state", ["normal", "compromised"])
+def test_cut_transitions_shadowed_host_to_contained_and_calls_channel_cut(rig, initial_state):
+    rig.graph.states["server-b"] = initial_state
+    shadow_action = rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
+    rig.service.confirm(rig.world, shadow_action["action_id"])
+    assert rig.graph.states["server-b"] == "shadowed"
+
+    cut_action = rig.service.propose(rig.world, "server-b", None, "console", mode="cut")
+    assert cut_action["mode"] == "cut"
+    done = rig.service.confirm(rig.world, cut_action["action_id"])
+    assert done["status"] == "executed"
+    assert done["mode"] == "cut"
+    assert rig.graph.states["server-b"] == "contained"
+    assert rig.channel.shadow_calls == ["server-b"]
+    assert rig.channel.cut_calls == ["server-b"]
+    assert rig.world.channel()["state"] == "cut"
+
+
+@pytest.mark.parametrize("initial_state", ["normal", "compromised"])
+def test_cut_direct_from_normal_or_compromised(rig, initial_state):
+    rig.graph.states["server-b"] = initial_state
+    cut_action = rig.service.propose(rig.world, "server-b", None, "console", mode="cut")
+    done = rig.service.confirm(rig.world, cut_action["action_id"])
+    assert done["status"] == "executed"
+    assert done["mode"] == "cut"
+    assert rig.graph.states["server-b"] == "contained"
+    assert rig.channel.cut_calls == ["server-b"]
+
+
+def test_legacy_direct_contain_preserves_behavior_and_skips_cut_when_channel_none(rig):
+    rig.graph.states["server-b"] = "compromised"
+    action = rig.service.propose(rig.world, "server-b", None, "console")
+    done = rig.service.confirm(rig.world, action["action_id"])
+    assert done["status"] == "executed"
+    assert done["mode"] == "contain"
+    assert rig.graph.states["server-b"] == "contained"
+    assert rig.channel.cut_calls == []
+
+
+def test_legacy_contain_cuts_when_host_was_shadowed_or_channel_open(rig):
+    shadow = rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
+    rig.service.confirm(rig.world, shadow["action_id"])
+
+    contain = rig.service.propose(rig.world, "server-b", None, "console", mode="contain")
+    done = rig.service.confirm(rig.world, contain["action_id"])
+    assert done["status"] == "executed"
+    assert rig.graph.states["server-b"] == "contained"
+    assert rig.channel.cut_calls == ["server-b"]
+
+    rig2_action = rig.service.propose(rig.world, "host-a", None, "console", mode="contain")
+    rig.world.set_channel({"state": "open", "session_id": "sess-000001", "route": "real"})
+    rig.service.confirm(rig.world, rig2_action["action_id"])
+    assert rig.graph.states["host-a"] == "contained"
+    assert rig.channel.cut_calls == ["server-b", "host-a"]
+
+
+def test_shadow_and_cut_succeed_gracefully_without_channel_hook(world, contracts):
+    rig = Rig(world, contracts, confirm_seconds=5.0, with_channel=False)
+    try:
+        s_act = rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
+        rig.service.confirm(rig.world, s_act["action_id"])
+        assert rig.graph.states["server-b"] == "shadowed"
+
+        c_act = rig.service.propose(rig.world, "server-b", None, "console", mode="cut")
+        rig.service.confirm(rig.world, c_act["action_id"])
+        assert rig.graph.states["server-b"] == "contained"
+    finally:
+        rig.service.shutdown()
+
+
+def test_invalid_transitions_rejected_at_propose_and_confirm(rig):
+    # Invalid mode
+    with pytest.raises(HookError) as info:
+        rig.service.propose(rig.world, "server-b", None, "console", mode="invalid")
+    assert info.value.status == 400
+    assert info.value.code == "bad_request"
+
+    # Shadowing an already-shadowed host -> 409 already_shadowed
+    shadow1 = rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
+    rig.service.confirm(rig.world, shadow1["action_id"])
+    with pytest.raises(HookError) as info:
+        rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
+    assert info.value.status == 409
+    assert info.value.code == "already_shadowed"
+
+    # Route-style 4-arg propose (mode=None) -> _signed_action attaches mode="shadow" -> confirm rejects & cancels
+    route_action = rig.service.propose(rig.world, "server-b", None, "console")
+    route_action["mode"] = "shadow"
+    rig.world.upsert_action(route_action)
+    with pytest.raises(HookError) as info:
+        rig.service.confirm(rig.world, route_action["action_id"])
+    assert info.value.status == 409
+    assert info.value.code == "already_shadowed"
+    stored = [a for a in rig.world.actions() if a["action_id"] == route_action["action_id"]][0]
+    assert stored["status"] == "cancelled"
+
+    # Cut to contained, then reject shadow, cut, and contain
+    cut1 = rig.service.propose(rig.world, "server-b", None, "console", mode="cut")
+    rig.service.confirm(rig.world, cut1["action_id"])
+    for bad_mode in ("shadow", "cut", "contain"):
+        with pytest.raises(HookError) as info:
+            rig.service.propose(rig.world, "server-b", None, "console", mode=bad_mode)
+        assert info.value.status == 409
+        assert info.value.code == "already_contained"
+
+
+def test_reeval_results_for_shadow_cut_and_contain(rig, contracts):
+    # Shadow with decoy redirection (shadowed=True, blocked=False)
+    s_act = rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
+    rig.service.confirm(rig.world, s_act["action_id"])
+    resolve(rig, "hit", blocked=False, shadowed=True, forecast_id="fc-000001")
+    assert rig.wait(lambda: any(r["action_id"] == s_act["action_id"] for r in rig.service.reeval_results()))
+    s_res = [r for r in rig.service.reeval_results() if r["action_id"] == s_act["action_id"]][0]
+    contracts.validate("reeval_result", s_res)
+    assert s_res["mode"] == "shadow"
+    assert s_res["attack_progressed"] is False
+    assert s_res["chain_ended_early"] is False
+    assert "redirected to the decoy" in s_res["summary"].lower()
+
+    # Cut on shadowed host with blocked outcome -> chain ended early
+    c_act = rig.service.propose(rig.world, "server-b", None, "console", mode="cut")
+    rig.service.confirm(rig.world, c_act["action_id"])
+    resolve(rig, "hit", blocked=True, shadowed=False, forecast_id="fc-000002")
+    assert rig.wait(lambda: any(r["action_id"] == c_act["action_id"] for r in rig.service.reeval_results()))
+    c_res = [r for r in rig.service.reeval_results() if r["action_id"] == c_act["action_id"]][0]
+    contracts.validate("reeval_result", c_res)
+    assert c_res["mode"] == "cut"
+    assert c_res["attack_progressed"] is False
+    assert c_res["chain_ended_early"] is True
+    assert "ended early" in c_res["summary"].lower()
+
+    # Legacy contain with blocked outcome
+    k_act = rig.service.propose(rig.world, "host-a", None, "console", mode="contain")
+    rig.service.confirm(rig.world, k_act["action_id"])
+    resolve(rig, "hit", blocked=True, attempted="host-a", shadowed=False, forecast_id="fc-000003")
+    assert rig.wait(lambda: any(r["action_id"] == k_act["action_id"] for r in rig.service.reeval_results()))
+    k_res = [r for r in rig.service.reeval_results() if r["action_id"] == k_act["action_id"]][0]
+    contracts.validate("reeval_result", k_res)
+    assert k_res["mode"] == "contain"
+    assert k_res["attack_progressed"] is False
+    assert k_res["chain_ended_early"] is True
+
+
+def test_shadow_reeval_miss_marks_attack_progressed(rig, contracts):
+    s_act = rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
+    rig.service.confirm(rig.world, s_act["action_id"])
+    resolve(rig, "miss", blocked=False, attempted="host-b", shadowed=False)
+    assert rig.wait(lambda: any(r["action_id"] == s_act["action_id"] for r in rig.service.reeval_results()))
+    s_res = [r for r in rig.service.reeval_results() if r["action_id"] == s_act["action_id"]][0]
+    contracts.validate("reeval_result", s_res)
+    assert s_res["mode"] == "shadow"
+    assert s_res["attack_progressed"] is True
+    assert s_res["chain_ended_early"] is False
+
