@@ -33,4 +33,4 @@ The service must accept loopback TCP connections for the deception channel. GRAP
 4. Check `/api/x/channel/status`, then run one low-speed direct-contain rehearsal with `python lead-core/integration/golden_path.py --no-shadow --repeat 1`.
 5. Verify the channel's loopback TCP listener works before presenting Shadow. Keep the service active while rehearsing; free instances may restart and their local files are ephemeral.
 
-The full Shadow→Cut HTTP rehearsal is currently blocked by VIZ's confirm behavior documented in the integration report. The direct-contain rehearsal does not verify that path.
+The live HTTP Shadow→Cut flow is implemented. The current `golden-path-shadow` scenario has no attack attempt before Cut, so it cannot produce a forecast outcome with `shadowed: true`; that scenario assertion remains unverified until GRAPH adds a pre-Cut attempt. The direct-contain rehearsal does not cover Shadow.

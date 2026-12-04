@@ -180,8 +180,12 @@ class Rehearsal:
             ))
             if not shadow_ok or not channel_ok:
                 return False
-            feed_status, feed = self.api.get("/api/x/channel/feed?" + urlencode({"since": 0}))
-            has_reply = feed_status == 200 and any(e.get("kind") == "reply" and e.get("route") == "decoy" and e.get("text") for e in feed.get("events", []))
+            feed = self.wait(
+                lambda: self.api.get("/api/x/channel/feed?" + urlencode({"since": 0})),
+                lambda body: any(e.get("kind") == "reply" and e.get("route") == "decoy" and e.get("text") for e in body.get("events", [])),
+                timeout=5,
+            )
+            has_reply = feed is not None
             self.check("decoy reply is visible in channel feed", has_reply)
 
             second = self.wait(lambda: self.api.get("/api/x/state"), lambda state: (

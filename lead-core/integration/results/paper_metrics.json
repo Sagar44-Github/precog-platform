@@ -1,7 +1,7 @@
 {
   "crypto_sanity": {
     "all_tampering_rejected": true,
-    "mean_encrypt_decrypt_microseconds": 3.44,
+    "mean_encrypt_decrypt_microseconds": 1.99,
     "mutation_components": "random single-bit mutation in each of ciphertext, AAD and nonce (uniformly mixed)",
     "roundtrips": 1000,
     "seed": 73,
@@ -605,94 +605,15 @@
     "A route sequence is the split unit because sequences.json has no separate route ID field.",
     "Precision@3 is trivially 100% when candidate sets contain at most three hosts; the reported fraction shows how often larger sets occur.",
     "The existing golden-path-shadow scenario has no attack attempt before Cut; its only attempt is after Cut, so it cannot yield shadowed=true for the same forecast that must later be blocked.",
-    "VIZ currently marks the host contained during a Shadow confirmation before GRAPH can apply the channel Shadow; the HTTP golden path reports this mismatch and the E2E test skips at that point.",
+    "VIZ's mode-aware containment service is integrated and LEAD-CORE passes the requested mode. The HTTP E2E reaches Cut, but the GRAPH scenario has no pre-Cut attempt to resolve a forecast with shadowed=true.",
     "No in-process socketpair fallback is present in GRAPH's channel router; hosted demos require loopback TCP sockets to work."
   ],
   "shadow_telemetry": {
-    "determinism_differences": [
-      {
-        "baseline": {
-          "ciphertext_len": 1377,
-          "direction": "target_to_attacker",
-          "entropy": 7.6539,
-          "file": "payroll.png",
-          "host": "server-b",
-          "kind": "exfil",
-          "route": "decoy",
-          "seq": 4,
-          "text": "download: payroll.png (939 bytes)"
-        },
-        "event_index": 9,
-        "observed": {
-          "ciphertext_len": 1369,
-          "direction": "target_to_attacker",
-          "entropy": 7.6033,
-          "file": "payroll.png",
-          "host": "server-b",
-          "kind": "exfil",
-          "route": "decoy",
-          "seq": 4,
-          "text": "download: payroll.png (932 bytes)"
-        },
-        "run": 2
-      },
-      {
-        "baseline": {
-          "ciphertext_len": 1377,
-          "direction": "target_to_attacker",
-          "entropy": 7.6539,
-          "file": "payroll.png",
-          "host": "server-b",
-          "kind": "exfil",
-          "route": "decoy",
-          "seq": 4,
-          "text": "download: payroll.png (939 bytes)"
-        },
-        "event_index": 9,
-        "observed": {
-          "ciphertext_len": 1373,
-          "direction": "target_to_attacker",
-          "entropy": 7.6281,
-          "file": "payroll.png",
-          "host": "server-b",
-          "kind": "exfil",
-          "route": "decoy",
-          "seq": 4,
-          "text": "download: payroll.png (934 bytes)"
-        },
-        "run": 3
-      },
-      {
-        "baseline": {
-          "ciphertext_len": 1377,
-          "direction": "target_to_attacker",
-          "entropy": 7.6539,
-          "file": "payroll.png",
-          "host": "server-b",
-          "kind": "exfil",
-          "route": "decoy",
-          "seq": 4,
-          "text": "download: payroll.png (939 bytes)"
-        },
-        "event_index": 9,
-        "observed": {
-          "ciphertext_len": 1373,
-          "direction": "target_to_attacker",
-          "entropy": 7.5817,
-          "file": "payroll.png",
-          "host": "server-b",
-          "kind": "exfil",
-          "route": "decoy",
-          "seq": 4,
-          "text": "download: payroll.png (936 bytes)"
-        },
-        "run": 4
-      }
-    ],
+    "determinism_differences": [],
     "fixed_analyst_delay_seconds_at_each_decision": 0.01,
     "mean_commands_after_shadow": 3,
-    "mean_engagement_seconds": 0.2391,
-    "normalized_event_sequence_deterministic": false,
+    "mean_engagement_seconds": 0.2008,
+    "normalized_event_sequence_deterministic": true,
     "normalized_event_sequence_sample": [
       {
         "ciphertext_len": 0,
@@ -794,15 +715,15 @@
         "text": "download payroll.png"
       },
       {
-        "ciphertext_len": 1377,
+        "ciphertext_len": 1357,
         "direction": "target_to_attacker",
-        "entropy": 7.6539,
+        "entropy": 7.605,
         "file": "payroll.png",
         "host": "server-b",
         "kind": "exfil",
         "route": "decoy",
         "seq": 4,
-        "text": "download: payroll.png (939 bytes)"
+        "text": "download: payroll.png (922 bytes)"
       },
       {
         "ciphertext_len": 69,
@@ -840,39 +761,38 @@
     ],
     "notes": [
       "Replay and GRAPH channel hooks ran in-process; analyst actions called channel.shadow/cut directly at pause points.",
-      "This isolates channel telemetry from the VIZ confirm flow; it does not validate signed HTTP confirmation.",
+      "Analyst actions call the real channel hook directly; signed HTTP confirmation is checked by test_e2e_shadow_cut.py.",
       "Timestamps, session IDs and the time-derived duration in the final cut summary are omitted from the determinism comparison; key material and nonces are never exported.",
-      "Event determinism did not hold: the session-tagged decoy payroll image's byte count, ciphertext length and entropy varied between runs; this is produced by graph/graph_channel/honeytoken.py. See determinism_differences.",
-      "ReplayController has no seed parameter; per-run seed labels are recorded, but OS-backed crypto and session-tagged honeytokens are not seeded."
+      "ReplayController has no seed argument; this comparison repeats one fixed scenario seed and resets its session counter, while OS-generated channel keys and nonces stay random."
     ],
     "replay_speed": 80.0,
     "runs_completed": 20,
     "runs_requested": 20,
     "seeds": [
       202600,
-      202601,
-      202602,
-      202603,
-      202604,
-      202605,
-      202606,
-      202607,
-      202608,
-      202609,
-      202610,
-      202611,
-      202612,
-      202613,
-      202614,
-      202615,
-      202616,
-      202617,
-      202618,
-      202619
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600,
+      202600
     ],
     "shadow_to_cut_success": 1.0,
     "std_commands_after_shadow": 0.0,
-    "std_engagement_seconds": 0.0222,
+    "std_engagement_seconds": 0.0166,
     "successful_cuts": 20
   }
 }

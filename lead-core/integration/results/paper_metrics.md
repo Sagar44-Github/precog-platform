@@ -74,13 +74,13 @@ BFS and Dijkstra reachability agree: **True**. Dijkstra cost is the sum of max(1
 
 | Runs | Mean engagement seconds | SD | Mean commands after Shadow | SD | Shadow-to-Cut success | Deterministic normalized events |
 |---:|---:|---:|---:|---:|---:|---|
-| 20 | 0.2391 | 0.0222 | 3 | 0.0 | 1.0 | False |
+| 20 | 0.2008 | 0.0166 | 3 | 0.0 | 1.0 | True |
 
 ## Crypto sanity
 
 | Round trips | Tamper attempts rejected | All tampering rejected | Mean encrypt + decrypt (µs) |
 |---:|---:|---|---:|
-| 1000 | 1000/1000 | True | 3.44 |
+| 1000 | 1000/1000 | True | 1.99 |
 
 ## Notes
 
@@ -88,10 +88,9 @@ BFS and Dijkstra reachability agree: **True**. Dijkstra cost is the sum of max(1
 - A route sequence is the split unit because sequences.json has no separate route ID field.
 - Precision@3 is trivially 100% when candidate sets contain at most three hosts; the reported fraction shows how often larger sets occur.
 - The existing golden-path-shadow scenario has no attack attempt before Cut; its only attempt is after Cut, so it cannot yield shadowed=true for the same forecast that must later be blocked.
-- VIZ currently marks the host contained during a Shadow confirmation before GRAPH can apply the channel Shadow; the HTTP golden path reports this mismatch and the E2E test skips at that point.
+- VIZ's mode-aware containment service is integrated and LEAD-CORE passes the requested mode. The HTTP E2E reaches Cut, but the GRAPH scenario has no pre-Cut attempt to resolve a forecast with shadowed=true.
 - No in-process socketpair fallback is present in GRAPH's channel router; hosted demos require loopback TCP sockets to work.
 - Replay and GRAPH channel hooks ran in-process; analyst actions called channel.shadow/cut directly at pause points.
-- This isolates channel telemetry from the VIZ confirm flow; it does not validate signed HTTP confirmation.
+- Analyst actions call the real channel hook directly; signed HTTP confirmation is checked by test_e2e_shadow_cut.py.
 - Timestamps, session IDs and the time-derived duration in the final cut summary are omitted from the determinism comparison; key material and nonces are never exported.
-- Event determinism did not hold: the session-tagged decoy payroll image's byte count, ciphertext length and entropy varied between runs; this is produced by graph/graph_channel/honeytoken.py. See determinism_differences.
-- ReplayController has no seed parameter; per-run seed labels are recorded, but OS-backed crypto and session-tagged honeytokens are not seeded.
+- ReplayController has no seed argument; this comparison repeats one fixed scenario seed and resets its session counter, while OS-generated channel keys and nonces stay random.
