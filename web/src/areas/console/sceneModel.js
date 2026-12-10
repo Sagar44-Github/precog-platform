@@ -141,11 +141,13 @@ export function buildScene(state, assets = [], options = {}) {
 }
 
 export function nodeVisualKey(node, compact = false) {
+  const servicesKey = Array.isArray(node.services) && node.services.length ? JSON.stringify(node.services.slice(0, 4)) : ''
   return [
     node.id, node.name, node.state, node.shape, node.radius, node.colorVar,
     Boolean(node.wireframe), Boolean(node.translucent), Boolean(node.ring), node.label || '',
-    Boolean(node.selected), node.predicted ?? '', node.overlay || '',
-    Number(node.risk) || 0, Number(node.weaknessCount) || 0,
+    String(node.role || ''), Boolean(node.selected), node.predicted ?? '', node.overlay || '',
+    Number(node.risk) || 0, Number(node.exposure) || 0, Number(node.weaknessCount) || 0,
+    servicesKey, Boolean(node.twin),
     Boolean(node.isCluster), node.nodeCount || 0, Boolean(compact),
     node.x, node.y, node.z,
   ].join('|')

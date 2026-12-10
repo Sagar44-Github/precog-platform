@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildScene, buildTwinScene, CLUSTER_THRESHOLD, coneOpacity, coneWidth, exposureScale, forecastScale, layoutFor, NODE_STYLE, pulseScale, reconcileSceneGraph, riskScale, shouldPulseHost } from './sceneModel.js'
+import { buildScene, buildTwinScene, CLUSTER_THRESHOLD, coneOpacity, coneWidth, exposureScale, forecastScale, layoutFor, NODE_STYLE, nodeVisualKey, pulseScale, reconcileSceneGraph, riskScale, shouldPulseHost } from './sceneModel.js'
 
 const host = (id, zone, state = 'normal') => ({ host_id: id, name: id.toUpperCase(), zone, state })
 const world = (over = {}) => ({
@@ -268,4 +268,65 @@ test('reconcileSceneGraph tracks state transitions without rebuilding unchanged 
   assert.equal(plan5.changed, true)
   assert.ok(plan5.rebuiltNodeIds.includes('b') && plan5.rebuiltNodeIds.includes('d'))
   assert.equal(plan5.nodes.find((n) => n.id === 'b').state, 'normal')
+})
+
+test('reconcileSceneGraph and nodeVisualKey rebuild when role, exposure, services, or twin change, and ignore non-visual criticality', () => {
+  const base = buildTwinScene(twinTopology, null, { overlay: 'state' })
+  const plan0 = reconcileSceneGraph(null, base)
+  assert.equal(plan0.rebuiltNodeIds.length, 2)
+
+  // Changing role alters addRoleModel sub-meshes on normal hosts -> must rebuild
+  const roleTopology = {
+    ...twinTopology,
+    hosts: [
+      { ...twinTopology.hosts[0], role: 'Workstation' },
+      twinTopology.hosts[1],
+    ],
+  }
+  const rolePlan = reconcileSceneGraph(plan0.nextCache, buildTwinScene(roleTopology, null, { overlay: 'state' }))
+  assert.deepEqual(rolePlan.rebuiltNodeIds, ['a'])
+
+  // Changing exposure alters LINKS label in exposure overlay -> must rebuild
+  const exposureTopology = {
+    ...roleTopology,
+    hosts: [
+      { ...roleTopology.hosts[0], exposure: 9 },
+      roleTopology.hosts[1],
+    ],
+  }
+  const exposurePlan = reconcileSceneGraph(rolePlan.nextCache, buildTwinScene(exposureTopology, null, { overlay: 'state' }))
+  assert.deepEqual(exposurePlan.rebuiltNodeIds, ['a'])
+
+  // Changing rendered services (first 4) alters service-marker spheres -> must rebuild
+  const serviceTopology = {
+    ...exposureTopology,
+    hosts: [
+      { ...exposureTopology.hosts[0], services: ['ssh/22', 'rdp/3389'] },
+      exposureTopology.hosts[1],
+    ],
+  }
+  const servicePlan = reconcileSceneGraph(exposurePlan.nextCache, buildTwinScene(serviceTopology, null, { overlay: 'state' }))
+  assert.deepEqual(servicePlan.rebuiltNodeIds, ['a'])
+
+  // Changing twin flag alters label size and service-marker radius -> must rebuild
+  const baseScene = buildTwinScene(serviceTopology, null, { overlay: 'state' })
+  const nonTwinModel = { ...baseScene, nodes: baseScene.nodes.map((n) => (n.id === 'a' ? { ...n, twin: false } : n)) }
+  const twinPlan = reconcileSceneGraph(servicePlan.nextCache, nonTwinModel)
+  assert.deepEqual(twinPlan.rebuiltNodeIds, ['a'])
+
+  // Changing non-visual criticality alone must NOT invalidate cache or rebuild 3D object
+  const critTopology = {
+    ...serviceTopology,
+    hosts: [
+      { ...serviceTopology.hosts[0], criticality: 0.99 },
+      { ...serviceTopology.hosts[1], criticality: 0.15 },
+    ],
+  }
+  const critPlan = reconcileSceneGraph(servicePlan.nextCache, buildTwinScene(critTopology, null, { overlay: 'state' }))
+  assert.equal(critPlan.changed, false)
+  assert.deepEqual(critPlan.rebuiltNodeIds, [])
+  assert.equal(
+    nodeVisualKey({ id: 'x', name: 'X', state: 'normal', shape: 'sphere', radius: 4, colorVar: '--state-normal', criticality: 0.1 }),
+    nodeVisualKey({ id: 'x', name: 'X', state: 'normal', shape: 'sphere', radius: 4, colorVar: '--state-normal', criticality: 0.9 }),
+  )
 })

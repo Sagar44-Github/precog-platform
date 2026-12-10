@@ -73,7 +73,7 @@ def test_http_routes_propose_and_confirm_shadow_then_cut(live, monkeypatch):
     client = live.test_client()
     headers = {"X-Precog-Request": "1"}
     try:
-        # Shadow via real HTTP route (propose does not pass mode to service; route signs & attaches mode)
+        # Shadow via real HTTP route (propose forwards mode to service; route signs action)
         p_shadow = client.post("/api/x/containment/propose", json={
             "target_host": "server-b", "requested_by": "console", "mode": "shadow",
         }, headers=headers)
@@ -91,17 +91,16 @@ def test_http_routes_propose_and_confirm_shadow_then_cut(live, monkeypatch):
         assert graph.states["server-b"] == "shadowed"
         assert channel.shadow_calls == ["server-b"]
 
-        # Duplicate shadow while already shadowed -> proposed as pending (route omits mode on propose), rejected on confirm with 409
+        # New shadow proposal while already shadowed -> rejected at propose with 409
         p_dup = client.post("/api/x/containment/propose", json={
             "target_host": "server-b", "requested_by": "console", "mode": "shadow",
         }, headers=headers)
-        assert p_dup.status_code == 200
-        dup_data = p_dup.get_json()
-        c_dup = client.post("/api/x/containment/confirm", json={
-            "action_id": dup_data["action_id"], "confirm_token": dup_data["confirm_token"],
-        }, headers=headers)
-        assert c_dup.status_code == 409
-        assert c_dup.get_json()["error"]["code"] == "already_shadowed"
+        assert p_dup.status_code == 409
+        dup_err = p_dup.get_json()
+        assert dup_err["error"]["code"] == "already_shadowed"
+        assert dup_err["error"]["message"]
+        assert graph.states["server-b"] == "shadowed"
+        assert channel.shadow_calls == ["server-b"]
 
         # Cut via real HTTP route -> contained + channel.cut called
         p_cut = client.post("/api/x/containment/propose", json={
@@ -119,6 +118,59 @@ def test_http_routes_propose_and_confirm_shadow_then_cut(live, monkeypatch):
         assert c_cut.get_json()["mode"] == "cut"
         assert graph.states["server-b"] == "contained"
         assert channel.cut_calls == ["server-b"]
+    finally:
+        ctx.hooks.get("containment").shutdown()
+
+
+def test_duplicate_pending_shadow_proposal_returns_existing_proposal(live, monkeypatch):
+    from viz_helpers import FakeChannel, FakeGraph
+
+    fake_user = types.SimpleNamespace(is_authenticated=True, username="analyst", get_id=lambda: "analyst")
+    monkeypatch.setattr("addons.auth.current_user", fake_user)
+    monkeypatch.setattr("addons.routes.current_user", fake_user)
+
+    ctx = register_addons(live, REPO_ROOT, types.SimpleNamespace(), packages=("viz_containment",))
+    graph = FakeGraph()
+    channel = FakeChannel(ctx.world)
+    ctx.hooks.register("graph", graph)
+    ctx.hooks.register("channel", channel)
+
+    client = live.test_client()
+    headers = {"X-Precog-Request": "1"}
+    try:
+        first = client.post("/api/x/containment/propose", json={
+            "target_host": "server-b", "requested_by": "console", "mode": "shadow",
+        }, headers=headers)
+        assert first.status_code == 200
+        first_data = first.get_json()
+        assert first_data["status"] == "pending_confirmation"
+        assert first_data["mode"] == "shadow"
+        assert first_data["target_host"] == "server-b"
+        assert first_data["confirm_token"]
+
+        second = client.post("/api/x/containment/propose", json={
+            "target_host": "server-b", "requested_by": "console", "mode": "shadow",
+        }, headers=headers)
+        assert second.status_code == 200
+        second_data = second.get_json()
+
+        assert second_data["action_id"] == first_data["action_id"]
+        assert second_data["target_host"] == first_data["target_host"] == "server-b"
+        assert second_data["target_hosts"] == first_data["target_hosts"] == ["server-b"]
+        assert second_data["operation"] == first_data["operation"] == "contain"
+        assert second_data["mode"] == first_data["mode"] == "shadow"
+        assert second_data["status"] == first_data["status"] == "pending_confirmation"
+        assert second_data["requested_by"] == first_data["requested_by"] == "console"
+        assert second_data["proposed_at"] == first_data["proposed_at"]
+        assert second_data["confirm_token"]
+
+        actions = ctx.world.actions()
+        assert len(actions) == 1
+        assert actions[0]["action_id"] == first_data["action_id"]
+        assert actions[0]["status"] == "pending_confirmation"
+        assert graph.states["server-b"] == "normal"
+        assert channel.shadow_calls == []
+        assert channel.cut_calls == []
     finally:
         ctx.hooks.get("containment").shutdown()
 
