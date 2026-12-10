@@ -25,7 +25,7 @@ test('the replay top bar shows the threat level and the connection', () => {
 })
 
 test('replay controls say "Waiting for your decision" and enable only the useful buttons', () => {
-  const out = html(<ReplayControls replay={state.replay} />)
+  const out = html(<ReplayControls replay={state.replay} permissions={{ can_run_replay: true, can_restart_replay: true }} />)
   assert.match(out, /Waiting for your decision/)
   assert.match(out, /c-waiting/)
   assert.match(out, /aria-label="Pause replay"[^>]*disabled/)
@@ -35,21 +35,34 @@ test('replay controls say "Waiting for your decision" and enable only the useful
 })
 
 test('an idle replay can only be started', () => {
-  const out = html(<ReplayControls replay={{ state: 'idle', scenario_id: null, speed: 1, position: 0 }} />)
+  const out = html(<ReplayControls replay={{ state: 'idle', scenario_id: null, speed: 1, position: 0 }} permissions={{ can_run_replay: true, can_restart_replay: true }} />)
   assert.match(out, /Idle/)
   assert.match(out, /Loading scenarios/)
   assert.match(out, /<button[^>]*disabled[^>]*>Start/)
   assert.match(out, /aria-label="Restart replay"[^>]*disabled/)
 })
 
-test('viewer replay controls are read-only and analysts cannot restart', () => {
+test('viewer replay controls are read-only and restart requires explicit can_restart_replay permission', () => {
   const viewer = html(<ReplayControls replay={state.replay} permissions={{ can_run_replay: false, can_restart_replay: false }} />)
   assert.match(viewer, /Viewer access · read only/)
   assert.doesNotMatch(viewer, /aria-label="Scenario"/)
   assert.doesNotMatch(viewer, /Start/)
+  assert.doesNotMatch(viewer, /aria-label="Restart replay"/)
+
   const analyst = html(<ReplayControls replay={state.replay} permissions={{ can_run_replay: true, can_restart_replay: false }} />)
   assert.match(analyst, /aria-label="Scenario"/)
+  assert.match(analyst, /aria-label="Resume replay"/)
   assert.doesNotMatch(analyst, /aria-label="Restart replay"/)
+
+  const omittedPermissions = html(<ReplayControls replay={state.replay} canOperate />)
+  assert.match(omittedPermissions, /aria-label="Scenario"/)
+  assert.doesNotMatch(omittedPermissions, /aria-label="Restart replay"/)
+
+  const topBarNoRestart = html(<TopBar state={state} stale={false} canOperate permissions={{ can_run_replay: true, can_restart_replay: false }} />)
+  assert.doesNotMatch(topBarNoRestart, /aria-label="Restart replay"/)
+
+  const topBarWithRestart = html(<TopBar state={state} stale={false} canOperate permissions={{ can_run_replay: true, can_restart_replay: true }} />)
+  assert.match(topBarWithRestart, /aria-label="Restart replay"/)
 })
 
 test('the console view tabs use a compact operator hierarchy with the selected view marked', () => {
@@ -396,6 +409,17 @@ test('AlertsPanel and NodeDetailPanel display T1027.003 and T1048 alerts with ho
 
   const nodeOut = html(<NodeDetailPanel state={richState} hostId="server-b" onClose={() => {}} />)
   assert.match(nodeOut, /T1027\.003 · Steganography/)
+
+  // Missing/undefined optional fields degrade safely and uncontracted title is not rendered
+  const sparseAlertsState = {
+    ...richState,
+    alerts: [{ event_id: 'evt-sparse', severity: undefined, ts: '', host: '', explanation: '', title: 'Uncontracted title' }],
+  }
+  const sparseAlertsOut = html(<AlertsPanel state={sparseAlertsState} />)
+  assert.doesNotMatch(sparseAlertsOut, /Uncontracted title/)
+  assert.doesNotMatch(sparseAlertsOut, /undefined/)
+  assert.match(sparseAlertsOut, /No explanation provided\./)
+  assert.match(sparseAlertsOut, /Unknown host/)
 })
 
 test('ConsoleOutcomeCard renders shadowed, cut chain_ended_early, and unchanged hit/miss outcomes', () => {
@@ -440,13 +464,25 @@ test('TopBar and AuditVerifyStatus display shadowed threat level and verified/fa
 
   const verifiedOut = html(<AuditVerifyStatus auditStatus={{ result: { ok: true, broken_index: null, entries: 8 }, error: '', loading: false }} />)
   assert.match(verifiedOut, /is-verified/)
+  assert.match(verifiedOut, /role="status"/)
   assert.match(verifiedOut, /Audit chain verified/)
   assert.match(verifiedOut, /8 entries intact/)
 
   const failedOut = html(<AuditVerifyStatus auditStatus={{ result: { ok: false, broken_index: 3, entries: 8 }, error: '', loading: false }} />)
   assert.match(failedOut, /is-failed/)
+  assert.match(failedOut, /role="alert"/)
   assert.match(failedOut, /Audit verification failed/)
   assert.match(failedOut, /entry 3/)
+
+  const unavailableOut = html(
+    <AuditVerifyStatus auditStatus={{ result: null, error: { status: 501, code: 'not_built', message: 'Audit verification has not been built yet.' }, loading: false }} />,
+  )
+  assert.match(unavailableOut, /is-unavailable/)
+  assert.match(unavailableOut, /role="status"/)
+  assert.doesNotMatch(unavailableOut, /is-failed/)
+  assert.doesNotMatch(unavailableOut, /is-verified/)
+  assert.match(unavailableOut, /Audit verification unavailable/)
+  assert.match(unavailableOut, /has not been built yet/)
 
   const reportsOut = html(
     <ReportsPanel
@@ -457,4 +493,24 @@ test('TopBar and AuditVerifyStatus display shadowed threat level and verified/fa
   )
   assert.match(reportsOut, /Attacker engaged for 00:42/)
   assert.match(reportsOut, /Audit chain verified/)
+})
+
+test('ConsoleContain falls back to shadowed host when pending forecast resolves and respects forecast eligibility', () => {
+  const resolvedWithShadowed = {
+    ...state,
+    forecast: { ...state.forecast, status: 'hit', outcome: { attempted_host: 'server-b', rank_hit: 1, blocked: false, shadowed: true } },
+    graph: {
+      ...state.graph,
+      hosts: state.graph.hosts.map((h) => h.host_id === 'server-b' ? { ...h, state: 'shadowed' } : h),
+    },
+  }
+  const out = html(<ConsoleContain state={resolvedWithShadowed} />)
+  assert.match(out, /Cut channel on Web Server B/)
+  assert.doesNotMatch(out, /Shadow Web Server B/)
+
+  const resolvedAllNormal = {
+    ...state,
+    forecast: { ...state.forecast, status: 'hit', outcome: { attempted_host: 'server-b', rank_hit: 1, blocked: false, shadowed: false } },
+  }
+  assert.equal(html(<ConsoleContain state={resolvedAllNormal} />), '')
 })

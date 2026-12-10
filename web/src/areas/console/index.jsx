@@ -12,8 +12,8 @@ import './console.css'
 // The 3D console (owner: VIZ). App.jsx imports the default export.
 
 function Console({ state, stale }) {
-  const { role } = useAuth()
-  const canOperate = role !== 'viewer'
+  const { role, permissions } = useAuth() || {}
+  const canOperate = permissions && typeof permissions.can_contain === 'boolean' ? permissions.can_contain : role !== 'viewer'
   const { show } = useToast()
   const [view, setView] = useState('graph')
   const [selected, setSelected] = useState(null)
@@ -40,7 +40,7 @@ function Console({ state, stale }) {
 
   return (
     <div className="c-app" data-waiting={pending ? 'true' : 'false'}>
-      <TopBar state={state} stale={stale} canOperate={canOperate} />
+      <TopBar state={state} stale={stale} canOperate={canOperate} permissions={permissions} />
       <StaleBanner stale={stale} />
       <LeftRail view={view} onChange={(v) => { setView(v); setSelected(null) }} />
       <main className="c-centre">

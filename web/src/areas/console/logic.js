@@ -29,17 +29,26 @@ export function threatLevel(state) {
 
 export function summarizeAuditVerify(result, error = '') {
   if (error) {
+    const isObj = typeof error === 'object' && error !== null
+    const status = isObj && typeof error.status === 'number' ? error.status : null
+    const code = isObj && typeof error.code === 'string' ? error.code : null
+    const rawMessage = isObj ? error.message : String(error)
+    const message = rawMessage && String(rawMessage).trim() ? String(rawMessage).trim() : ''
+    const notBuilt = status === 501 || code === 'not_built'
     return {
-      status: 'error',
-      ok: false,
+      status: 'unavailable',
+      ok: null,
+      unavailableReason: notBuilt ? 'not_built' : 'request_failed',
       icon: '!',
       title: 'Audit verification unavailable',
-      detail: error,
+      detail: message || (notBuilt
+        ? 'Audit verification is not enabled on the backend (HTTP 501).'
+        : 'Unable to reach backend audit verification.'),
       entries: null,
       brokenIndex: null,
     }
   }
-  if (!result || typeof result.ok !== 'boolean') {
+  if (!result) {
     return {
       status: 'loading',
       ok: null,
@@ -50,27 +59,43 @@ export function summarizeAuditVerify(result, error = '') {
       brokenIndex: null,
     }
   }
-  const entries = Number.isInteger(result.entries) ? result.entries : 0
+  if (typeof result.ok !== 'boolean') {
+    return {
+      status: 'unavailable',
+      ok: null,
+      unavailableReason: 'invalid_response',
+      icon: '!',
+      title: 'Audit verification unavailable',
+      detail: 'Backend returned an unexpected verification response.',
+      entries: null,
+      brokenIndex: null,
+    }
+  }
+  const entries = Number.isInteger(result.entries) && result.entries >= 0 ? result.entries : null
   if (result.ok) {
     return {
       status: 'verified',
       ok: true,
       icon: '✓',
       title: 'Audit chain verified',
-      detail: `${entries} ${entries === 1 ? 'entry' : 'entries'} intact.`,
+      detail: entries !== null
+        ? `${entries} ${entries === 1 ? 'entry' : 'entries'} intact.`
+        : 'Hash chain verified.',
       entries,
       brokenIndex: null,
     }
   }
   const broken = result.broken_index
+  const checkedSuffix = entries !== null ? ` (${entries} checked)` : ''
+  const entriesSuffix = entries !== null ? ` (${entries} ${entries === 1 ? 'entry' : 'entries'})` : ''
   return {
     status: 'failed',
     ok: false,
     icon: '✕',
     title: 'Audit verification failed',
     detail: broken !== null && broken !== undefined
-      ? `Chain mismatch at entry ${broken} (${entries} checked).`
-      : `Chain integrity check failed (${entries} entries).`,
+      ? `Chain mismatch at entry ${broken}${checkedSuffix}.`
+      : `Chain integrity check failed${entriesSuffix}.`,
     entries,
     brokenIndex: broken ?? null,
   }
@@ -241,27 +266,28 @@ export function formatAlertTechnique(alert) {
 }
 
 export function resolveForecastOutcome(forecast, state, reeval = null) {
-  if (!forecast || !forecast.outcome || forecast.status === 'pending' || forecast.status === 'superseded') return null
+  if (!forecast || !forecast.outcome || (forecast.status !== 'hit' && forecast.status !== 'miss')) return null
   const outcome = forecast.outcome
-  const target = hostName(state, outcome.attempted_host)
+  const rawHost = outcome.attempted_host
+  const target = rawHost ? hostName(state, rawHost) : 'an unknown host'
   const shadowed = Boolean(outcome.shadowed)
   const blocked = Boolean(outcome.blocked)
 
-  // Check authoritative chain_ended_early when supplied on reeval, forecast, outcome, or matching action.
+  // Only read contract-supported action and reeval fields; forecast.outcome has no chain_ended_early field.
   const matchingCutAction = Array.isArray(state?.actions)
     ? state.actions.find((action) =>
       action?.status === 'executed'
       && action?.mode === 'cut'
-      && (action.forecast_id === forecast.forecast_id || action.target_host === outcome.attempted_host))
+      && (
+        (forecast.forecast_id && action.forecast_id === forecast.forecast_id)
+        || (rawHost && (
+          action.target_host === rawHost
+          || (Array.isArray(action.target_hosts) && action.target_hosts.includes(rawHost))
+        ))
+      ))
     : null
 
-  let chainEndedEarly = null
-  if (typeof reeval?.chain_ended_early === 'boolean') chainEndedEarly = reeval.chain_ended_early
-  else if (typeof forecast?.chain_ended_early === 'boolean') chainEndedEarly = forecast.chain_ended_early
-  else if (typeof outcome?.chain_ended_early === 'boolean') chainEndedEarly = outcome.chain_ended_early
-  else if (typeof matchingCutAction?.result?.chain_ended_early === 'boolean') chainEndedEarly = matchingCutAction.result.chain_ended_early
-  else if (matchingCutAction && typeof matchingCutAction.result === 'string' && /ended early/i.test(matchingCutAction.result)) chainEndedEarly = true
-
+  const chainEndedEarly = typeof reeval?.chain_ended_early === 'boolean' ? reeval.chain_ended_early : null
   const isCut = (reeval?.mode === 'cut') || Boolean(matchingCutAction) || chainEndedEarly !== null
 
   if (forecast.status === 'hit') {
@@ -273,19 +299,19 @@ export function resolveForecastOutcome(forecast, state, reeval = null) {
         isCut: false,
       }
     }
-    if (isCut && chainEndedEarly !== null) {
-      if (chainEndedEarly) {
+    if (isCut) {
+      if (chainEndedEarly === true || (chainEndedEarly === null && blocked)) {
         return {
           tone: 'contained',
           text: `Precog was right. The channel to ${target} was cut and the move was blocked.`,
-          chainEndedEarly: true,
+          chainEndedEarly,
           isCut: true,
         }
       }
       return {
         tone: 'happened',
         text: `Precog was right. The attacker reached ${target}.`,
-        chainEndedEarly: false,
+        chainEndedEarly,
         isCut: true,
       }
     }
@@ -303,11 +329,11 @@ export function resolveForecastOutcome(forecast, state, reeval = null) {
       isCut: false,
     }
   }
-  if (isCut && chainEndedEarly === true) {
+  if (isCut && (chainEndedEarly === true || blocked)) {
     return {
       tone: 'muted',
       text: `Precog missed. The move toward ${target} was cut and blocked.`,
-      chainEndedEarly: true,
+      chainEndedEarly,
       isCut: true,
     }
   }
@@ -381,7 +407,18 @@ export function containReducer(state, event) {
         : state
     case 'proposed':
       return state.step === 'proposing'
-        ? { ...state, step: 'confirming', action: event.action, mode: event.action?.mode || state.mode, secondsLeft: CONFIRM_SECONDS, message: '' }
+        ? {
+            ...state,
+            step: 'confirming',
+            action: event.action,
+            mode: event.action?.mode || state.mode,
+            targetHostId: event.action?.target_host || state.targetHostId,
+            forecastId: event.action && Object.prototype.hasOwnProperty.call(event.action, 'forecast_id')
+              ? event.action.forecast_id
+              : state.forecastId,
+            secondsLeft: CONFIRM_SECONDS,
+            message: '',
+          }
         : state
     case 'tick': {
       if (state.step !== 'confirming') return state
@@ -395,6 +432,55 @@ export function containReducer(state, event) {
     case 'reset': return { ...initialContain }
     default: return state
   }
+}
+
+export function replaySnapshot(state) {
+  return {
+    replayState: state?.replay?.state ?? null,
+    scenarioId: state?.replay?.scenario_id ?? null,
+    sessionId: state?.channel?.session_id ?? null,
+  }
+}
+
+export function didReplayReset(previous, state) {
+  if (!previous) return false
+  const next = replaySnapshot(state)
+  if (previous.replayState && previous.replayState !== 'idle' && next.replayState === 'idle') return true
+  if (previous.scenarioId && next.scenarioId !== previous.scenarioId) return true
+  if (previous.sessionId && next.sessionId !== previous.sessionId) return true
+  return false
+}
+
+export function shouldResetContainFlow(flow, {
+  allowed = true,
+  targetHost = null,
+  resolvedHostId = null,
+  availableActions = [],
+  stateActions = null,
+  replayReset = false,
+  targetChanged = false,
+} = {}) {
+  if (!flow || flow.step === 'idle') return false
+  if (flow.step === 'done' || flow.step === 'error' || flow.step === 'expired') {
+    return Boolean(targetChanged || replayReset)
+  }
+  if (replayReset || !allowed || !targetHost) return true
+  if (flow.targetHostId && resolvedHostId !== flow.targetHostId) return true
+  if (flow.step === 'confirming' || flow.step === 'proposing') {
+    if (!Array.isArray(availableActions) || !availableActions.includes(flow.mode)) return true
+  }
+  if (flow.step === 'confirming' && flow.action?.action_id && Array.isArray(stateActions)) {
+    const tracked = stateActions.find((item) => item?.action_id === flow.action.action_id)
+    if (tracked && ['cancelled', 'expired', 'executed'].includes(tracked.status)) return true
+  }
+  return false
+}
+
+export function containmentTargetForecastId(forecast, hostId) {
+  if (!forecast || forecast.status !== 'pending' || !hostId) return null
+  return Array.isArray(forecast.targets) && forecast.targets.some((t) => t.host_id === hostId)
+    ? (forecast.forecast_id ?? null)
+    : null
 }
 
 /** Propose an action without executing it; requires explicit confirmation with the returned token. */

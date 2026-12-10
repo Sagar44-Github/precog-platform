@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { availableHostActions, channelFeedMode, channelFeedUrl, chooseReplayScenario, CONFIRM_SECONDS, CONTAIN_COPY, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatDuration, formatTime, initialChannelFeed, initialContain, isEngagementActive, mergeChannelFeed, replayButtons, replayWord, resolveForecastOutcome, sceneSummary, summarizeAuditVerify, threatLevel, timelineMarks } from './logic.js'
+import { availableHostActions, channelFeedMode, channelFeedUrl, chooseReplayScenario, CONFIRM_SECONDS, CONTAIN_COPY, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatDuration, formatTime, initialChannelFeed, initialContain, isEngagementActive, mergeChannelFeed, replayButtons, replayWord, resolveForecastOutcome, sceneSummary, summarizeAuditVerify, containmentTargetForecastId, didReplayReset, replaySnapshot, shouldResetContainFlow, threatLevel, timelineMarks } from './logic.js'
 
 const host = (id, name, state = 'normal') => ({ host_id: id, name, zone: 'user', state })
 const world = (states, over = {}) => ({ graph: { hosts: states.map((s, i) => host('h' + i, 'Host ' + i, s)) }, alerts: over.alerts || [], forecast: over.forecast || null })
@@ -89,6 +89,105 @@ test('containReducer prevents duplicate submissions while proposing, confirming,
   assert.equal(sending.step, 'sending')
   assert.equal(containReducer(sending, { type: 'confirm' }).step, 'sending')
   assert.equal(containReducer(sending, { type: 'cancel' }).step, 'sending')
+})
+
+test('containReducer syncs targetHostId and forecastId from proposed server action', () => {
+  const proposing = containReducer(initialContain, { type: 'tap', mode: 'shadow', targetHostId: 'server-b', forecastId: 'fc-000001' })
+  assert.equal(proposing.forecastId, 'fc-000001')
+
+  const confirming = containReducer(proposing, {
+    type: 'proposed',
+    action: { action_id: 'act-9', target_host: 'server-b', forecast_id: 'fc-000002', mode: 'shadow', confirm_token: 'tok-9' },
+  })
+  assert.equal(confirming.forecastId, 'fc-000002')
+  assert.equal(confirming.targetHostId, 'server-b')
+
+  const manualCut = containReducer(
+    containReducer(initialContain, { type: 'tap', mode: 'cut', targetHostId: 'server-b', forecastId: null }),
+    { type: 'proposed', action: { action_id: 'act-10', target_host: 'server-b', forecast_id: null, mode: 'cut', confirm_token: 'tok-10' } },
+  )
+  assert.equal(manualCut.forecastId, null)
+})
+
+test('containmentTargetForecastId associates pending forecasts only with matching target hosts', () => {
+  const pendingForecast = { forecast_id: 'fc-000001', status: 'pending', targets: [{ rank: 1, host_id: 'server-b', confidence: 0.74 }] }
+  assert.equal(containmentTargetForecastId(pendingForecast, 'server-b'), 'fc-000001')
+  assert.equal(containmentTargetForecastId(pendingForecast, 'host-b'), null)
+  assert.equal(containmentTargetForecastId({ ...pendingForecast, status: 'hit' }, 'server-b'), null)
+  assert.equal(containmentTargetForecastId(null, 'server-b'), null)
+})
+
+test('didReplayReset and shouldResetContainFlow close stale confirmation modals when host becomes ineligible or replay resets', () => {
+  const activeSnap = replaySnapshot({ replay: { state: 'waiting_for_decision', scenario_id: 'golden-path-shadow' }, channel: { session_id: 'ses-1' } })
+  assert.equal(didReplayReset(activeSnap, { replay: { state: 'running', scenario_id: 'golden-path-shadow' }, channel: { session_id: 'ses-1' } }), false)
+  assert.equal(didReplayReset(activeSnap, { replay: { state: 'idle', scenario_id: null }, channel: { session_id: null } }), true)
+  assert.equal(didReplayReset(activeSnap, { replay: { state: 'running', scenario_id: 'golden-path' }, channel: { session_id: 'ses-1' } }), true)
+  assert.equal(didReplayReset(activeSnap, { replay: { state: 'running', scenario_id: 'golden-path-shadow' }, channel: { session_id: 'ses-2' } }), true)
+  assert.equal(didReplayReset(replaySnapshot({ replay: { state: 'idle' } }), { replay: { state: 'idle' } }), false)
+
+  const confirmingShadow = {
+    ...initialContain,
+    step: 'confirming',
+    mode: 'shadow',
+    targetHostId: 'server-b',
+    forecastId: 'fc-000001',
+    action: { action_id: 'act-1', target_host: 'server-b', mode: 'shadow' },
+  }
+
+  // Host transitions normal -> compromised: shadow is still eligible, so modal remains open
+  assert.equal(shouldResetContainFlow(confirmingShadow, {
+    allowed: true,
+    targetHost: { host_id: 'server-b', state: 'compromised' },
+    resolvedHostId: 'server-b',
+    availableActions: ['shadow', 'contain'],
+  }), false)
+
+  // Host becomes shadowed while confirming shadow: no longer eligible for shadow -> reset modal
+  assert.equal(shouldResetContainFlow(confirmingShadow, {
+    allowed: true,
+    targetHost: { host_id: 'server-b', state: 'shadowed' },
+    resolvedHostId: 'server-b',
+    availableActions: ['cut'],
+  }), true)
+
+  // Host becomes contained -> reset modal
+  assert.equal(shouldResetContainFlow(confirmingShadow, {
+    allowed: true,
+    targetHost: { host_id: 'server-b', state: 'contained' },
+    resolvedHostId: 'server-b',
+    availableActions: [],
+  }), true)
+
+  // Target switches or clears -> reset modal
+  assert.equal(shouldResetContainFlow(confirmingShadow, {
+    allowed: true,
+    targetHost: { host_id: 'host-b', state: 'normal' },
+    resolvedHostId: 'host-b',
+    availableActions: ['shadow', 'contain'],
+  }), true)
+
+  // Replay resets while dialog open -> reset modal
+  assert.equal(shouldResetContainFlow(confirmingShadow, {
+    allowed: true,
+    targetHost: { host_id: 'server-b', state: 'normal' },
+    resolvedHostId: 'server-b',
+    availableActions: ['shadow', 'contain'],
+    replayReset: true,
+  }), true)
+
+  // Backend action marked expired/cancelled -> reset modal
+  assert.equal(shouldResetContainFlow(confirmingShadow, {
+    allowed: true,
+    targetHost: { host_id: 'server-b', state: 'normal' },
+    resolvedHostId: 'server-b',
+    availableActions: ['shadow', 'contain'],
+    stateActions: [{ action_id: 'act-1', status: 'expired' }],
+  }), true)
+
+  // Terminal states reset when target or replay changes
+  const doneFlow = { ...initialContain, step: 'done', targetHostId: 'server-b' }
+  assert.equal(shouldResetContainFlow(doneFlow, { targetChanged: false, replayReset: false }), false)
+  assert.equal(shouldResetContainFlow(doneFlow, { targetChanged: true, replayReset: false }), true)
 })
 
 test('propose and confirm steps pass mode and preserve confirm_token verbatim, and surface errors', async () => {
@@ -411,11 +510,12 @@ test('resolveForecastOutcome handles shadowed, cut chain_ended_early, and preser
   assert.equal(missRes.tone, 'muted')
   assert.match(missRes.text, /^Precog missed/)
 
-  // Cut outcomes respect actual chain_ended_early
+  // Cut outcomes respect authoritative reeval.chain_ended_early
   const cutEnded = { forecast_id: 'fc-3', status: 'hit', outcome: { attempted_host: 'h2', rank_hit: 1, blocked: true, shadowed: false } }
   const cutTrue = resolveForecastOutcome(cutEnded, s, { mode: 'cut', chain_ended_early: true })
   assert.equal(cutTrue.chainEndedEarly, true)
   assert.equal(cutTrue.tone, 'contained')
+  assert.equal(cutTrue.isCut, true)
 
   const cutFalse = resolveForecastOutcome(
     { forecast_id: 'fc-4', status: 'hit', outcome: { attempted_host: 'h2', rank_hit: 1, blocked: false, shadowed: false } },
@@ -424,6 +524,27 @@ test('resolveForecastOutcome handles shadowed, cut chain_ended_early, and preser
   )
   assert.equal(cutFalse.chainEndedEarly, false)
   assert.equal(cutFalse.tone, 'happened')
+
+  // Executed cut action + blocked outcome reports channel cut without guessing chain_ended_early from non-contract fields or prose
+  const stateWithCut = {
+    ...s,
+    actions: [{ action_id: 'act-cut', mode: 'cut', status: 'executed', forecast_id: 'fc-cut', target_host: 'h2', result: 'The attack chain ended early.' }],
+  }
+  const cutFromActionOnly = resolveForecastOutcome(
+    { forecast_id: 'fc-cut', status: 'hit', chain_ended_early: true, outcome: { attempted_host: 'h2', rank_hit: 1, blocked: true, shadowed: false, chain_ended_early: true } },
+    stateWithCut,
+  )
+  assert.equal(cutFromActionOnly.isCut, true)
+  assert.equal(cutFromActionOnly.tone, 'contained')
+  assert.equal(cutFromActionOnly.chainEndedEarly, null)
+  assert.equal(cutFromActionOnly.text, 'Precog was right. The channel to Host 2 was cut and the move was blocked.')
+
+  // Missing outcome fields degrade safely instead of rendering undefined
+  assert.equal(
+    resolveForecastOutcome({ forecast_id: 'fc-no-host', status: 'hit', outcome: { attempted_host: '', rank_hit: null, blocked: false, shadowed: true } }, s).text,
+    'Precog was right. The attacker was redirected to a decoy at an unknown host.',
+  )
+  assert.equal(resolveForecastOutcome({ status: 'unknown', outcome: { attempted_host: 'h2' } }, s), null)
 
   // Existing hit, miss, blocked-hit, blocked-miss preserved
   assert.equal(
@@ -445,18 +566,38 @@ test('resolveForecastOutcome handles shadowed, cut chain_ended_early, and preser
   assert.equal(resolveForecastOutcome({ status: 'pending', outcome: null }, s), null)
 })
 
-test('summarizeAuditVerify handles verified, failed, and unavailable backend results without frontend crypto', () => {
+test('summarizeAuditVerify distinguishes verified, genuine failure, and unavailable states cleanly', () => {
   const verified = summarizeAuditVerify({ ok: true, broken_index: null, entries: 14 })
   assert.equal(verified.status, 'verified')
+  assert.equal(verified.ok, true)
   assert.equal(verified.title, 'Audit chain verified')
   assert.match(verified.detail, /14 entries intact/)
 
+  const verifiedNoCount = summarizeAuditVerify({ ok: true, broken_index: null })
+  assert.equal(verifiedNoCount.status, 'verified')
+  assert.equal(verifiedNoCount.entries, null)
+  assert.equal(verifiedNoCount.detail, 'Hash chain verified.')
+
   const failed = summarizeAuditVerify({ ok: false, broken_index: 5, entries: 14 })
   assert.equal(failed.status, 'failed')
+  assert.equal(failed.ok, false)
   assert.equal(failed.title, 'Audit verification failed')
   assert.match(failed.detail, /entry 5/)
 
-  const unavailable = summarizeAuditVerify(null, 'Audit verification has not been built yet.')
-  assert.equal(unavailable.status, 'error')
-  assert.match(unavailable.detail, /has not been built yet/)
+  const notBuilt501 = summarizeAuditVerify(null, { status: 501, code: 'not_built', message: 'Audit verification has not been built yet.' })
+  assert.equal(notBuilt501.status, 'unavailable')
+  assert.equal(notBuilt501.ok, null)
+  assert.equal(notBuilt501.unavailableReason, 'not_built')
+  assert.match(notBuilt501.detail, /has not been built yet/)
+
+  const transportErr = summarizeAuditVerify(null, 'Network down')
+  assert.equal(transportErr.status, 'unavailable')
+  assert.equal(transportErr.ok, null)
+  assert.equal(transportErr.unavailableReason, 'request_failed')
+  assert.equal(transportErr.detail, 'Network down')
+
+  const malformed = summarizeAuditVerify({ entries: 4 }, '')
+  assert.equal(malformed.status, 'unavailable')
+  assert.equal(malformed.ok, null)
+  assert.equal(malformed.unavailableReason, 'invalid_response')
 })

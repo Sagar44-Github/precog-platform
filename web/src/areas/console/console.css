@@ -155,10 +155,12 @@
 .c-audit-verify { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-left: 2px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface-sunken); }
 .c-audit-verify.is-verified { border-left-color: var(--state-contained); }
 .c-audit-verify.is-failed { border-left-color: var(--severity-critical); }
+.c-audit-verify.is-unavailable { border-left-color: var(--border-strong); }
 .c-audit-verify-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .c-audit-verify-badge { display: inline-flex; align-items: center; gap: 6px; font: 11px var(--font-mono); font-weight: 600; color: var(--text); }
 .c-audit-verify.is-verified .c-audit-verify-badge { color: var(--state-contained); }
 .c-audit-verify.is-failed .c-audit-verify-badge { color: var(--severity-critical); }
+.c-audit-verify.is-unavailable .c-audit-verify-badge { color: var(--text-muted); }
 .c-audit-verify p { margin: 0; color: var(--text-muted); font-size: 11px; }
 
 @keyframes c-pulse { 50% { opacity: 0.48; transform: scale(0.82); } }
