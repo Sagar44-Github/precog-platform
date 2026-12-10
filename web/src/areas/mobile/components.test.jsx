@@ -57,7 +57,7 @@ test('severity badge shows icon and word, not colour alone', () => {
 test('state chip shows the word, icon, and --state-shadowed for shadowed', () => {
   const shadowedChip = html(<StateChip state="shadowed" />)
   assert.match(shadowedChip, /Shadowed/)
-  assert.match(shadowedChip, /◐/)
+  assert.match(shadowedChip, /◈/)
   assert.match(shadowedChip, /--state-shadowed/)
   assert.match(html(<StateChip state="compromised" />), /Compromised/)
   assert.match(html(<StateChip state="contained" />), /Contained/)
@@ -131,6 +131,7 @@ test('outcome card displays deception message for shadowed hits and plain misses
   )
   const miss = { status: 'miss', outcome: { attempted_host: 'server-b', rank_hit: null, blocked: false } }
   assert.match(html(<OutcomeCard forecast={miss} state={state} />), /Precog missed\. The attacker went to Web Server B instead\./)
+  assert.match(html(<OutcomeCard forecast={{ ...miss, outcome: { ...miss.outcome, shadowed: true } }} state={state} />), /Precog missed, though the attacker was redirected to a decoy at Web Server B\./)
   assert.equal(html(<OutcomeCard forecast={state.forecast} state={state} />), '')
 })
 
@@ -165,6 +166,14 @@ test('ContainFlow offers Shadow on non-contained host and Cut channel only when 
     },
   }
   assert.equal(html(<ContainFlow state={containedState} canContain />), '')
+})
+
+test('ContainFlow disables a target that already has a pending backend confirmation', () => {
+  const pendingState = { ...state, actions: [{ action_id: 'act-1', target_host: 'server-b', status: 'pending_confirmation' }] }
+  const out = html(<ContainFlow state={pendingState} canContain />)
+  assert.match(out, /class="m-btn m-btn-contain" disabled="">Contain Web Server B/)
+  assert.match(out, /class="m-btn m-btn-shadow" disabled="">Shadow Web Server B/)
+  assert.match(out, /already awaiting confirmation/)
 })
 
 test('confirmation sheet clearly states simulated containment action for shadow and cut', () => {

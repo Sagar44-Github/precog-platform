@@ -4,7 +4,7 @@ import {
   CONFIRM_SECONDS, HOST_STATE, accuracyText, attackPath, availableContainmentModes,
   confirmContainmentAction, containReducer, filterAlerts, forecastRows, formatTime,
   highAlertCount, hostName, hostStateMeta, initialContain, latestEngagement, mitreUrl,
-  outcomeText, percent, proposeContainmentAction, selectContainmentTarget, severityMeta,
+  containmentTargetKey, outcomeText, pendingContainmentAction, percent, proposeContainmentAction, selectContainmentTarget, severityMeta,
   sliderComplete, threatLevel,
 } from './logic.js'
 
@@ -30,7 +30,7 @@ const forecast = {
 
 test('HOST_STATE includes shadowed with label, icon, and --state-shadowed CSS variable', () => {
   assert.equal(HOST_STATE.shadowed.word, 'Shadowed')
-  assert.ok(HOST_STATE.shadowed.icon)
+  assert.equal(HOST_STATE.shadowed.icon, '◈')
   assert.equal(HOST_STATE.shadowed.color, 'var(--state-shadowed)')
   assert.deepEqual(hostStateMeta('shadowed'), HOST_STATE.shadowed)
 })
@@ -74,6 +74,7 @@ test('forecast rows have names and whole percentages', () => {
     { rank: 2, hostId: 'host-b', name: 'Workstation B', percent: 15 },
   ])
   assert.deepEqual(forecastRows(world()), [])
+  assert.deepEqual(forecastRows(world({ forecast: { ...forecast, status: 'hit' } })), [])
   assert.equal(percent(0.075), 8)
 })
 
@@ -122,6 +123,10 @@ test('outcome wording: shadowed decoy, blocked hit, hit, miss, and nothing while
   assert.equal(outcomeText({ ...hit, outcome: { ...hit.outcome, blocked: false } }, w).tone, 'happened')
   const miss = { status: 'miss', outcome: { attempted_host: 'host-b', rank_hit: null, blocked: false } }
   assert.deepEqual(outcomeText(miss, w), { tone: 'muted', text: 'Precog missed. The attacker went to Workstation B instead.' })
+  assert.deepEqual(outcomeText({ ...miss, outcome: { ...miss.outcome, shadowed: true } }, w), {
+    tone: 'muted',
+    text: 'Precog missed, though the attacker was redirected to a decoy at Workstation B.',
+  })
   assert.equal(outcomeText(forecast, w), null)
 })
 
@@ -152,6 +157,22 @@ test('selectContainmentTarget picks forecast target or falls back to shadowed ho
     forecastId: null,
   })
   assert.equal(selectContainmentTarget(world()), null)
+  const resolved = world({ states: ['normal', 'normal', 'normal'], forecast: { ...forecast, status: 'hit' } })
+  assert.equal(selectContainmentTarget(resolved), null)
+  assert.equal(selectContainmentTarget(resolved, 'server-b')?.forecastId, null)
+})
+
+test('pending containment action detection is scoped to its target, and target keys include state changes', () => {
+  const action = { action_id: 'act-1', status: 'pending_confirmation', target_host: 'server-b' }
+  assert.equal(pendingContainmentAction([action], 'server-b'), action)
+  assert.equal(pendingContainmentAction([action], 'host-b'), null)
+  assert.equal(pendingContainmentAction([{ ...action, status: 'executed' }], 'server-b'), null)
+  assert.equal(pendingContainmentAction([{ ...action, target_host: null, target_hosts: ['server-b'] }], 'server-b')?.action_id, 'act-1')
+  assert.equal(containmentTargetKey({ hostId: 'server-b', state: 'normal', forecastId: 'fc-1' }), 'server-b|normal|fc-1')
+  assert.notEqual(
+    containmentTargetKey({ hostId: 'server-b', state: 'normal', forecastId: 'fc-1' }),
+    containmentTargetKey({ hostId: 'server-b', state: 'shadowed', forecastId: 'fc-1' }),
+  )
 })
 
 test('the containment flow walks through its steps for shadow and cut modes', () => {

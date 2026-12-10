@@ -9,7 +9,7 @@ export const SEVERITY = {
 
 export const HOST_STATE = {
   normal: { word: 'Normal', icon: '○', color: 'var(--state-normal)' },
-  shadowed: { word: 'Shadowed', icon: '◐', color: 'var(--state-shadowed)' },
+  shadowed: { word: 'Shadowed', icon: '◈', color: 'var(--state-shadowed)' },
   compromised: { word: 'Compromised', icon: '⬣', color: 'var(--state-compromised)' },
   contained: { word: 'Contained', icon: '⛨', color: 'var(--state-contained)' },
 }
@@ -48,7 +48,7 @@ export function threatLevel(state) {
     calm: { word: 'Calm', icon: '○', color: 'var(--severity-low)' },
     watching: { word: 'Watching', icon: '◆', color: 'var(--severity-medium)' },
     attack: { word: 'Under attack', icon: '⬣', color: 'var(--severity-critical)' },
-    shadowed: { word: 'Shadowed', icon: '◐', color: 'var(--state-shadowed)' },
+    shadowed: { word: 'Shadowed', icon: '◈', color: 'var(--state-shadowed)' },
     contained: { word: 'Contained', icon: '⛨', color: 'var(--state-contained)' },
   }[key]
   const parts = []
@@ -75,7 +75,7 @@ export const percent = (confidence) => Math.round(Number(confidence || 0) * 100)
 /** The Top-3 rows with readable names and whole-number percentages. */
 export function forecastRows(state) {
   const forecast = state && state.forecast
-  if (!forecast) return []
+  if (!forecast || forecast.status !== 'pending') return []
   return forecast.targets.map((t) => ({ rank: t.rank, hostId: t.host_id, name: hostName(state, t.host_id), percent: percent(t.confidence) }))
 }
 
@@ -107,6 +107,9 @@ export function outcomeText(forecast, state) {
       ? { tone: 'contained', text: `Precog was right. The move toward ${target} was blocked.` }
       : { tone: 'happened', text: `Precog was right. The attacker reached ${target}.` }
   }
+  if (forecast.outcome.shadowed) {
+    return { tone: 'muted', text: `Precog missed, though the attacker was redirected to a decoy at ${target}.` }
+  }
   return { tone: 'muted', text: `Precog missed. The attacker went to ${target} instead.` }
 }
 
@@ -124,12 +127,13 @@ export function availableContainmentModes(currentHostState) {
 
 export function selectContainmentTarget(state, explicitHostId = null) {
   if (!state || !state.graph) return null
+  const pendingForecast = state.forecast && state.forecast.status === 'pending' ? state.forecast : null
   if (explicitHostId) {
     return {
       hostId: explicitHostId,
       name: hostName(state, explicitHostId),
       state: hostState(state, explicitHostId),
-      forecastId: state.forecast ? state.forecast.forecast_id : null,
+      forecastId: pendingForecast ? pendingForecast.forecast_id : null,
     }
   }
   const rows = forecastRows(state)
@@ -138,7 +142,7 @@ export function selectContainmentTarget(state, explicitHostId = null) {
       hostId: rows[0].hostId,
       name: rows[0].name,
       state: hostState(state, rows[0].hostId),
-      forecastId: state.forecast ? state.forecast.forecast_id : null,
+      forecastId: pendingForecast ? pendingForecast.forecast_id : null,
     }
   }
   const shadowedHost = (state.graph.hosts || []).find((h) => h.state === 'shadowed')
@@ -151,6 +155,17 @@ export function selectContainmentTarget(state, explicitHostId = null) {
     }
   }
   return null
+}
+
+export function pendingContainmentAction(actions, hostId) {
+  if (!Array.isArray(actions) || !hostId) return null
+  return actions.find((action) => action && action.status === 'pending_confirmation' && (
+    action.target_host === hostId || (Array.isArray(action.target_hosts) && action.target_hosts.includes(hostId))
+  )) || null
+}
+
+export function containmentTargetKey(target) {
+  return target ? `${target.hostId}|${target.state}|${target.forecastId || ''}` : ''
 }
 
 // idle -> proposing -> confirming (the sheet is open) -> sending -> done

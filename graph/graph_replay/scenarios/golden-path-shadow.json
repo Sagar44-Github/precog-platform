@@ -1,6 +1,6 @@
 {
   "scenario_id": "golden-path-shadow",
-  "description": "Deception containment: the attacker takes Workstation A and opens a channel to the web server. The analyst shadows it (the connection stays open, a decoy answers), the attacker takes honeytoken files and a steganographic image, then the analyst cuts the channel and the next move is blocked.",
+  "description": "Deception containment: the attacker takes Workstation A and opens a channel to the web server. The analyst shadows it (the connection stays open, a decoy answers), the attacker takes honeytoken files and a steganographic image, then a move is redirected while shadowing is active. The analyst cuts the channel and the next move is blocked.",
   "events": [
     { "seq": 1,  "offset_ms": 0,     "kind": "technique", "host": "host-a", "technique_id": "T1110", "compromise": true, "note": "Repeated failed logins, then a successful one" },
     { "seq": 2,  "offset_ms": 1500,  "kind": "channel_open", "host": "server-b", "note": "The attacker opens an encrypted channel to the web server" },
@@ -10,7 +10,8 @@
     { "seq": 6,  "offset_ms": 7000,  "kind": "channel_command", "command": "download payroll.png", "note": "Decoy: the attacker takes a honeytoken image" },
     { "seq": 7,  "offset_ms": 8500,  "kind": "channel_command", "command": "download org-chart.png", "note": "Decoy: an image with data hidden in its pixels" },
     { "seq": 8,  "offset_ms": 9500,  "kind": "technique", "host": "server-b", "technique_id": "T1048", "note": "A steganographic image leaves the network" },
-    { "seq": 9,  "offset_ms": 11000, "kind": "channel_close", "pause_for_decision": true, "note": "Decision 2: Cut the channel, then it is closed" },
-    { "seq": 10, "offset_ms": 12500, "kind": "attempt", "from_host": "host-a", "to_host": "server-b", "technique_id": "T1021.004", "note": "The attacker tries to get back in" }
+    { "seq": 9,  "offset_ms": 11000, "kind": "attempt", "from_host": "host-a", "to_host": "server-b", "technique_id": "T1021.004", "note": "The attacker tries another move while shadowed" },
+    { "seq": 10, "offset_ms": 12000, "kind": "channel_close", "pause_for_decision": true, "note": "Decision 2: Cut the channel, then it is closed" },
+    { "seq": 11, "offset_ms": 13500, "kind": "attempt", "from_host": "host-a", "to_host": "server-b", "technique_id": "T1021.004", "note": "The attacker tries again after the channel is cut" }
   ]
 }

@@ -3,8 +3,8 @@ import { api, apiGet, apiPost } from '../../shared/api.js'
 import { useAuth } from '../../shared/AuthContext.jsx'
 import {
   accuracyText, attackPath, availableContainmentModes, clamp01, confirmContainmentAction, containReducer,
-  formatTime, forecastRows, hostStateMeta, initialContain, mitreUrl, outcomeText, proposeContainmentAction,
-  selectContainmentTarget, severityMeta, sliderComplete, threatLevel,
+  containmentTargetKey, formatTime, forecastRows, hostStateMeta, initialContain, mitreUrl, outcomeText,
+  pendingContainmentAction, proposeContainmentAction, selectContainmentTarget, severityMeta, sliderComplete, threatLevel,
 } from './logic.js'
 
 // Phone-screen building blocks (owner: GRAPH). Colours only come from CSS variables (see mobile.css and shared/theme.css).
@@ -190,19 +190,50 @@ export function ContainFlow({ state, hostId = null, client = mobileClient, onDon
   const canContain = allowed ?? (auth?.permissions?.can_contain !== false)
   const [flow, dispatch] = useReducer(containReducer, initialFlow)
   const target = selectContainmentTarget(state, hostId)
+  const targetKey = containmentTargetKey(target)
+  const targetKeyRef = useRef(targetKey)
+  const skipProposalRef = useRef(false)
+  const confirmingRef = useRef(false)
+  const confirmingTargetKeyRef = useRef(null)
   const modes = target ? availableContainmentModes(target.state) : []
 
   useEffect(() => {
+    if (targetKeyRef.current === targetKey) return
+    targetKeyRef.current = targetKey
+    skipProposalRef.current = flow.step === 'proposing'
+    confirmingRef.current = false
+    confirmingTargetKeyRef.current = null
+    if (flow.step !== 'sending' && flow.action?.action_id) {
+      const actionStillPending = (state.actions || []).some((action) => action.action_id === flow.action.action_id && action.status === 'pending_confirmation')
+      if (actionStillPending) client.cancelContainment(flow.action.action_id).catch(() => {})
+    }
+    dispatch({ type: 'reset' })
+  }, [targetKey, flow.action, flow.step, state.actions, client])
+
+  useEffect(() => {
     if (flow.step !== 'proposing' || !target) return
+    if (skipProposalRef.current) {
+      skipProposalRef.current = false
+      return
+    }
+    const requestTargetKey = targetKey
     proposeContainmentAction(client, {
       targetHost: target.hostId,
       forecastId: target.forecastId,
       mode: flow.mode,
       requestedBy: 'mobile',
     })
-      .then((action) => dispatch({ type: 'proposed', action }))
-      .catch((error) => dispatch({ type: 'error', message: error.message }))
-  }, [flow.step])  // eslint-disable-line react-hooks/exhaustive-deps
+      .then((action) => {
+        if (targetKeyRef.current !== requestTargetKey) {
+          client.cancelContainment(action.action_id).catch(() => {})
+          return
+        }
+        dispatch({ type: 'proposed', action })
+      })
+      .catch((error) => {
+        if (targetKeyRef.current === requestTargetKey) dispatch({ type: 'error', message: error.message })
+      })
+  }, [flow.step, flow.mode, targetKey, client])
 
   useEffect(() => {
     if (flow.step !== 'confirming') return undefined
@@ -211,14 +242,27 @@ export function ContainFlow({ state, hostId = null, client = mobileClient, onDon
   }, [flow.step])
 
   const confirm = () => {
+    if (flow.step !== 'confirming' || confirmingRef.current) return
+    const confirmationTargetKey = targetKey
+    confirmingRef.current = true
+    confirmingTargetKeyRef.current = confirmationTargetKey
     dispatch({ type: 'confirm' })
     confirmContainmentAction(client, flow.action)
       .then((action) => {
+        if (targetKeyRef.current !== confirmationTargetKey) return
         dispatch({ type: 'confirmed', action })
         const label = flow.mode === 'shadow' ? 'shadowed' : flow.mode === 'cut' ? 'cut and contained' : 'contained'
         if (onDone) onDone(`${target.name} ${label} (simulated)`)
       })
-      .catch((error) => dispatch({ type: 'error', message: error.message }))
+      .catch((error) => {
+        if (targetKeyRef.current === confirmationTargetKey) dispatch({ type: 'error', message: error.message })
+      })
+      .finally(() => {
+        if (confirmingTargetKeyRef.current === confirmationTargetKey) {
+          confirmingRef.current = false
+          confirmingTargetKeyRef.current = null
+        }
+      })
   }
 
   const cancel = () => {
@@ -229,25 +273,28 @@ export function ContainFlow({ state, hostId = null, client = mobileClient, onDon
   if (!target || !modes.length || !canContain) return null
   const open = flow.step === 'confirming' || flow.step === 'sending'
   const busy = flow.step === 'proposing' || open
+  const pendingAction = pendingContainmentAction(state.actions, target.hostId)
+  const pendingElsewhere = pendingAction && pendingAction.action_id !== flow.action?.action_id
   return (
     <div className="m-contain-flow">
       <div className="m-contain-actions">
         {modes.includes('contain') && (
-          <button type="button" className="m-btn m-btn-contain" onClick={() => dispatch({ type: 'tap', mode: 'contain' })} disabled={busy}>
+          <button type="button" className="m-btn m-btn-contain" onClick={() => dispatch({ type: 'tap', mode: 'contain' })} disabled={busy || Boolean(pendingAction)}>
             {flow.step === 'proposing' && flow.mode === 'contain' ? 'Asking…' : `Contain ${target.name}`}
           </button>
         )}
         {modes.includes('shadow') && (
-          <button type="button" className="m-btn m-btn-shadow" onClick={() => dispatch({ type: 'tap', mode: 'shadow' })} disabled={busy}>
+          <button type="button" className="m-btn m-btn-shadow" onClick={() => dispatch({ type: 'tap', mode: 'shadow' })} disabled={busy || Boolean(pendingAction)}>
             {flow.step === 'proposing' && flow.mode === 'shadow' ? 'Asking…' : `Shadow ${target.name}`}
           </button>
         )}
         {modes.includes('cut') && (
-          <button type="button" className="m-btn m-btn-cut" onClick={() => dispatch({ type: 'tap', mode: 'cut' })} disabled={busy}>
+          <button type="button" className="m-btn m-btn-cut" onClick={() => dispatch({ type: 'tap', mode: 'cut' })} disabled={busy || Boolean(pendingAction)}>
             {flow.step === 'proposing' && flow.mode === 'cut' ? 'Asking…' : `Cut channel (${target.name})`}
           </button>
         )}
       </div>
+      {pendingElsewhere && <p className="m-caption" role="status">A response for {target.name} is already awaiting confirmation. Review it in Response governance.</p>}
       <div className="m-error" role="alert">{flow.step === 'error' || flow.step === 'expired' ? flow.message : ''}</div>
       {open && (
         <ConfirmationSheet
