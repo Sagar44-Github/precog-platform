@@ -206,3 +206,39 @@ def test_process_channel_event_handles_malformed_and_missing_fields_safely(proce
     assert processor.process_channel_event({"kind": "exfil", "file": "/nonexistent/img.png", "entropy": None}) is None
     assert processor.process_channel_event({"kind": "exfil", "entropy": "bad", "file": 123}) is None
     assert world.alerts() == []
+
+
+def test_process_channel_event_does_not_misclassify_non_png_bytes_with_png_name(processor, world):
+    # Random high-entropy non-PNG bytes disguised with a .png name must not be flagged as PNG LSB stego (T1027.003).
+    rng = random.Random(7)
+    raw_blob = rng.randbytes(1024)
+    record = _channel_event(event_id="ch-000020", kind="exfil", file="disguised.png", entropy=None)
+    alert = processor.process_channel_event(record, payload=raw_blob)
+    assert alert is not None
+    assert alert["technique_id"] == "T1048"
+    assert len(world.alerts()) == 1
+
+
+def test_process_channel_event_exfil_falls_back_to_text_entropy_when_file_unavailable(processor, world):
+    # When entropy is null and the named file is not on disk, exfil text entropy is still evaluated.
+    # Uniformly covering all 128 1-byte ASCII codepoints gives Shannon entropy = 7.0 bits/byte.
+    high_entropy_text = "".join(chr(i) for i in range(128)) * 4
+    record = _channel_event(
+        event_id="ch-000021",
+        kind="exfil",
+        file="missing-remote.bin",
+        entropy=None,
+        text=high_entropy_text,
+    )
+    alert = processor.process_channel_event(record)
+    assert alert is not None
+    assert alert["technique_id"] == "T1048"
+    assert len(world.alerts()) == 1
+
+
+def test_process_channel_event_respects_explicit_empty_payload_even_if_file_exists(processor, world, tmp_path):
+    stego_path = tmp_path / "on-disk.png"
+    stego_path.write_bytes(_embed_sequential_lsb(_make_structured_png(), b"PCL1" + b"hidden" * 20))
+    record = _channel_event(event_id="ch-000022", kind="exfil", file=str(stego_path), entropy=None)
+    assert processor.process_channel_event(record, payload=b"") is None
+    assert world.alerts() == []

@@ -246,8 +246,9 @@ class EventProcessor:
 
         if is_image_event:
             stego_input = None
-            if has_payload_bytes:
-                stego_input = bytes(payload)
+            if payload is not None:
+                if has_payload_bytes:
+                    stego_input = bytes(payload)
             elif file_name:
                 try:
                     if Path(file_name).is_file():
@@ -256,7 +257,7 @@ class EventProcessor:
                     stego_input = None
             if stego_input is not None:
                 stego_result = detect_lsb_chi_square(stego_input)
-                if stego_result["suspicious"]:
+                if stego_result["suspicious"] and stego_result["input_kind"] == "png":
                     ref_parts = []
                     if isinstance(event_id, str) and event_id:
                         ref_parts.append("channel event %s" % event_id)
@@ -268,7 +269,10 @@ class EventProcessor:
                         "(score=%.3f, p=%.3f, chi2=%.2f)"
                     ) % (prefix, stego_result["score"], stego_result["p_value"], stego_result["chi_square"])
                     return self._channel_alert(record, "T1027.003", "Steganography", detail)
-            return None
+                if stego_result["input_kind"] == "png" or payload is None:
+                    return None
+            else:
+                return None
 
         if kind == "exfil":
             raw_entropy = record.get("entropy")
@@ -277,13 +281,13 @@ class EventProcessor:
                 entropy_val = float(raw_entropy)
             elif has_payload_bytes:
                 entropy_val = shannon_entropy(payload)
-            elif file_name:
+            elif payload is None and file_name:
                 try:
                     if Path(file_name).is_file():
                         entropy_val = shannon_entropy(file_name)
                 except OSError:
                     entropy_val = None
-            elif text:
+            if entropy_val is None and text:
                 entropy_val = shannon_entropy(text.encode("utf-8"))
 
             if entropy_val is not None and entropy_val >= self.high_entropy_threshold:
