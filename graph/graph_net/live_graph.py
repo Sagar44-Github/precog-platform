@@ -1,4 +1,8 @@
-"""The live attack graph: which hosts are normal, compromised or contained, and which connections were seen.
+"""The live attack graph: which hosts are normal, shadowed, compromised or contained, and which connections were seen.
+
+A shadowed host is one whose attacker traffic is being redirected to a decoy (deception containment). The attacker
+believes the host is still reachable, but nothing touches the real host: attempts against it answer "shadowed" and
+record no edge. A shadowed host can only move on to contained (the channel is cut); it can never be re-compromised.
 
 Every change is copied to the shared world state, so both clients see it on their next poll.
 All methods are safe to call from several threads.
@@ -6,7 +10,11 @@ All methods are safe to call from several threads.
 import threading
 from datetime import datetime, timezone
 
-STATES = ("normal", "compromised", "contained")
+STATES = ("normal", "shadowed", "compromised", "contained")
+
+# Transitions that set_host_state refuses. Everything else keeps its historical behaviour
+# (containment, release back to normal/compromised, test resets).
+REFUSED_TRANSITIONS = {("contained", "shadowed")}
 
 
 def utc_now():
@@ -55,7 +63,7 @@ class LiveGraph:
             return dict(self._state)
 
     def feasible_targets(self, host_id):
-        """Hosts one hop away that are neither compromised nor contained: where the attacker could go next."""
+        """Hosts one hop away that are still normal (not compromised, shadowed or contained): where the attacker could go next."""
         with self._lock:
             self._check_known(host_id)
             return self.topology.candidates(host_id, exclude=[h for h, s in self._state.items() if s != "normal"])
@@ -101,7 +109,8 @@ class LiveGraph:
             return new
 
     def mark_compromised(self, host_id):
-        """True if the host became compromised now. A contained host stays contained; an already compromised one is unchanged."""
+        """True if the host became compromised now. Only a normal host can become compromised: a contained host stays
+        contained, a shadowed host stays shadowed (the attacker is in the decoy) and a compromised one is unchanged."""
         with self._lock:
             self._check_known(host_id)
             if self._state[host_id] != "normal":
@@ -112,11 +121,16 @@ class LiveGraph:
             return True
 
     def set_host_state(self, host_id, state):
-        """Used by containment (state 'contained'). Going back to 'normal' is only for tests and manual resets."""
+        """Used by containment ('contained') and deception ('shadowed'). Going back to 'normal' is only for tests and
+        manual resets. normal/compromised -> shadowed and shadowed -> contained are allowed; contained -> shadowed is
+        refused with ValueError (a cut channel cannot be re-opened into a decoy)."""
         if state not in STATES:
             raise ValueError("state must be one of %s" % ", ".join(STATES))
         with self._lock:
             self._check_known(host_id)
+            current = self._state[host_id]
+            if (current, state) in REFUSED_TRANSITIONS:
+                raise ValueError("%s is %s and cannot become %s" % (host_id, current, state))
             self._state[host_id] = state
             if state == "compromised" and host_id not in self._path:
                 self._path.append(host_id)
@@ -124,14 +138,18 @@ class LiveGraph:
 
     def attempt(self, from_host, to_host):
         """The attacker tries to move from one host to another.
-        A contained target blocks the move, and so does a contained source (the attacker has lost that host).
-        No connection is recorded for a blocked move. Otherwise the move succeeds: the connection is recorded and
-        the target becomes compromised."""
+        A contained target blocks the move, and so does a contained source (the attacker has lost that host): "blocked".
+        A shadowed target (or a shadowed source, whose attacker session already runs inside the decoy) answers
+        "shadowed": the attacker is talking to a decoy, so no connection to the real host is recorded and nothing
+        becomes compromised. No connection is recorded for a blocked move either. Otherwise the move succeeds: the
+        connection is recorded and the target becomes compromised."""
         with self._lock:
             self._check_known(from_host)
             self._check_known(to_host)
             if self._state[to_host] == "contained" or self._state[from_host] == "contained":
                 return {"result": "blocked", "from_host": from_host, "to_host": to_host}
+            if self._state[to_host] == "shadowed" or self._state[from_host] == "shadowed":
+                return {"result": "shadowed", "from_host": from_host, "to_host": to_host}
             self.add_connection(from_host, to_host)
             self.mark_compromised(to_host)
             return {"result": "success", "from_host": from_host, "to_host": to_host}

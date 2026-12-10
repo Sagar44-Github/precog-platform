@@ -13,7 +13,7 @@ def golden():
 
 # ---------- the shipped scenarios ----------
 def test_four_scenarios_ship_and_all_are_valid(library):
-    assert sorted(library.ids()) == ["direct-hit", "golden-path", "lateral-spread", "quiet-scan"]
+    assert sorted(library.ids()) == ["direct-hit", "golden-path", "golden-path-shadow", "lateral-spread", "quiet-scan"]
 
 
 def test_every_file_name_matches_its_scenario_id(library):

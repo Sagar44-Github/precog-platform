@@ -20,7 +20,8 @@ Hook names and what the object behind each one must offer:
                               host_state(host); attempt(from_host, to_host) -> {"result": "blocked" | "success", ...}
                               feasible_targets(host) -> one-hop hosts still normal; topology -> the static Topology
   precog        (LEAD-CORE)   reset(); on_compromise(host); on_attempt(from_host, to_host, blocked)   (Part 2)
-  containment   (VIZ)         propose(world, target_host, forecast_id, requested_by) -> containment_action dict
+  containment   (VIZ)         propose(world, target_host, forecast_id, requested_by, mode=None) -> containment_action dict
+                              mode validates the requested contain, shadow or cut transition before confirmation
                               confirm(world, action_id) -> containment_action dict
                               cancel(world, action_id) -> containment_action dict
   push          (VIZ)         register(token) -> None

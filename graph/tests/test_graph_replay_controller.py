@@ -46,7 +46,7 @@ def test_a_second_start_while_running_is_refused(rig):
 
 
 def test_list_scenarios(rig):
-    assert {s["scenario_id"] for s in rig.controller.list_scenarios()} == {"direct-hit", "golden-path", "lateral-spread", "quiet-scan"}
+    assert {s["scenario_id"] for s in rig.controller.list_scenarios()} == {"direct-hit", "golden-path", "golden-path-shadow", "lateral-spread", "quiet-scan"}
 
 
 # ---------- the golden path ----------

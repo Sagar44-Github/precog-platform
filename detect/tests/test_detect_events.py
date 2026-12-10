@@ -154,7 +154,14 @@ def test_processor_works_without_a_world_or_audit(hosts, techniques):
     bare = EventProcessor(hosts, techniques)
     assert bare.process_packets([packet()])[0]["event_id"] == "evt-000001"
     assert bare.audit_record("detection", "x", "y") is None
+    assert bare.verify_audit() == {"ok": True, "broken_index": None, "entries": 0}
     bare.reset()
+
+
+def test_processor_verify_audit_delegates_to_audit_chain(processor, audit):
+    processor.process_packets([packet()])
+    processor.audit_record("containment", "act-1", "shadow server-b")
+    assert processor.verify_audit() == {"ok": True, "broken_index": None, "entries": 2}
 
 
 def test_contract_checking_catches_a_bad_event(hosts, techniques, contracts):

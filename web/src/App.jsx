@@ -31,6 +31,7 @@ const DatasetsPage = lazy(() => import('./areas/datasets/index.jsx'))
 const DatasetDetailPage = lazy(() => import('./areas/datasets/index.jsx').then((module) => ({ default: module.DatasetDetailPage })))
 const DatasetComparePage = lazy(() => import('./areas/datasets/index.jsx').then((module) => ({ default: module.DatasetComparePage })))
 const DatasetUploadPage = lazy(() => import('./areas/datasets/upload.jsx'))
+const MobileApp = lazy(() => import('./areas/mobile/index.jsx'))
 import { UiPreferencesProvider } from './shared/ui-preferences.jsx'
 
 function WorkspacePage({ children }) {
@@ -72,6 +73,7 @@ export default function App() {
         <Route path="/lab" element={<WorkspacePage><WhatIfApp /></WorkspacePage>} />
         <Route path="/analytics" element={<WorkspacePage><AnalyticsApp /></WorkspacePage>} />
         <Route path="/containment" element={<WorkspacePage><ContainmentApp /></WorkspacePage>} />
+        <Route path="/mobile/*" element={<WorkspacePage><MobileApp /></WorkspacePage>} />
         <Route path="/console/*" element={<WorkspacePage><ConsoleApp /></WorkspacePage>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

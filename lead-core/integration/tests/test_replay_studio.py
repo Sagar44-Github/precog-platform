@@ -50,7 +50,7 @@ def scenario(identifier="user-c2-check"):
 def test_library_merges_shipped_and_saved_user_scenarios(studio_env):
     studio = studio_env
     before = {item["scenario_id"] for item in studio.scenarios()}
-    assert {"golden-path", "direct-hit", "lateral-spread", "quiet-scan"} <= before
+    assert {"golden-path", "golden-path-shadow", "direct-hit", "lateral-spread", "quiet-scan"} <= before
     saved = studio.save_scenario(scenario())
     assert saved["source"] == "user" and saved["editable"] is True
     assert "user-c2-check" in {item["scenario_id"] for item in studio.scenarios()}
@@ -100,6 +100,17 @@ def test_validation_reports_schema_host_technique_order_port_and_size_errors(stu
     too_long = scenario()
     too_long["events"][0]["offset_ms"] = 7_200_001
     assert any(item["code"] in ("duration_limit", "schema") for item in studio.validate(too_long)["errors"])
+
+
+def test_shadow_scenario_validates_channel_open_host(studio_env):
+    studio = studio_env
+    path = Path(__file__).resolve().parents[3] / "graph" / "graph_replay" / "scenarios" / "golden-path-shadow.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert studio.validate(data)["valid"] is True
+
+    data["events"][1]["host"] = "unknown-host"
+    errors = studio.validate(data)["errors"]
+    assert any(item["path"] == "$.events[1].host" and item["code"] == "unknown_host" for item in errors)
 
 
 def test_dry_run_is_pure_and_produces_estimated_host_states(studio_env, ctx):

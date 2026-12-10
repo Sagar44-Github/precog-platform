@@ -62,7 +62,7 @@ class Rig:
         layer = TechniqueLayer.load(DATA / "technique_markov.json", DATA / "technique_lookup.json", prefer)
         self.engine = PrecogEngine(self.world, self.hooks, node_model, layer, contracts=contracts, sessions_dir=sessions_dir, clock=lambda: "2026-10-03T10:00:03Z")
 
-    def execute_containment(self, host, forecast_id=None):
-        self.graph.states[host] = "contained"
+    def execute_containment(self, host, forecast_id=None, mode="contain"):
+        self.graph.states[host] = "shadowed" if mode == "shadow" else "contained"
         self.world.upsert_action({"action_id": "act-%06d" % (len(self.world.actions()) + 1), "target_host": host, "forecast_id": forecast_id, "requested_by": "console",
-                                  "status": "executed", "proposed_at": "2026-10-03T10:00:04Z", "confirmed_at": "2026-10-03T10:00:05Z", "result": None})
+                                  "mode": mode, "status": "executed", "proposed_at": "2026-10-03T10:00:04Z", "confirmed_at": "2026-10-03T10:00:05Z", "result": None})

@@ -2,7 +2,8 @@
 
 A "resolved record" is one forecast whose outcome is known:
     {"forecast_id": "fc-000001", "targets": [{"rank": 1, "host_id": "server-b", "confidence": 0.46}, ...],
-     "attempted_host": "server-b", "rank_hit": 1 or 2 or 3 or None, "blocked": True or False}
+     "attempted_host": "server-b", "rank_hit": 1 or 2 or 3 or None, "blocked": True or False,
+     "shadowed": True or False, "response_applied": True or False}
 """
 
 BIN_WIDTH = 0.1
@@ -39,15 +40,30 @@ def expected_calibration_error(bins):
 
 
 def containment_success_rate(records, actions):
-    """Of the resolved forecasts where an EXECUTED containment was applied to one of the predicted hosts, the share where the
-    attacker's next move was blocked (the chain ended early). None when no containment was applied."""
+    """Share of contained or shadowed resolved hits among hits with an earlier response action.
+
+    The engine stores ``response_applied`` when it observes the attempt. Direct callers may
+    omit it and pass the action list to calculate the same value from current actions.
+    """
     applied = success = 0
     for record in records:
-        predicted = {t["host_id"] for t in record["targets"]}
-        used = [a for a in actions if a["status"] == "executed" and a["target_host"] in predicted and a["forecast_id"] in (None, record["forecast_id"])]
+        if record.get("rank_hit") is None:
+            continue
+        if "response_applied" in record:
+            used = bool(record["response_applied"])
+        else:
+            host = record.get("attempted_host")
+            used = any(
+                action.get("status") == "executed"
+                and action.get("operation", "contain") != "release"
+                and action.get("mode", "contain") in ("contain", "shadow", "cut")
+                and host in (action.get("target_hosts") or [action.get("target_host")])
+                and action.get("forecast_id") in (None, record.get("forecast_id"))
+                for action in actions
+            )
         if used:
             applied += 1
-            success += 1 if record["blocked"] else 0
+            success += int(bool(record.get("blocked") or record.get("shadowed")))
     return _ratio(success, applied)
 
 

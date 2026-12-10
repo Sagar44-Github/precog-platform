@@ -134,8 +134,12 @@ def test_alpha_is_tuned_on_training_data_only_and_repeatably():
 
 
 # ---------- metrics ----------
-def record(fid, targets, attempted, rank, blocked=False):
-    return {"forecast_id": fid, "targets": [{"rank": i + 1, "host_id": h, "confidence": c} for i, (h, c) in enumerate(targets)], "attempted_host": attempted, "rank_hit": rank, "blocked": blocked}
+def record(fid, targets, attempted, rank, blocked=False, shadowed=False, response_applied=None):
+    value = {"forecast_id": fid, "targets": [{"rank": i + 1, "host_id": h, "confidence": c} for i, (h, c) in enumerate(targets)],
+             "attempted_host": attempted, "rank_hit": rank, "blocked": blocked, "shadowed": shadowed}
+    if response_applied is not None:
+        value["response_applied"] = response_applied
+    return value
 
 
 def test_calibration_bins_group_by_tenths_and_compare_stated_with_observed():
@@ -176,8 +180,32 @@ def action(target, status="executed", forecast_id=None):
 def test_containment_success_counts_only_executed_actions_on_predicted_hosts():
     hit = record("fc-1", [("x", .7), ("y", .3)], "x", 1, blocked=True)
     miss = record("fc-2", [("x", .7), ("y", .3)], "z", None, blocked=False)
-    assert containment_success_rate([hit, miss], [action("x", forecast_id="fc-1"), action("x", forecast_id="fc-2")]) == 0.5
+    assert containment_success_rate([hit, miss], [action("x", forecast_id="fc-1"), action("x", forecast_id="fc-2")]) == 1.0
     assert containment_success_rate([hit], [action("x", status="cancelled")]) is None
     assert containment_success_rate([hit], [action("zzz")]) is None
     assert containment_success_rate([hit], [action("x", forecast_id="fc-9")]) is None
-    assert containment_success_rate([hit], [action("y")]) == 1.0
+    assert containment_success_rate([hit], [action("y")]) is None
+
+
+def test_containment_success_counts_only_prior_actions_on_resolved_hits():
+    records = [
+        record("fc-1", [("x", .7), ("y", .3)], "x", 1, blocked=True, response_applied=True),
+        record("fc-2", [("x", .7), ("y", .3)], "y", 2, shadowed=True, response_applied=True),
+        record("fc-3", [("x", .7), ("y", .3)], "x", 1, response_applied=True),
+        record("fc-4", [("x", .7), ("y", .3)], "z", None, response_applied=True),
+        record("fc-5", [("x", .7), ("y", .3)], "y", 2, blocked=True, response_applied=False),
+    ]
+
+    assert containment_success_rate(records, []) == 0.6667
+    assert containment_success_rate([records[3], records[4]], []) is None
+
+
+def test_shadow_and_cut_actions_count_as_response_actions():
+    hit = record("fc-1", [("x", .7)], "x", 1, shadowed=True)
+    shadow = dict(action("x", forecast_id="fc-1"), mode="shadow")
+    cut = dict(action("x", forecast_id="fc-1"), mode="cut")
+    release = dict(action("x", forecast_id="fc-1"), operation="release")
+
+    assert containment_success_rate([hit], [shadow]) == 1.0
+    assert containment_success_rate([hit], [cut]) == 1.0
+    assert containment_success_rate([hit], [release]) is None
