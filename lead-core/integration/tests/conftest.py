@@ -129,3 +129,32 @@ def restore_role_registry(flask_app):
     hooks = extension["hooks"]
     hooks._items.clear()
     hooks._items.update(baseline)
+
+
+@pytest.fixture(autouse=True)
+def restore_demo_role_passwords(flask_app):
+    """Keep role-account password changes inside one integration test."""
+    nids = flask_app.extensions["precog"]["nids"]
+    session = nids.SessionLocal()
+    try:
+        previous = {}
+        for username in ("analyst", "viewer"):
+            user = session.query(nids.User).filter_by(username=username).first()
+            previous[username] = user.password_hash if user is not None else None
+    finally:
+        session.close()
+    yield
+    session = nids.SessionLocal()
+    try:
+        for username, password_hash in previous.items():
+            user = session.query(nids.User).filter_by(username=username).first()
+            if password_hash is None:
+                if user is not None:
+                    session.delete(user)
+            elif user is None:
+                session.add(nids.User(username=username, password_hash=password_hash))
+            else:
+                user.password_hash = password_hash
+        session.commit()
+    finally:
+        session.close()

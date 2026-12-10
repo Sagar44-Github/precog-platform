@@ -76,7 +76,10 @@ test('asset routes state that simulated weaknesses are synthetic', () => {
 })
 
 test('audit and system pages describe the records and runtime inspection', () => {
-  assert.match(render('/audit'), /Read-only records written by detection/)
+  const auditHtml = render('/audit')
+  assert.match(auditHtml, /Read-only records written by detection/)
+  assert.match(auditHtml, /Verify chain/)
+  assert.match(auditHtml, /Checking audit log integrity/)
   assert.match(render('/system'), /Loaded modules, registration hooks/)
 })
 

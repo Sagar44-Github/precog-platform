@@ -71,3 +71,13 @@ def test_expired_or_cancelled_release_does_not_restore_hosts(rig):
     release = rig.service.propose_release(rig.world, original["action_id"], "console")
     rig.service.cancel(rig.world, release["action_id"])
     assert rig.graph.states["host-a"] == "contained"
+
+
+def test_release_rejects_shadowed_action(rig):
+    shadow = rig.service.propose(rig.world, "host-a", None, "console", mode="shadow")
+    rig.service.confirm(rig.world, shadow["action_id"])
+    assert rig.graph.states["host-a"] == "shadowed"
+    with pytest.raises(HookError) as info:
+        rig.service.propose_release(rig.world, shadow["action_id"], "console")
+    assert info.value.status == 409
+    assert info.value.code == "not_contained"

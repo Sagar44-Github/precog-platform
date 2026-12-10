@@ -23,6 +23,7 @@
 .soc-severity-medium { color: var(--severity-medium); }
 .soc-severity-low { color: var(--severity-low); }
 .soc-host-compromised { color: var(--state-compromised); }
+.soc-host-shadowed { color: var(--state-shadowed); border-color: var(--state-shadowed); }
 .soc-host-contained { color: var(--state-contained); }
 .soc-host-normal { color: var(--state-normal); }
 .soc-forecast { display: grid; gap: 10px; }
@@ -46,6 +47,7 @@
 .soc-outcome { margin: 0; padding: 10px; border: 1px solid var(--border); border-left: 2px solid var(--state-normal); border-radius: var(--radius-s); background: var(--surface-raised); color: var(--text); font-size: 11px; }
 .soc-outcome p { margin: 0; color: inherit; }
 .soc-outcome-contained { border-left-color: var(--state-contained); }
+.soc-outcome-shadowed { border-left-color: var(--state-shadowed); }
 .soc-outcome-happened { border-left-color: var(--state-compromised); }
 .soc-outcome-happened p { color: var(--text-red); }
 .c-panel-body .c-dialog { box-shadow: 0 12px 40px var(--shadow-dialog); }

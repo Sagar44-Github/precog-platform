@@ -57,3 +57,16 @@ def test_demo_script_runs_and_prints_alerts():
     assert result.returncode == 0, result.stderr
     assert "evt-000001" in result.stdout and "evt-000003" in result.stdout and "audit log" in result.stdout
     assert "Brute Force (T1110)" in result.stdout
+
+
+def test_stego_experiment_runs_with_graph_lsb():
+    lsb_path = REPO_ROOT / "graph" / "graph_channel" / "lsb.py"
+    if not lsb_path.is_file():
+        pytest.skip("GRAPH lsb.py not present")
+    import run_stego_experiment  # noqa: E402
+
+    report = run_stego_experiment.run_experiment(num_images=4, seed=42, image_size=(64, 64))
+    assert report["clean_images"] == 4
+    assert report["stego_images_per_rate"] == 4
+    assert set(report["detection_rates"]) == {"10%", "25%", "50%", "100%"}
+    assert 0.0 <= report["false_positive_rate"] <= 1.0

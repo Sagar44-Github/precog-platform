@@ -43,13 +43,26 @@ export function downloadLitePng(model, label = 'precog-topology') {
     const x = node.px * sx
     const y = node.py * sy
     const radius = 14 * sx
-    const token = node.state === 'compromised' ? '--state-compromised' : node.state === 'contained' ? '--state-contained' : '--state-normal'
+    const token = node.state === 'compromised' ? '--state-compromised' : node.state === 'contained' ? '--state-contained' : node.state === 'shadowed' ? '--state-shadowed' : '--state-normal'
     context.fillStyle = color(token)
     context.strokeStyle = node.predicted === null ? color('--border-strong') : color('--forecast')
     context.lineWidth = node.predicted === null ? 2 : 3
     context.beginPath()
     if (node.state === 'contained') context.rect(x - radius, y - radius, radius * 2, radius * 2)
-    else if (node.state === 'compromised') {
+    else if (node.state === 'shadowed') {
+      context.save()
+      context.globalAlpha = 0.25
+      context.rect(x - radius, y - radius, radius * 2, radius * 2)
+      context.fill()
+      context.globalAlpha = 1
+      context.strokeStyle = color('--state-shadowed')
+      context.setLineDash([5, 3])
+      context.strokeRect(x - radius, y - radius, radius * 2, radius * 2)
+      context.beginPath()
+      context.arc(x, y, radius * 1.45, 0, Math.PI * 2)
+      context.stroke()
+      context.restore()
+    } else if (node.state === 'compromised') {
       for (let point = 0; point < 8; point += 1) {
         const angle = (Math.PI / 4) * point - Math.PI / 2
         const px = x + Math.cos(angle) * radius
@@ -58,15 +71,17 @@ export function downloadLitePng(model, label = 'precog-topology') {
       }
       context.closePath()
     } else context.arc(x, y, radius * 0.78, 0, Math.PI * 2)
-    context.fill()
-    context.stroke()
+    if (node.state !== 'shadowed') {
+      context.fill()
+      context.stroke()
+    }
     context.fillStyle = color('--text')
     context.textAlign = 'center'
     context.font = '600 17px sans-serif'
     context.fillText(node.name, x, y + 44 * sy)
     context.fillStyle = color(token)
     context.font = '12px monospace'
-    context.fillText(node.state.toUpperCase(), x, y + 60 * sy)
+    context.fillText(node.state === 'shadowed' ? 'Shadowed' : node.state.toUpperCase(), x, y + 60 * sy)
     if (node.predicted !== null) {
       context.fillStyle = color('--forecast')
       context.fillText(`${node.predicted}% forecast`, x, y - 24 * sy)

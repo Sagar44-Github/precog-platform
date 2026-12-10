@@ -85,3 +85,19 @@ def test_the_audit_file_goes_into_the_ignored_data_folder(booted):
     assert audit_file.is_file()
     ctx.hooks.get("events").reset()
     assert not audit_file.exists()
+
+
+def test_events_hook_exposes_verify_audit_and_channel_processing(booted):
+    _, ctx = booted
+    events = ctx.hooks.get("events")
+    events.reset()
+    assert events.verify_audit() == {"ok": True, "broken_index": None, "entries": 0}
+    events.process_packets([packet()])
+    assert events.verify_audit() == {"ok": True, "broken_index": None, "entries": 1}
+    assert events.process_channel_event({
+        "event_id": "ch-000099", "ts": "2026-12-01T09:30:00Z", "session_id": "ses-1",
+        "host": "server-b", "direction": "target_to_attacker", "route": "decoy", "seq": 1,
+        "kind": "exfil", "text": "download: secret.bin", "ciphertext_len": 128, "entropy": 7.9, "file": "secret.bin",
+    })["technique_id"] == "T1048"
+    assert events.verify_audit() == {"ok": True, "broken_index": None, "entries": 2}
+    events.reset()

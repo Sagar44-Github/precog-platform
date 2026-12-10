@@ -72,8 +72,10 @@
 .severity-medium i { border-radius: 50%; background: var(--severity-medium); transform: none; }
 .severity-low i { border-radius: 50%; background: var(--severity-low); transform: none; }
 .state-compromised { color: var(--state-compromised); }
+.state-shadowed { color: var(--state-shadowed); }
 .state-contained { color: var(--state-contained); }
 .state-normal { color: var(--state-normal); }
+.state-shadowed i { border-style: dashed; border-radius: 2px; background: transparent; transform: none; }
 .state-contained i { border-radius: 1px; background: var(--state-contained); transform: none; }
 .state-normal i { border-radius: 50%; background: var(--state-normal); transform: none; }
 .ops-source { color: var(--text-muted); font-size: 9px; }
@@ -110,6 +112,13 @@
 .ops-technique-id { margin: 0 0 6px; color: var(--forecast-text); font: 12px var(--font-mono); }
 .ops-technique-name { margin: 0 0 12px; font-size: 20px; font-weight: 560; }
 .ops-audit-type { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 7px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text-muted); font: 10px var(--font-mono); text-transform: uppercase; }
+.ops-audit-verify { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--border); border-left: 3px solid var(--border-strong); border-radius: 6px; background: var(--surface); font-size: 13px; }
+.ops-audit-verify.is-verified { border-left-color: var(--state-contained); }
+.ops-audit-verify.is-failed { border-left-color: var(--severity-critical); }
+.ops-audit-verify-badge { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.ops-audit-verify.is-verified .ops-audit-verify-badge { color: var(--state-contained); }
+.ops-audit-verify.is-failed .ops-audit-verify-badge { color: var(--severity-critical); }
+.ops-audit-verify-meta { color: var(--text-muted); font: 11px var(--font-mono); }
 .audit-containment { color: var(--state-contained); }
 .audit-forecast { color: var(--forecast-text); }
 .audit-detection { color: var(--severity-high); }

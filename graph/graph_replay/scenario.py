@@ -17,12 +17,39 @@ def _validator():
     return Draft202012Validator(json.loads(SCHEMA_FILE.read_text(encoding="utf-8")))
 
 
+CHANNEL_KINDS = ("channel_open", "channel_command", "channel_close")
+
+
+def uses_channel(scenario):
+    return any(event["kind"] in CHANNEL_KINDS for event in scenario["events"])
+
+
 def _hosts_in(event):
-    if event["kind"] == "technique":
+    if event["kind"] in ("technique", "channel_open"):
         return [event["host"]]
     if event["kind"] == "attempt":
         return [event["from_host"], event["to_host"]]
+    if event["kind"] in ("channel_command", "channel_close"):
+        return []
     return [p[side] for p in event["packets"] for side in ("src_host", "dst_host")]
+
+
+def _check_channel_order(events, name):
+    """channel_open first, commands only while it is open, close only once, no second open."""
+    state = "none"
+    for event in events:
+        kind = event["kind"]
+        if kind == "channel_open":
+            if state != "none":
+                raise ScenarioError("%s: event %s opens a channel, but one was already opened" % (name, event["seq"]))
+            state = "open"
+        elif kind == "channel_command":
+            if state != "open":
+                raise ScenarioError("%s: event %s sends a command, but no channel is open" % (name, event["seq"]))
+        elif kind == "channel_close":
+            if state != "open":
+                raise ScenarioError("%s: event %s closes a channel that is not open" % (name, event["seq"]))
+            state = "closed"
 
 
 def check_scenario(data, known_hosts=None, name="scenario"):
@@ -49,6 +76,7 @@ def check_scenario(data, known_hosts=None, name="scenario"):
             for host in _hosts_in(event):
                 if host not in known_hosts:
                     raise ScenarioError("%s: event %s uses the unknown host '%s'. Known hosts: %s" % (name, event["seq"], host, ", ".join(sorted(known_hosts))))
+    _check_channel_order(events, name)
     return data
 
 

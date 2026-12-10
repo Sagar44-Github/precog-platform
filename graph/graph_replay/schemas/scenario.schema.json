@@ -34,6 +34,15 @@
           },
           {
             "$ref": "#/$defs/attempt"
+          },
+          {
+            "$ref": "#/$defs/channel_open"
+          },
+          {
+            "$ref": "#/$defs/channel_command"
+          },
+          {
+            "$ref": "#/$defs/channel_close"
           }
         ]
       }
@@ -219,6 +228,46 @@
           "enum": ["HIGH", "MEDIUM", "LOW"]
         }
       }
-    }
-  }
+    },
+    "channel_open": {
+      "type": "object",
+      "description": "Open the simulated encrypted channel from the attacker to a host (needs the 'channel' hook).",
+      "additionalProperties": false,
+      "required": ["seq", "offset_ms", "kind", "host"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "offset_ms": { "type": "integer", "minimum": 0, "maximum": 7200000 },
+        "pause_for_decision": { "type": "boolean" },
+        "kind": { "const": "channel_open" },
+        "host": { "type": "string", "minLength": 1 },
+        "note": { "type": "string" }
+      }
+    },
+    "channel_command": {
+      "type": "object",
+      "description": "The attacker sends one command (ls, cat or download) through the open channel; the router sends it to the real target or, after Shadow, to the decoy.",
+      "additionalProperties": false,
+      "required": ["seq", "offset_ms", "kind", "command"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "offset_ms": { "type": "integer", "minimum": 0, "maximum": 7200000 },
+        "pause_for_decision": { "type": "boolean" },
+        "kind": { "const": "channel_command" },
+        "command": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "note": { "type": "string" }
+      }
+    },
+    "channel_close": {
+      "type": "object",
+      "description": "End of the channel. If it is still open it is closed without containing the host; after a Cut it changes nothing.",
+      "additionalProperties": false,
+      "required": ["seq", "offset_ms", "kind"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "offset_ms": { "type": "integer", "minimum": 0, "maximum": 7200000 },
+        "pause_for_decision": { "type": "boolean" },
+        "kind": { "const": "channel_close" },
+        "note": { "type": "string" }
+      }
+    }  }
 }

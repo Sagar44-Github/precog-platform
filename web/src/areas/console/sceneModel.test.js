@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildScene, buildTwinScene, CLUSTER_THRESHOLD, coneOpacity, coneWidth, exposureScale, forecastScale, layoutFor, pulseScale, riskScale, shouldPulseHost } from './sceneModel.js'
+import { buildScene, buildTwinScene, CLUSTER_THRESHOLD, coneOpacity, coneWidth, exposureScale, forecastScale, layoutFor, NODE_STYLE, pulseScale, reconcileSceneGraph, riskScale, shouldPulseHost } from './sceneModel.js'
 
 const host = (id, zone, state = 'normal') => ({ host_id: id, name: id.toUpperCase(), zone, state })
 const world = (over = {}) => ({
@@ -168,4 +168,104 @@ test('300-host twin collapses to zone clusters and bundles dense links', () => {
   assert.ok(model.links.every((link) => link.count === 50))
   const liteCompatible = buildTwinScene(topology, null, { expandedZones: ['user'] })
   assert.equal(liteCompatible.nodes.filter((node) => node.zone === 'user' && !node.isCluster).length, 50)
+})
+
+test('shadowed state maps directly from host.state with expected appearance metadata and is never inferred', () => {
+  const withShadowed = world()
+  withShadowed.graph.hosts.push(host('sh', 'dmz', 'shadowed'))
+  const { nodes } = buildScene(withShadowed)
+  const by = Object.fromEntries(nodes.map((n) => [n.id, n]))
+  assert.deepEqual(by.sh.shape, 'cube')
+  assert.equal(by.sh.radius, 7)
+  assert.equal(by.sh.colorVar, '--state-shadowed')
+  assert.equal(by.sh.wireframe, true)
+  assert.equal(by.sh.translucent, true)
+  assert.equal(by.sh.ring, true)
+  assert.equal(by.sh.label, 'Shadowed')
+  assert.equal(NODE_STYLE.shadowed.label, 'Shadowed')
+
+  // Unrelated fields such as world.channel must not coerce normal hosts into shadowed.
+  const unrelatedChannel = world()
+  unrelatedChannel.channel = { state: 'shadowed', session_id: 'ses-1', route: 'decoy' }
+  const plainNodes = Object.fromEntries(buildScene(unrelatedChannel).nodes.map((n) => [n.id, n]))
+  assert.equal(plainNodes.b.state, 'normal')
+  assert.equal(plainNodes.b.shape, 'sphere')
+})
+
+test('forecast cones stay visible and dimmed for shadowed targets without treating shadowed as contained', () => {
+  const shadowedWorld = {
+    graph: { hosts: [host('a', 'user', 'compromised'), host('s', 'dmz', 'shadowed'), host('b', 'user', 'normal')], edges: [], compromised_path: ['a'] },
+    alerts: [],
+    forecast,
+  }
+  const normalWorld = world({ forecast })
+  const shadowedScene = buildScene(shadowedWorld)
+  const normalScene = buildScene(normalWorld)
+
+  assert.equal(shadowedScene.cones.length, 2)
+  const shCone = shadowedScene.cones.find((c) => c.to === 's')
+  const normTargetCone = shadowedScene.cones.find((c) => c.to === 'b')
+  const baselineCone = normalScene.cones.find((c) => c.to === 's')
+
+  assert.equal(shCone.dimmed, true)
+  assert.ok(shCone.opacity > 0 && shCone.opacity < baselineCone.opacity)
+  assert.equal(normTargetCone.dimmed, false)
+  assert.equal(normTargetCone.opacity, coneOpacity(0.07))
+
+  const shNode = shadowedScene.nodes.find((n) => n.id === 's')
+  assert.equal(shNode.predicted, 74)
+  assert.equal(shNode.state, 'shadowed')
+})
+
+test('reconcileSceneGraph tracks state transitions without rebuilding unchanged hosts across polls', () => {
+  const s1 = buildScene(world({ forecast }))
+  const plan1 = reconcileSceneGraph(null, s1)
+  assert.equal(plan1.changed, true)
+  assert.equal(plan1.rebuiltNodeIds.length, 4)
+
+  // Equivalent poll result -> no rebuild at all
+  const s1Poll = buildScene(world({ forecast }))
+  const planPoll = reconcileSceneGraph(plan1.nextCache, s1Poll)
+  assert.equal(planPoll.changed, false)
+  assert.deepEqual(planPoll.rebuiltNodeIds, [])
+  assert.equal(planPoll.nodes[1], plan1.nodes[1])
+
+  // normal -> shadowed (only 'b' rebuilds)
+  const s2 = buildScene({
+    graph: { hosts: [host('a', 'user', 'compromised'), host('b', 'user', 'shadowed'), host('s', 'dmz'), host('d', 'internal', 'contained')], edges: [], compromised_path: ['a'] },
+    alerts: [], forecast,
+  })
+  const plan2 = reconcileSceneGraph(planPoll.nextCache, s2)
+  assert.equal(plan2.changed, true)
+  assert.deepEqual(plan2.rebuiltNodeIds, ['b'])
+  assert.equal(plan2.nodes.find((n) => n.id === 'a'), plan1.nodes.find((n) => n.id === 'a'))
+  assert.equal(plan2.nodes.find((n) => n.id === 'b').state, 'shadowed')
+
+  // compromised -> shadowed (only 'a' rebuilds)
+  const s3 = buildScene({
+    graph: { hosts: [host('a', 'user', 'shadowed'), host('b', 'user', 'shadowed'), host('s', 'dmz'), host('d', 'internal', 'contained')], edges: [], compromised_path: [] },
+    alerts: [], forecast,
+  })
+  const plan3 = reconcileSceneGraph(plan2.nextCache, s3)
+  assert.deepEqual(plan3.rebuiltNodeIds, ['a'])
+  assert.equal(plan3.nodes.find((n) => n.id === 'a').state, 'shadowed')
+
+  // shadowed -> contained (only 'b' rebuilds)
+  const s4 = buildScene({
+    graph: { hosts: [host('a', 'user', 'shadowed'), host('b', 'user', 'contained'), host('s', 'dmz'), host('d', 'internal', 'contained')], edges: [], compromised_path: [] },
+    alerts: [], forecast,
+  })
+  const plan4 = reconcileSceneGraph(plan3.nextCache, s4)
+  assert.deepEqual(plan4.rebuiltNodeIds, ['b'])
+  assert.equal(plan4.nodes.find((n) => n.id === 'b').state, 'contained')
+
+  // contained -> normal after replay restart
+  const s5 = buildScene({
+    graph: { hosts: [host('a', 'user', 'normal'), host('b', 'user', 'normal'), host('s', 'dmz', 'normal'), host('d', 'internal', 'normal')], edges: [], compromised_path: [] },
+    alerts: [], forecast: null,
+  })
+  const plan5 = reconcileSceneGraph(plan4.nextCache, s5)
+  assert.equal(plan5.changed, true)
+  assert.ok(plan5.rebuiltNodeIds.includes('b') && plan5.rebuiltNodeIds.includes('d'))
+  assert.equal(plan5.nodes.find((n) => n.id === 'b').state, 'normal')
 })

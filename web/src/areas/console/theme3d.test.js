@@ -15,5 +15,7 @@ test('scene colors normalize modern CSS HSL into a Three.js-compatible value', (
 test('scene color normalization keeps fallback behavior when a canvas context is unavailable', () => {
   const documentRef = { documentElement: {}, createElement: () => ({ getContext: () => null }) }
   assert.equal(browserVar('--forecast', documentRef, () => ({ getPropertyValue: () => 'hsl(260 45% 62%)' })), 'hsl(260 45% 62%)')
-  assert.equal(readSceneColors(() => 'violet').forecast, 'violet')
+  const colors = readSceneColors((name) => (name === '--state-shadowed' ? '#6d8fb8' : 'violet'))
+  assert.equal(colors.forecast, 'violet')
+  assert.equal(colors.shadowed, '#6d8fb8')
 })

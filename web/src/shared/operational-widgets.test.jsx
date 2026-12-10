@@ -12,6 +12,7 @@ const html = (element) => renderToStaticMarkup(element)
 
 test('severity and host badges include readable state text with semantic classes', () => {
   assert.match(html(<SeverityBadge severity="HIGH" />), /soc-severity-high[^>]*><span aria-hidden="true">▲<\/span>High/)
+  assert.match(html(<StateChip state="shadowed" />), /soc-host-shadowed[^>]*><span aria-hidden="true">◈<\/span>Shadowed/)
   assert.match(html(<StateChip state="contained" />), /soc-host-contained[^>]*>.*Contained/)
 })
 
@@ -40,5 +41,9 @@ test('attack path states compromised and forecast hosts', () => {
 test('misses are explicit and pending forecasts do not show an outcome', () => {
   const miss = { status: 'miss', outcome: { attempted_host: 'server-b', rank_hit: null, blocked: false } }
   assert.match(html(<OutcomeCard forecast={miss} state={state} />), /Precog missed\. The attacker went to Web Server B instead\./)
+  const shadowed = { status: 'hit', outcome: { attempted_host: 'server-b', rank_hit: 1, blocked: false, shadowed: true } }
+  const shadowOut = html(<OutcomeCard forecast={shadowed} state={state} />)
+  assert.match(shadowOut, /soc-outcome-shadowed/)
+  assert.match(shadowOut, /Precog was right\. The attacker was redirected to a decoy at Web Server B\./)
   assert.equal(html(<OutcomeCard forecast={state.forecast} state={state} />), '')
 })

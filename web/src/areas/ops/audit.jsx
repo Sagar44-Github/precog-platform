@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../../shared/api.js'
+import { api, apiGet } from '../../shared/api.js'
+import { summarizeAuditVerify } from '../console/logic.js'
 import { Button, EmptyMessage, Field, FilterBar, PageFrame, PageHeader, Pagination, ResourceNotice, SearchField, formatTime, useResource } from './shared.jsx'
 
 export default function AuditPage() {
@@ -8,12 +9,28 @@ export default function AuditPage() {
   const [applied, setApplied] = useState(draft)
   const [cursor, setCursor] = useState('')
   const load = useCallback(() => api.audit({ ...applied, cursor, limit: 50 }), [applied, cursor])
+  const verifyLoad = useCallback(async () => {
+    try {
+      return { result: await apiGet('/api/x/audit/verify'), error: '' }
+    } catch (reason) {
+      return { result: null, error: reason?.message || 'Audit verification failed.' }
+    }
+  }, [])
   const { data, loading, error, refresh } = useResource(load, `${JSON.stringify(applied)}:${cursor}`)
+  const { data: verifyState, loading: verifyLoading, refresh: verifyRefresh } = useResource(verifyLoad, 'audit-verify')
   function apply(event) { event.preventDefault(); setApplied({ ...draft }); setCursor('') }
   function reset() { const empty = { type: '', ref_id: '', q: '', from: '', to: '' }; setDraft(empty); setApplied(empty); setCursor('') }
+  const summary = verifyLoading && !verifyState
+    ? summarizeAuditVerify(null, '')
+    : summarizeAuditVerify(verifyState?.result, verifyState?.error)
+  const verifyClass = summary.status === 'verified' ? ' is-verified' : summary.status === 'failed' || summary.status === 'error' ? ' is-failed' : ''
 
   return <PageFrame>
-    <PageHeader eyebrow="GOVERNANCE / EVENT HISTORY" title="Audit log" description="Read-only records written by detection, forecast, containment, incident review, and workspace changes. Summaries are scrubbed before storage." actions={<Button className="ops-button-secondary" type="button" onClick={refresh}>Refresh log</Button>} />
+    <PageHeader eyebrow="GOVERNANCE / EVENT HISTORY" title="Audit log" description="Read-only records written by detection, forecast, containment, incident review, and workspace changes. Summaries are scrubbed before storage." actions={<><Button className="ops-button-secondary" type="button" onClick={verifyRefresh}>Verify chain</Button><Button className="ops-button-secondary" type="button" onClick={() => { refresh(); verifyRefresh() }}>Refresh log</Button></>} />
+    <section className={`ops-audit-verify${verifyClass}`} aria-label="Audit chain verification" role={summary.status === 'failed' || summary.status === 'error' ? 'alert' : 'status'}>
+      <span className="ops-audit-verify-badge"><span aria-hidden="true">{summary.icon}</span>{summary.title}</span>
+      <span className="ops-audit-verify-meta">{summary.detail}</span>
+    </section>
       <FilterBar className="ops-audit-filter" onSubmit={apply} onReset={reset}>
       <Field label="Record type"><select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value })}><option value="">All record types</option><option value="detection">Detection</option><option value="forecast">Forecast</option><option value="containment">Containment</option><option value="incident">Incident</option><option value="workspace">Workspace</option></select></Field>
       <Field label="Reference id"><input value={draft.ref_id} onChange={(event) => setDraft({ ...draft, ref_id: event.target.value })} placeholder="evt-, fc-, act-" /></Field>

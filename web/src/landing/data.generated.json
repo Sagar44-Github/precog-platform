@@ -7,7 +7,7 @@
     "detect/offline_model/results/detection_report.json": "deea3a58eff3e2ffc7d5aafc59cbd984b9cb17475d557c163393f139a9de9b1d",
     "contracts/data/hosts.json": "094696b465b48a8c546a294d723f78fcc443dc9058c9809a0dfb51baaed97ca0",
     "graph/graph_net/data/topology.json": "7b73c81cb8427f1e9e107400163f8ac269f80478ed8bb5e217fc07b4dc769579",
-    "detect/detect_events/data/attack_techniques.json": "08539d1be611d881476a778dd052186c27348b0f7e0532f6f57e542c51f01d38",
+    "detect/detect_events/data/attack_techniques.json": "2047ff8c11396b09bb2d449e48cbfb840f4702b342e0d2ab98aed79be9aba05c",
     "web/landing.config.json": "968cd8dfbb5a0e9e12e445c4ccb6246a4ae3b071a7bb7268d653cf8adf584769"
   },
   "simulation": {

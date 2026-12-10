@@ -8,14 +8,19 @@ Each event follows the security_event contract, is shown to the analyst through 
 and is written to the audit log.
 """
 import itertools
+import math
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 
-from .audit import utc_now
-from .explain import explain_dataset_event, explain_packet, explain_technique
+from .audit import utc_now, verify_audit as _verify_audit
+from .explain import explain_channel_event, explain_dataset_event, explain_packet, explain_technique
+from .stego import PNG_MAGIC, detect_lsb_chi_square, shannon_entropy
 
 ALERT_SEVERITIES = ("HIGH", "MEDIUM", "LOW")
 DEFAULT_RISK = {"HIGH": 90.0, "MEDIUM": 65.0, "LOW": 35.0}
+HIGH_ENTROPY_THRESHOLD = 7.0
+IMAGE_EXTENSIONS = (".png", ".bmp", ".tif", ".tiff", ".gif", ".jpg", ".jpeg", ".webp")
 PACKET_FIELDS = (
     "id", "timestamp", "src_ip", "dst_ip", "protocol", "src_port", "dst_port", "packet_size", "flags",
     "anomaly", "risk_score", "suspicious_port", "alert", "severity",
@@ -56,14 +61,17 @@ def _clamp_score(value, default):
 
 
 class EventProcessor:
-    def __init__(self, hosts, techniques, audit=None, world=None, contracts=None):
+    def __init__(self, hosts, techniques, audit=None, world=None, contracts=None,
+                 high_entropy_threshold=HIGH_ENTROPY_THRESHOLD):
         self.hosts = hosts
         self.techniques = techniques
         self.audit = audit
         self.world = world
         self.contracts = contracts
+        self.high_entropy_threshold = float(high_entropy_threshold)
         self._lock = threading.Lock()
         self._counter = itertools.count(1)
+        self._seen_channel_alerts = set()
         self.skipped_unlabelled = 0
 
     # ---------- helpers ----------
@@ -180,6 +188,118 @@ class EventProcessor:
         }
         return self._finish(event)
 
+    def _channel_alert(self, record, technique_id, fallback_name, detail, risk_score=None):
+        event_id = record.get("event_id")
+        dedup_key = (event_id, technique_id) if isinstance(event_id, str) and event_id else None
+        if dedup_key is not None:
+            with self._lock:
+                if dedup_key in self._seen_channel_alerts:
+                    return None
+                self._seen_channel_alerts.add(dedup_key)
+
+        host_raw = record.get("host")
+        host = self.hosts.host_or_address(host_raw if isinstance(host_raw, str) else None)
+        kind = record.get("kind") if isinstance(record.get("kind"), str) else "channel"
+        file_name = record.get("file") if isinstance(record.get("file"), str) and record.get("file").strip() else None
+        technique = self.techniques.get(technique_id)
+        if technique is None:
+            technique_name = fallback_name
+        else:
+            technique_name = technique["name"]
+        severity = "HIGH"
+        event = {
+            "event_id": self._next_id(),
+            "ts": to_iso_utc(record.get("ts")),
+            "host": host,
+            "packet_id": None,
+            "anomaly": True,
+            "risk_score": _clamp_score(risk_score, DEFAULT_RISK[severity]),
+            "severity": severity,
+            "explanation": explain_channel_event(
+                self.hosts.name_of(host), kind, file_name=file_name, technique=technique, detail=detail,
+            ),
+            "technique_id": technique_id,
+            "technique_name": technique_name,
+            "source": "nids_detector",
+        }
+        return self._finish(event)
+
+    def process_channel_event(self, record, payload=None):
+        """Inspect one channel_event record for LSB steganography (T1027.003) or high-entropy exfil (T1048).
+
+        Returns the raised security_event dict, or None when no alert is warranted,
+        the event was already alerted, or required payloads are missing/unavailable.
+        """
+        if not isinstance(record, dict):
+            return None
+
+        event_id = record.get("event_id")
+        session_id = record.get("session_id") if isinstance(record.get("session_id"), str) else None
+        kind = record.get("kind") if isinstance(record.get("kind"), str) else ""
+        file_name = record.get("file") if isinstance(record.get("file"), str) and record.get("file").strip() else None
+        text = record.get("text") if isinstance(record.get("text"), str) else ""
+
+        has_payload_bytes = isinstance(payload, (bytes, bytearray, memoryview)) and len(payload) > 0
+        payload_is_png = has_payload_bytes and bytes(payload[:len(PNG_MAGIC)]) == PNG_MAGIC
+        file_is_image = bool(file_name and Path(file_name).suffix.lower() in IMAGE_EXTENSIONS)
+        is_image_event = file_is_image or payload_is_png
+
+        if is_image_event:
+            stego_input = None
+            if has_payload_bytes:
+                stego_input = bytes(payload)
+            elif file_name:
+                try:
+                    if Path(file_name).is_file():
+                        stego_input = file_name
+                except OSError:
+                    stego_input = None
+            if stego_input is not None:
+                stego_result = detect_lsb_chi_square(stego_input)
+                if stego_result["suspicious"]:
+                    ref_parts = []
+                    if isinstance(event_id, str) and event_id:
+                        ref_parts.append("channel event %s" % event_id)
+                    if session_id:
+                        ref_parts.append("session %s" % session_id)
+                    prefix = ("In " + ", ".join(ref_parts) + ", ") if ref_parts else ""
+                    detail = (
+                        "%sLSB chi-square heuristic flagged suspicious pixel distribution "
+                        "(score=%.3f, p=%.3f, chi2=%.2f)"
+                    ) % (prefix, stego_result["score"], stego_result["p_value"], stego_result["chi_square"])
+                    return self._channel_alert(record, "T1027.003", "Steganography", detail)
+            return None
+
+        if kind == "exfil":
+            raw_entropy = record.get("entropy")
+            entropy_val = None
+            if isinstance(raw_entropy, (int, float)) and not isinstance(raw_entropy, bool) and math.isfinite(raw_entropy):
+                entropy_val = float(raw_entropy)
+            elif has_payload_bytes:
+                entropy_val = shannon_entropy(payload)
+            elif file_name:
+                try:
+                    if Path(file_name).is_file():
+                        entropy_val = shannon_entropy(file_name)
+                except OSError:
+                    entropy_val = None
+            elif text:
+                entropy_val = shannon_entropy(text.encode("utf-8"))
+
+            if entropy_val is not None and entropy_val >= self.high_entropy_threshold:
+                ref_parts = []
+                if isinstance(event_id, str) and event_id:
+                    ref_parts.append("channel event %s" % event_id)
+                if session_id:
+                    ref_parts.append("session %s" % session_id)
+                prefix = ("In " + ", ".join(ref_parts) + ", ") if ref_parts else ""
+                detail = "%sShannon entropy=%.4f bits/byte meets or exceeds threshold %.2f" % (
+                    prefix, entropy_val, self.high_entropy_threshold
+                )
+                return self._channel_alert(record, "T1048", "Exfiltration Over Alternative Protocol", detail)
+
+        return None
+
     # ---------- shared services ----------
     def audit_record(self, entry_type, ref_id, summary):
         """Other roles (forecasts, containment) write their audit lines through this method."""
@@ -187,10 +307,15 @@ class EventProcessor:
             return None
         return self.audit.record(entry_type, ref_id, summary)
 
+    def verify_audit(self):
+        """Verify the audit hash chain through the shared events hook."""
+        return _verify_audit(self.audit)
+
     def reset(self, clear_audit=True):
         """Start a fresh replay: event numbers begin again at evt-000001."""
         with self._lock:
             self._counter = itertools.count(1)
+            self._seen_channel_alerts.clear()
             self.skipped_unlabelled = 0
         if clear_audit and self.audit is not None:
             self.audit.clear()

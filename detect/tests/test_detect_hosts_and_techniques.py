@@ -40,10 +40,12 @@ def test_bad_host_lists_are_refused():
 
 # ---------- techniques ----------
 def test_table_has_the_techniques_with_official_names(techniques):
-    assert len(techniques.ids()) == 26
+    assert len(techniques.ids()) == 27
     assert techniques.get("T1110")["name"] == "Brute Force"
     assert techniques.get("T1021.004")["name"] == "SSH"
     assert techniques.get("T1021.004")["tactics"] == ["lateral-movement"]
+    assert techniques.get("T1027.003")["name"] == "Steganography"
+    assert techniques.get("T1048")["name"] == "Exfiltration Over Alternative Protocol"
     assert techniques.get("T9999") is None
 
 

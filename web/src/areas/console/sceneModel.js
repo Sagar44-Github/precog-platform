@@ -3,6 +3,7 @@
 export const ZONE_X = { user: -120, dmz: 0, internal: 120 }
 export const NODE_STYLE = {
   normal: { shape: 'sphere', radius: 4, colorVar: '--state-normal' },
+  shadowed: { shape: 'cube', radius: 7, colorVar: '--state-shadowed', wireframe: true, translucent: true, ring: true, label: 'Shadowed' },
   compromised: { shape: 'octahedron', radius: 6, colorVar: '--state-compromised' },
   contained: { shape: 'cube', radius: 8, colorVar: '--state-contained' },
 }
@@ -36,7 +37,10 @@ export function shouldPulseHost(previousState, nextState, reducedMotion = false)
 }
 
 export const coneWidth = (confidence) => 0.6 + confidence * 2.4
-export const coneOpacity = (confidence) => 0.05 + confidence * 0.18
+export const coneOpacity = (confidence, dimmed = false) => {
+  const base = 0.05 + confidence * 0.18
+  return dimmed ? base * 0.35 : base
+}
 
 function lowerDetail(nodes, links, zones, { expandedZones = [], showLinks = false, forceClusters = false } = {}) {
   if (!nodes.length) return { nodes, links, zones, lowDetail: false }
@@ -59,9 +63,9 @@ function lowerDetail(nodes, links, zones, { expandedZones = [], showLinks = fals
   for (const [zoneIndex, zone] of zoneNames.entries()) {
     const hosts = perZone.get(zone)
     if (large && !expanded.has(zone)) {
-      const counts = { normal: 0, compromised: 0, contained: 0 }
+      const counts = { normal: 0, shadowed: 0, compromised: 0, contained: 0 }
       hosts.forEach((host) => { counts[host.state] = (counts[host.state] || 0) + 1 })
-      const state = counts.compromised ? 'compromised' : counts.contained ? 'contained' : 'normal'
+      const state = counts.compromised ? 'compromised' : counts.shadowed ? 'shadowed' : counts.contained ? 'contained' : 'normal'
       const id = `cluster:${encodeURIComponent(zone)}`
       displayNodes.push({
         ...NODE_STYLE[state], id, name: `${zone.replaceAll('-', ' ')} · ${hosts.length}`,
@@ -115,6 +119,7 @@ export function buildScene(state, assets = [], options = {}) {
   if (forecast) forecast.targets.forEach((target) => { predicted[target.host_id] = Math.round(target.confidence * 100) })
   const path = state.graph.compromised_path
   const onPath = (source, target) => path.some((host, index) => host === source && path[index + 1] === target)
+  const hostById = Object.fromEntries(hosts.map((host) => [host.host_id, host]))
   const nodes = hosts.map((host) => {
     const style = NODE_STYLE[host.state] || NODE_STYLE.normal
     const asset = assetById[host.host_id] || {}
@@ -127,9 +132,102 @@ export function buildScene(state, assets = [], options = {}) {
   const links = state.graph.edges.map((edge) => ({ key: `${edge.from_host}>${edge.to_host}`, source: edge.from_host,
     target: edge.to_host, onPath: onPath(edge.from_host, edge.to_host), visible: options.showLinks || hosts.length < CLUSTER_THRESHOLD }))
   const scaled = lowerDetail(nodes, links, [], options)
-  const cones = forecast ? forecast.targets.map((target) => ({ from: forecast.from_host, to: target.host_id,
-    confidence: target.confidence, width: coneWidth(target.confidence), opacity: coneOpacity(target.confidence) })) : []
+  const cones = forecast ? forecast.targets.map((target) => {
+    const dimmed = hostById[target.host_id]?.state === 'shadowed'
+    return { from: forecast.from_host, to: target.host_id,
+      confidence: target.confidence, width: coneWidth(target.confidence), opacity: coneOpacity(target.confidence, dimmed), dimmed }
+  }) : []
   return { ...scaled, cones }
+}
+
+export function nodeVisualKey(node, compact = false) {
+  return [
+    node.id, node.name, node.state, node.shape, node.radius, node.colorVar,
+    Boolean(node.wireframe), Boolean(node.translucent), Boolean(node.ring), node.label || '',
+    Boolean(node.selected), node.predicted ?? '', node.overlay || '',
+    Number(node.risk) || 0, Number(node.weaknessCount) || 0,
+    Boolean(node.isCluster), node.nodeCount || 0, Boolean(compact),
+    node.x, node.y, node.z,
+  ].join('|')
+}
+
+export function linkVisualKey(link) {
+  const sourceId = typeof link.source === 'object' ? link.source.id : link.source
+  const targetId = typeof link.target === 'object' ? link.target.id : link.target
+  return `${link.key || `${sourceId}>${targetId}`}|${sourceId}|${targetId}|${Boolean(link.onPath)}|${link.visible !== false}|${Number(link.count) || 1}`
+}
+
+/** Reconcile scene nodes/links across polls so unchanged hosts keep their 3D object references. */
+export function reconcileSceneGraph(previousCache, model) {
+  const prev = previousCache || { nodesById: new Map(), linksByKey: new Map(), lowDetail: null }
+  const lowDetail = Boolean(model?.lowDetail)
+  const lowDetailChanged = prev.lowDetail !== null && prev.lowDetail !== lowDetail
+  const incomingNodes = model?.nodes || []
+  const incomingLinks = model?.links || []
+
+  const nextNodesById = new Map()
+  const rebuiltNodeIds = []
+  const unchangedNodeIds = []
+  let nodesChanged = lowDetailChanged || incomingNodes.length !== prev.nodesById.size
+
+  const nodes = incomingNodes.map((node) => {
+    const key = nodeVisualKey(node, lowDetail)
+    const prior = prev.nodesById.get(node.id)
+    if (!lowDetailChanged && prior && prior.key === key) {
+      nextNodesById.set(node.id, prior)
+      unchangedNodeIds.push(node.id)
+      return prior.graphNode
+    }
+    nodesChanged = true
+    rebuiltNodeIds.push(node.id)
+    const graphNode = { ...node, fx: node.x, fy: node.y, fz: node.z }
+    nextNodesById.set(node.id, { key, graphNode })
+    return graphNode
+  })
+
+  const removedNodeIds = []
+  for (const id of prev.nodesById.keys()) {
+    if (!nextNodesById.has(id)) {
+      removedNodeIds.push(id)
+      nodesChanged = true
+    }
+  }
+
+  const rebuiltSet = new Set(rebuiltNodeIds)
+  const nextLinksByKey = new Map()
+  let linksChanged = lowDetailChanged || incomingLinks.length !== prev.linksByKey.size
+
+  const links = incomingLinks.map((link) => {
+    const sourceId = typeof link.source === 'object' ? link.source.id : link.source
+    const targetId = typeof link.target === 'object' ? link.target.id : link.target
+    const key = linkVisualKey(link)
+    const prior = prev.linksByKey.get(key)
+    const endpointRebuilt = rebuiltSet.has(sourceId) || rebuiltSet.has(targetId)
+    if (!lowDetailChanged && prior && !endpointRebuilt) {
+      nextLinksByKey.set(key, prior)
+      return prior.graphLink
+    }
+    linksChanged = true
+    const graphLink = { ...link, source: sourceId, target: targetId }
+    nextLinksByKey.set(key, { key, graphLink })
+    return graphLink
+  })
+
+  for (const key of prev.linksByKey.keys()) {
+    if (!nextLinksByKey.has(key)) linksChanged = true
+  }
+
+  return {
+    changed: nodesChanged || linksChanged,
+    nodesChanged,
+    linksChanged,
+    rebuiltNodeIds,
+    unchangedNodeIds,
+    removedNodeIds,
+    nodes,
+    links,
+    nextCache: { nodesById: nextNodesById, linksByKey: nextLinksByKey, lowDetail },
+  }
 }
 
 export function riskScale(risk) {

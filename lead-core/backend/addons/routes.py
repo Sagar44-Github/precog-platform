@@ -8,6 +8,7 @@ import sqlite3
 import uuid
 from datetime import time, timedelta
 from importlib.metadata import version as package_version
+import inspect
 from flask_login import current_user
 from werkzeug.exceptions import HTTPException
 from urllib.parse import urlsplit
@@ -161,6 +162,14 @@ def _signed_action(ctx, action, mode="contain"):
     response = dict(stored)
     response["confirm_token"] = token
     return response
+
+
+def _accepts_keyword(method, keyword):
+    try:
+        parameters = inspect.signature(method).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(parameter.name == keyword or parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in parameters)
 
 
 @bp.errorhandler(Exception)
@@ -592,7 +601,14 @@ def containment_propose():
         raise ApiError("bad_request", "'requested_by' must be 'console' or 'mobile'.", 400)
     if mode not in ("contain", "shadow", "cut"):
         raise ApiError("bad_request", "'mode' must be 'contain', 'shadow', or 'cut'.", 400)
-    action = ctx["hooks"].require("containment").propose(ctx["world"], target, forecast_id, requested_by)
+    containment = ctx["hooks"].require("containment")
+    propose = containment.propose
+    if _accepts_keyword(propose, "mode"):
+        action = propose(ctx["world"], target, forecast_id, requested_by, mode=mode)
+    elif mode == "contain":
+        action = propose(ctx["world"], target, forecast_id, requested_by)
+    else:
+        raise ApiError("not_built", "This containment module does not support Shadow or Cut yet.", 501)
     return jsonify(_out("containment_action", _signed_action(ctx, action, mode)))
 
 

@@ -3,7 +3,7 @@
 The replay (GRAPH) calls three methods while it plays:
     reset()                              a new replay begins
     on_compromise(host)                  a host became compromised -> make a forecast from it
-    on_attempt(from_host, to_host, blocked)   the attacker's next move is seen -> the pending forecast is resolved
+    on_attempt(from_host, to_host, blocked, shadowed=False)   the attacker's next move is seen -> the pending forecast is resolved
 A forecast is a Top-3 list of hosts with confidences (the node-level Markov model), plus a technique hint and the name of
 the table that produced it. Resolving it as hit or miss updates the live accuracy numbers (precision@1, precision@3,
 calibration, containment success) in the shared world state, so both clients show them.
@@ -95,25 +95,43 @@ class PrecogEngine:
         value = self._explanations.get(forecast_id)
         return deepcopy(value) if value is not None else None
 
-    def on_attempt(self, from_host, to_host, blocked):
+    def on_attempt(self, from_host, to_host, blocked, shadowed=False):
         """The attacker tried to move. Resolves the pending forecast as a hit (at rank 1 to 3) or a miss."""
         forecast = self._pending
         if forecast is None:
             return None
         ids = [t["host_id"] for t in forecast["targets"]]
         rank_hit = ids.index(to_host) + 1 if to_host in ids else None
-        outcome = {"attempted_host": to_host, "rank_hit": rank_hit, "blocked": bool(blocked)}
+        shadowed = bool(shadowed)
+        blocked = bool(blocked) and not shadowed
+        outcome = {"attempted_host": to_host, "rank_hit": rank_hit, "blocked": blocked, "shadowed": shadowed}
         status = "hit" if rank_hit else "miss"
         self.world.resolve_forecast(forecast["forecast_id"], status, outcome)
         self._pending = None
         self._resolved.append({"forecast_id": forecast["forecast_id"], "targets": forecast["targets"], "attempted_host": to_host,
-                               "rank_hit": rank_hit, "blocked": bool(blocked)})
+                               "rank_hit": rank_hit, "blocked": blocked, "shadowed": shadowed,
+                               "response_applied": self._response_applied(to_host)})
         self.refresh_metrics()
         graph = self.hooks.get("graph")
         names = self._names(graph) if graph is not None else {}
-        words = ("hit at rank %d" % rank_hit if rank_hit else "miss") + (", the move was blocked" if blocked else "")
+        if shadowed:
+            words = ("hit at rank %d" % rank_hit if rank_hit else "miss") + ", redirected to a decoy"
+        else:
+            words = ("hit at rank %d" % rank_hit if rank_hit else "miss") + (", the move was blocked" if blocked else "")
         self._audit(forecast["forecast_id"], "Forecast resolved: %s (the attacker tried %s)." % (words, names.get(to_host, to_host)))
         return outcome
+
+    def _response_applied(self, host):
+        """Whether a confirmed contain, shadow, or cut action already targeted this host."""
+        for action in self.world.actions():
+            if action.get("status") != "executed" or action.get("operation", "contain") == "release":
+                continue
+            if action.get("mode", "contain") not in ("contain", "shadow", "cut"):
+                continue
+            targets = action.get("target_hosts") or [action.get("target_host")]
+            if host in targets:
+                return True
+        return False
 
     # ---------- numbers ----------
     def metrics(self):
