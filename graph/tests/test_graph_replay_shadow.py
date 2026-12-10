@@ -48,7 +48,7 @@ def finish(rig, first="shadow", second="cut"):
     assert wait_for_decision(rig, 4)   # events 1-4 done; event 5 (first decoy command) waits for decision 1
     before = (list(rig.controller.channel_results), rig.channel.status(), rig.graph.host_state("server-b"), len(rig.world.channel_events()[0]))
     rig.decide("server-b", first) if first else rig.controller.resume()
-    assert wait_for_decision(rig, 8)   # events 1-8 done; event 9 (channel_close) waits for decision 2
+    assert wait_for_decision(rig, 9)   # events 1-9 done, including an attempt while shadowed; event 10 waits for decision 2
     middle = (list(rig.controller.channel_results), rig.channel.status(), rig.graph.host_state("server-b"), rig.channel.telemetry())
     rig.decide("server-b", second) if second else rig.controller.resume()
     assert rig.controller.wait_until_done(15)
@@ -60,13 +60,13 @@ def test_scenario_passes_validation_and_has_two_decisions(hosts):
     scenario = load_scenario(SCENARIOS_DIR / "golden-path-shadow.json", {h["host_id"] for h in hosts})
     kinds = [e["kind"] for e in scenario["events"]]
     assert kinds[:2] == ["technique", "channel_open"] and kinds.count("channel_command") == 5 and "channel_close" in kinds
-    assert [e["seq"] for e in scenario["events"] if e.get("pause_for_decision")] == [5, 9]
-    assert scenario["events"][-1]["kind"] == "attempt"
+    assert [e["seq"] for e in scenario["events"] if e.get("pause_for_decision")] == [5, 10]
+    assert [scenario["events"][index]["kind"] for index in (8, 9, 10)] == ["attempt", "channel_close", "attempt"]
 
 
 def test_library_lists_the_scenario_with_a_decision_point(library):
     item = next(s for s in library.summaries() if s["scenario_id"] == "golden-path-shadow")
-    assert item["has_decision_point"] is True and item["events"] == 10
+    assert item["has_decision_point"] is True and item["events"] == 11
 
 
 def test_other_scenarios_are_unchanged(library):
@@ -147,7 +147,9 @@ def test_full_shadow_then_cut_replay(crig):
     assert rig.graph.host_state("server-b") == "contained"
     assert rig.world.channel() == {"state": "cut", "session_id": "ses-000001", "route": None}
     assert rig.channel.router().socket_open() is False
-    assert ("attempt", "host-a", "server-b", True) in rig.precog.calls and ("compromise", "server-b") not in rig.precog.calls
+    assert rig.precog.calls.count(("attempt", "host-a", "server-b", True)) == 2
+    assert ("compromise", "server-b") not in rig.precog.calls
+    assert any("redirected to a decoy" in a["explanation"] for a in rig.world.alerts(50))
     assert any("was blocked" in a["explanation"] and "Web Server B" in a["explanation"] for a in rig.world.alerts(50))
     assert rig.graph.snapshot()["edges"] == []  # no edge to the real host was ever recorded
 
