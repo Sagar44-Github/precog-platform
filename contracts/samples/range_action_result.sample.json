@@ -1,0 +1,65 @@
+{
+  "event": {
+    "action": "shadow",
+    "actor": "defender",
+    "changes": {
+      "server-b": "shadowed"
+    },
+    "detail": {
+      "previous": "normal"
+    },
+    "hash": "5f834cc46c5d91370bf7f2fe26f5b11a17cc76bf7b5135ac89169b274e1a333c",
+    "links": [],
+    "path": [],
+    "prev_hash": "61cdefe845e840da695018b88658a4203d8d4e154e1d23446316b265a34f04c1",
+    "result": "success",
+    "score": {
+      "attacker": 20,
+      "defender": -7
+    },
+    "score_delta": {
+      "defender": 3
+    },
+    "seq": 4,
+    "source": null,
+    "summary": "Shadowed Web Server B: a holographic decoy twin now answers the attacker; the real host is protected.",
+    "target": "server-b",
+    "tick": 0,
+    "ts": "2026-12-18T18:56:03Z"
+  },
+  "events": [
+    {
+      "action": "shadow",
+      "actor": "defender",
+      "changes": {
+        "server-b": "shadowed"
+      },
+      "detail": {
+        "previous": "normal"
+      },
+      "hash": "5f834cc46c5d91370bf7f2fe26f5b11a17cc76bf7b5135ac89169b274e1a333c",
+      "links": [],
+      "path": [],
+      "prev_hash": "61cdefe845e840da695018b88658a4203d8d4e154e1d23446316b265a34f04c1",
+      "result": "success",
+      "score": {
+        "attacker": 20,
+        "defender": -7
+      },
+      "score_delta": {
+        "defender": 3
+      },
+      "seq": 4,
+      "source": null,
+      "summary": "Shadowed Web Server B: a holographic decoy twin now answers the attacker; the real host is protected.",
+      "target": "server-b",
+      "tick": 0,
+      "ts": "2026-12-18T18:56:03Z"
+    }
+  ],
+  "state": {
+    "session_id": "rng-71cc9bad96",
+    "status": "active",
+    "tick": 0
+  }
+}

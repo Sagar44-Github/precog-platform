@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://precog.local/contracts/lab_crypto_trace.schema.json",
+  "title": "Crypto lab trace",
+  "description": "One real X25519 + HKDF-SHA256 + AES-256-GCM encryption with a step-by-step trace that was checked against the cryptography library. POST /api/x/lab/crypto/encrypt.",
+  "type": "object",
+  "properties": {
+    "trace_id": {
+      "type": "string",
+      "pattern": "^ct-[0-9a-f]{12}$"
+    },
+    "simulation": {
+      "const": true,
+      "description": "Every lab and range response is a labelled simulation."
+    },
+    "algorithm": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "direction": {
+      "enum": [
+        "attacker_to_target",
+        "target_to_attacker"
+      ]
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "plaintext_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "plaintext_hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]*$"
+    },
+    "ciphertext": {
+      "type": "string",
+      "pattern": "^[0-9a-f]*$"
+    },
+    "tag": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "nonce": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{24}$"
+    },
+    "aad": {
+      "type": "string"
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "key_fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]*$"
+    },
+    "verified_against_library": {
+      "const": true
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "enum": [
+              "keygen",
+              "exchange",
+              "hkdf",
+              "nonce",
+              "aes_gcm"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "ms": {
+            "type": "number"
+          },
+          "values": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "ms",
+          "values"
+        ],
+        "additionalProperties": true
+      },
+      "minItems": 5
+    },
+    "timing_ms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "entropy": {
+      "type": "object",
+      "properties": {
+        "plaintext": {
+          "type": "number"
+        },
+        "ciphertext": {
+          "type": "number"
+        },
+        "histogram16": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 16,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "ciphertext",
+        "histogram16",
+        "plaintext"
+      ],
+      "additionalProperties": false
+    },
+    "equations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "symbolic": {
+            "type": "string"
+          },
+          "numeric": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "numeric",
+          "symbolic",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "aes": {
+      "type": "object",
+      "properties": {
+        "rounds": {
+          "const": 14
+        },
+        "round_keys": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]*$"
+          }
+        },
+        "key_schedule": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "h": {
+          "type": "string",
+          "pattern": "^[0-9a-f]*$"
+        },
+        "j0": {
+          "type": "string",
+          "pattern": "^[0-9a-f]*$"
+        },
+        "ek_j0": {
+          "type": "string",
+          "pattern": "^[0-9a-f]*$"
+        },
+        "s": {
+          "type": "string",
+          "pattern": "^[0-9a-f]*$"
+        },
+        "total_blocks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "traced_blocks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ghash": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "counter_block": {
+                "type": "string",
+                "pattern": "^[0-9a-f]*$"
+              },
+              "keystream": {
+                "type": "string",
+                "pattern": "^[0-9a-f]*$"
+              },
+              "plaintext": {
+                "type": "string",
+                "pattern": "^[0-9a-f]*$"
+              },
+              "ciphertext": {
+                "type": "string",
+                "pattern": "^[0-9a-f]*$"
+              },
+              "rounds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "round": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 14
+                    },
+                    "stages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "op": {
+                            "enum": [
+                              "SubBytes",
+                              "ShiftRows",
+                              "MixColumns",
+                              "AddRoundKey"
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]*$"
+                          },
+                          "matrix": {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 255
+                              },
+                              "minItems": 4,
+                              "maxItems": 4
+                            },
+                            "minItems": 4,
+                            "maxItems": 4
+                          },
+                          "round_key": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]*$"
+                          },
+                          "round_key_matrix": {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 255
+                              },
+                              "minItems": 4,
+                              "maxItems": 4
+                            },
+                            "minItems": 4,
+                            "maxItems": 4
+                          }
+                        },
+                        "required": [
+                          "matrix",
+                          "op",
+                          "state"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "round",
+                    "stages"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "ciphertext",
+              "counter_block",
+              "index",
+              "keystream",
+              "plaintext"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "blocks",
+        "ek_j0",
+        "ghash",
+        "h",
+        "j0",
+        "key_schedule",
+        "round_keys",
+        "rounds",
+        "s"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "required": [
+    "aad",
+    "aes",
+    "algorithm",
+    "ciphertext",
+    "direction",
+    "entropy",
+    "equations",
+    "key_fingerprint",
+    "nonce",
+    "plaintext_bytes",
+    "seq",
+    "session_id",
+    "simulation",
+    "stages",
+    "tag",
+    "trace_id",
+    "verified_against_library"
+  ],
+  "additionalProperties": true
+}

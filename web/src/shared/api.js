@@ -2,11 +2,12 @@
 // Every screen uses these functions, so errors and login handling behave the same everywhere.
 
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, details = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 
@@ -37,7 +38,7 @@ async function request(method, path, body) {
   }
   if (!response.ok) {
     const info = data && data.error ? data.error : {}
-    throw new ApiError(response.status, info.code || 'http_' + response.status, info.message || 'The server answered with an error.')
+    throw new ApiError(response.status, info.code || 'http_' + response.status, info.message || 'The server answered with an error.', info.details || null)
   }
   return data
 }
@@ -46,9 +47,12 @@ export const apiGet = (path) => request('GET', path)
 export const apiPost = (path, body = {}) => request('POST', path, body)
 export const apiDelete = (path) => request('DELETE', path)
 
-export async function apiUpload(path, file) {
+export async function apiUpload(path, file, fields = {}, fileField = 'file') {
   const form = new FormData()
-  form.append('file', file)
+  form.append(fileField, file)
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined && value !== null) form.append(key, String(value))
+  }
   let response
   try {
     response = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'X-Precog-Request': '1' }, body: form })
@@ -59,7 +63,7 @@ export async function apiUpload(path, file) {
   try { data = await response.json() } catch {}
   if (!response.ok) {
     const info = data?.error || {}
-    throw new ApiError(response.status, info.code || `http_${response.status}`, info.message || 'The server answered with an error.')
+    throw new ApiError(response.status, info.code || `http_${response.status}`, info.message || 'The server answered with an error.', info.details || null)
   }
   return data
 }
@@ -163,4 +167,38 @@ export const api = {
   buildUpload: (jobId, options) => apiPost(`/api/x/workspaces/upload/jobs/${encodeURIComponent(jobId)}/build`, options),
   uploadStatus: (jobId) => apiGet(`/api/x/workspaces/upload/jobs/${encodeURIComponent(jobId)}`),
   cancelUpload: (jobId) => apiPost(`/api/x/workspaces/upload/jobs/${encodeURIComponent(jobId)}/cancel`, {}),
+  // deception channel and audit
+  channelFeed: (since = 0) => apiGet(`/api/x/channel/feed?since=${Number.isInteger(since) && since >= 0 ? since : 0}`),
+  channelStatus: () => apiGet('/api/x/channel/status'),
+  auditVerify: () => apiGet('/api/x/audit/verify'),
+  // Crypto Lab (real X25519 + HKDF + AES-256-GCM from graph_channel.crypto, traced and verified)
+  cryptoEncrypt: (plaintext, options = {}) => apiPost('/api/x/lab/crypto/encrypt', { plaintext, ...options }),
+  cryptoDecrypt: (traceId) => apiPost('/api/x/lab/crypto/decrypt', { trace_id: traceId }),
+  cryptoTamper: (traceId, bits, target = 'ciphertext') => apiPost('/api/x/lab/crypto/tamper', { trace_id: traceId, bits, target }),
+  cryptoRotate: (traceId) => apiPost('/api/x/lab/crypto/rotate', { trace_id: traceId }),
+  cryptoBenchmark: (sizes, runs = 50) => apiPost('/api/x/lab/crypto/benchmark', { sizes, runs }),
+  // Stego Lab (real graph_channel.lsb + detect_events.stego)
+  stegoCovers: (size = 128) => apiGet(`/api/x/lab/stego/covers?size=${size}`),
+  stegoEmbed: (input) => apiPost('/api/x/lab/stego/embed', input),
+  stegoEmbedUpload: (file, fields) => apiUpload('/api/x/lab/stego/embed-upload', file, fields, 'cover'),
+  stegoExtract: (input) => apiPost('/api/x/lab/stego/extract', input),
+  stegoExtractUpload: (file, fields) => apiUpload('/api/x/lab/stego/extract-upload', file, fields, 'image'),
+  stegoSweep: (input) => apiPost('/api/x/lab/stego/sweep', input),
+  // cyber range
+  rangePresets: () => apiGet('/api/x/range/presets'),
+  rangeGenerate: (preset, seed) => apiGet(`/api/x/range/generate?preset=${encodeURIComponent(preset)}&seed=${Number(seed) || 0}`),
+  rangeCreate: (preset, mode, seed) => apiPost('/api/x/range/session', { preset, mode, seed }),
+  rangeSession: (since = 0, network = false) => apiGet(`/api/x/range/session?since=${since}${network ? '&network=1' : ''}`),
+  rangeAction: (side, action, target = null, extra = {}) => apiPost('/api/x/range/action', { side, action, target, ...extra }),
+  rangeConfirm: (token) => apiPost('/api/x/range/confirm', { confirm_token: token }),
+  rangeCancel: (token) => apiPost('/api/x/range/cancel', { confirm_token: token }),
+  rangeTick: (steps = 1) => apiPost('/api/x/range/tick', { steps }),
+  rangeReset: () => apiPost('/api/x/range/reset'),
+  rangeExport: () => apiGet('/api/x/range/export'),
+  rangeImport: (data) => apiPost('/api/x/range/import', data),
+  rangeForecasts: () => apiGet('/api/x/range/forecasts'),
+  rangeAuditVerify: () => apiGet('/api/x/range/audit/verify'),
+  // results for the paper
+  results: () => apiGet('/api/x/results'),
+  resultsUrl: (format = 'json') => `/api/x/results?format=${encodeURIComponent(format)}`,
 }

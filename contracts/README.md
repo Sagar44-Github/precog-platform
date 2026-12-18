@@ -53,6 +53,17 @@ The contract directory also contains the Phase B/C contracts. The current checke
 
 Phase D4 extends `security_event.source` for direct dataset-label playback, graph-novelty estimates, and recorded-data counterfactual blocks. Workspace graph zones are now arbitrary bounded names, while the six-host demo continues to use `user`, `dmz`, and `internal`. `feed_versions.versions.pipeline` is an additive process-local version for stream progress.
 
+Phase 2 of `console-best` adds the lab and cyber-range contracts (endpoint list: `docs/LAB_API.md`):
+
+| Contract | What it describes |
+|---|---|
+| `lab_crypto_trace` | One real X25519 + HKDF + AES-256-GCM encryption with a full round-by-round trace verified against the library |
+| `lab_stego_embed` | One real LSB-1 embed with PNGs, capacity, MSE/PSNR/SSIM, bit-planes, histograms and chi-square detection |
+| `range_session` | Cyber-range world state: hosts, links, Precog forecast, scores, hash-chained events, network |
+| `range_action_result` | Result of one attacker/defender action, or a confirmation request |
+| `range_session_file` | Saved session (`precog-range-session/1`), replayed deterministically on import |
+| `results_table` | Every measured number, one row per metric (JSON/CSV/LaTeX) |
+
 ## Hook rules (how a role plugs its module into the backend)
 
 Each role's Python package has a `register(ctx)` function. Inside it you hand over your finished object:

@@ -1,0 +1,835 @@
+{
+  "attacker": {
+    "burned": [],
+    "credentials": [],
+    "exfiltrated_mb": 0.0,
+    "foothold": [
+      "host-a"
+    ],
+    "known": 3,
+    "path": [
+      "host-a"
+    ],
+    "position": "host-a",
+    "stolen_keys": false
+  },
+  "audit_head": "7b23a2ac42ce61f78375b3abed4638946cac3f578d250dde5abb9240965b7c63",
+  "created_at": "2026-12-18T18:56:03Z",
+  "defender": {
+    "ap": 3,
+    "ap_max": 3,
+    "decoys": [],
+    "inspect_links": [],
+    "key_generation": 0
+  },
+  "events": [
+    {
+      "action": "session_start",
+      "actor": "system",
+      "changes": {},
+      "hash": "612e2a527c12811e7bfcacbf4ee6e4809879e45b11255ee7957f02cbf32c4892",
+      "links": [],
+      "path": [],
+      "prev_hash": "GENESIS",
+      "result": "success",
+      "score": {
+        "attacker": 0,
+        "defender": 0
+      },
+      "score_delta": {},
+      "seq": 1,
+      "source": null,
+      "summary": "Demo network (6 hosts) network generated (seed 1): 6 hosts, 14 links, 11 attack edges. Precog trained on 60 routes in 0.2 ms.",
+      "target": null,
+      "tick": 0,
+      "ts": "2026-12-18T18:56:03Z"
+    },
+    {
+      "action": "initial_access",
+      "actor": "attacker",
+      "changes": {
+        "host-a": "compromised"
+      },
+      "detail": {
+        "detected": true,
+        "p": 0.7,
+        "roll": 0.4639
+      },
+      "hash": "d97d64975b291ad539e8b6745950e2813c39d8a9e2ae59c4493409238aed7435",
+      "links": [
+        "internet~edge-fw",
+        "edge-fw~core-rtr",
+        "core-rtr~sw-campus",
+        "sw-campus~host-a"
+      ],
+      "path": [
+        "internet",
+        "edge-fw",
+        "core-rtr"
+      ],
+      "prev_hash": "612e2a527c12811e7bfcacbf4ee6e4809879e45b11255ee7957f02cbf32c4892",
+      "result": "success",
+      "score": {
+        "attacker": 20,
+        "defender": -10
+      },
+      "score_delta": {
+        "attacker": 20,
+        "defender": -10
+      },
+      "seq": 2,
+      "source": "internet",
+      "summary": "Phishing Workstation A succeeded (roll 0.46 < p 0.70). Workstation A is compromised and the intrusion was detected.",
+      "target": "host-a",
+      "tick": 0,
+      "ts": "2026-12-18T18:56:03Z"
+    },
+    {
+      "action": "forecast",
+      "actor": "precog",
+      "changes": {},
+      "detail": {
+        "forecast_id": "rf-0001",
+        "targets": [
+          {
+            "confidence": 0.5573,
+            "host_id": "server-b",
+            "rank": 1
+          },
+          {
+            "confidence": 0.2411,
+            "host_id": "file-server",
+            "rank": 2
+          },
+          {
+            "confidence": 0.2016,
+            "host_id": "host-b",
+            "rank": 3
+          }
+        ]
+      },
+      "hash": "61cdefe845e840da695018b88658a4203d8d4e154e1d23446316b265a34f04c1",
+      "links": [],
+      "path": [],
+      "prev_hash": "d97d64975b291ad539e8b6745950e2813c39d8a9e2ae59c4493409238aed7435",
+      "result": "success",
+      "score": {
+        "attacker": 20,
+        "defender": -10
+      },
+      "score_delta": {},
+      "seq": 3,
+      "source": "host-a",
+      "summary": "Precog forecast from Workstation A: Web Server B 56%, File Server 24%, Workstation B 20%.",
+      "target": "server-b",
+      "tick": 0,
+      "ts": "2026-12-18T18:56:03Z"
+    }
+  ],
+  "forecast": {
+    "candidates": 3,
+    "compute_ms": 0.031,
+    "entropy_bits": 1.4306,
+    "forecast_id": "rf-0001",
+    "from_host": "host-a",
+    "outcome": null,
+    "stage": 0,
+    "status": "pending",
+    "targets": [
+      {
+        "confidence": 0.5573,
+        "host_id": "server-b",
+        "rank": 1
+      },
+      {
+        "confidence": 0.2411,
+        "host_id": "file-server",
+        "rank": 2
+      },
+      {
+        "confidence": 0.2016,
+        "host_id": "host-b",
+        "rank": 3
+      }
+    ],
+    "tick": 0,
+    "uniform": 0.3333
+  },
+  "forecasts": [
+    {
+      "candidates": 3,
+      "compute_ms": 0.031,
+      "entropy_bits": 1.4306,
+      "forecast_id": "rf-0001",
+      "from_host": "host-a",
+      "outcome": null,
+      "stage": 0,
+      "status": "pending",
+      "targets": [
+        {
+          "confidence": 0.5573,
+          "host_id": "server-b",
+          "rank": 1
+        },
+        {
+          "confidence": 0.2411,
+          "host_id": "file-server",
+          "rank": 2
+        },
+        {
+          "confidence": 0.2016,
+          "host_id": "host-b",
+          "rank": 3
+        }
+      ],
+      "tick": 0,
+      "uniform": 0.3333
+    }
+  ],
+  "hosts": {
+    "db-server": {
+      "decoy": false,
+      "detected": false,
+      "isolated": false,
+      "patched": [],
+      "persistence": false,
+      "scanned": false,
+      "state": "normal"
+    },
+    "domain-controller": {
+      "decoy": false,
+      "detected": false,
+      "isolated": false,
+      "patched": [],
+      "persistence": false,
+      "scanned": false,
+      "state": "normal"
+    },
+    "file-server": {
+      "decoy": false,
+      "detected": false,
+      "isolated": false,
+      "patched": [],
+      "persistence": false,
+      "scanned": false,
+      "state": "normal"
+    },
+    "host-a": {
+      "decoy": false,
+      "detected": true,
+      "isolated": false,
+      "patched": [],
+      "persistence": false,
+      "scanned": false,
+      "state": "compromised"
+    },
+    "host-b": {
+      "decoy": false,
+      "detected": false,
+      "isolated": false,
+      "patched": [],
+      "persistence": false,
+      "scanned": false,
+      "state": "normal"
+    },
+    "server-b": {
+      "decoy": false,
+      "detected": false,
+      "isolated": false,
+      "patched": [],
+      "persistence": false,
+      "scanned": false,
+      "state": "shadowed"
+    }
+  },
+  "isolated_zones": [],
+  "last_seq": 5,
+  "links": {
+    "core-rtr~dc-fw": {
+      "encrypted": false,
+      "load": 0.484,
+      "state": "normal",
+      "tampered": false
+    },
+    "core-rtr~sw-campus": {
+      "encrypted": false,
+      "load": 0.263,
+      "state": "normal",
+      "tampered": false
+    },
+    "core-rtr~sw-servers": {
+      "encrypted": false,
+      "load": 0.531,
+      "state": "normal",
+      "tampered": false
+    },
+    "dc-fw~sw-core": {
+      "encrypted": false,
+      "load": 0.472,
+      "state": "normal",
+      "tampered": false
+    },
+    "dc-fw~sw-datacenter": {
+      "encrypted": false,
+      "load": 0.274,
+      "state": "normal",
+      "tampered": false
+    },
+    "edge-fw~core-rtr": {
+      "encrypted": false,
+      "load": 0.421,
+      "state": "normal",
+      "tampered": false
+    },
+    "edge-fw~sw-dmz": {
+      "encrypted": false,
+      "load": 0.503,
+      "state": "normal",
+      "tampered": false
+    },
+    "internet~edge-fw": {
+      "encrypted": false,
+      "load": 0.394,
+      "state": "normal",
+      "tampered": false
+    },
+    "sw-campus~host-a": {
+      "encrypted": false,
+      "load": 0.311,
+      "state": "normal",
+      "tampered": false
+    },
+    "sw-campus~host-b": {
+      "encrypted": false,
+      "load": 0.273,
+      "state": "normal",
+      "tampered": false
+    },
+    "sw-core~domain-controller": {
+      "encrypted": false,
+      "load": 0.301,
+      "state": "normal",
+      "tampered": false
+    },
+    "sw-datacenter~db-server": {
+      "encrypted": false,
+      "load": 0.423,
+      "state": "normal",
+      "tampered": false
+    },
+    "sw-dmz~server-b": {
+      "encrypted": false,
+      "load": 0.592,
+      "state": "normal",
+      "tampered": false
+    },
+    "sw-servers~file-server": {
+      "encrypted": false,
+      "load": 0.58,
+      "state": "normal",
+      "tampered": false
+    }
+  },
+  "max_ticks": 60,
+  "metrics": {
+    "calibration_bins": [],
+    "containment_success_rate": null,
+    "ece": null,
+    "forecasts_made": 1,
+    "forecasts_resolved": 0,
+    "hit_rate": null,
+    "hits": 0,
+    "precision_at_1": null,
+    "precision_at_3": null,
+    "uniform_baseline_p1": null
+  },
+  "mode": "sandbox",
+  "model": {
+    "alpha": 0.1,
+    "kind": "NodeModel (first-order Markov + route-stage/zone backoff)",
+    "routes": 60,
+    "train_ms": 0.18
+  },
+  "network": {
+    "attack_edges": [
+      {
+        "dst": "host-b",
+        "port": 22,
+        "probability": 0.619,
+        "src": "host-a"
+      },
+      {
+        "dst": "server-b",
+        "port": 80,
+        "probability": 0.933,
+        "src": "host-a"
+      },
+      {
+        "dst": "file-server",
+        "port": 445,
+        "probability": 0.771,
+        "src": "host-a"
+      }
+    ],
+    "counts": {
+      "attack_edges": 11,
+      "hosts": 6,
+      "infra": 9,
+      "links": 14,
+      "vulns": 6
+    },
+    "crown_jewel": "db-server",
+    "digest": "68ab808c5567eab1c5ac4eb41a1eafa40d07504349c15cd0a7c4e8b073050f1d",
+    "entry_points": [
+      "host-a",
+      "host-b",
+      "server-b"
+    ],
+    "firewall_rules": [
+      {
+        "action": "allow",
+        "from_zone": "internet",
+        "id": "fw-01",
+        "ports": [
+          80,
+          443,
+          25,
+          1194
+        ],
+        "to_zone": "dmz"
+      },
+      {
+        "action": "allow",
+        "from_zone": "campus",
+        "id": "fw-02",
+        "ports": [
+          445,
+          3389,
+          22
+        ],
+        "to_zone": "campus"
+      },
+      {
+        "action": "allow",
+        "from_zone": "campus",
+        "id": "fw-03",
+        "ports": [
+          22,
+          443
+        ],
+        "to_zone": "dmz"
+      }
+    ],
+    "format": "precog-range-network/1",
+    "hosts": [
+      {
+        "address": "192.168.1.11",
+        "criticality": 2,
+        "crown_jewel": false,
+        "data_mb": 40,
+        "entry_point": true,
+        "id": "host-a",
+        "name": "Workstation A",
+        "os": "Windows 11",
+        "rack": null,
+        "role": "User workstation (entry point)",
+        "services": [
+          {
+            "name": "ssh",
+            "port": 22,
+            "proto": "tcp"
+          },
+          {
+            "name": "smb",
+            "port": 445,
+            "proto": "tcp"
+          }
+        ],
+        "slot": null,
+        "type": "workstation",
+        "vulns": [
+          {
+            "cvss": 6.5,
+            "exploitability": 0.619,
+            "id": "DEMO-0001",
+            "port": 22,
+            "service": "ssh",
+            "title": "Simulated weak remote-login password policy"
+          }
+        ],
+        "weak_credentials": true,
+        "zone": "campus"
+      },
+      {
+        "address": "192.168.1.12",
+        "criticality": 2,
+        "crown_jewel": false,
+        "data_mb": 40,
+        "entry_point": true,
+        "id": "host-b",
+        "name": "Workstation B",
+        "os": "Windows 11",
+        "rack": null,
+        "role": "User workstation",
+        "services": [
+          {
+            "name": "ssh",
+            "port": 22,
+            "proto": "tcp"
+          },
+          {
+            "name": "smb",
+            "port": 445,
+            "proto": "tcp"
+          }
+        ],
+        "slot": null,
+        "type": "workstation",
+        "vulns": [
+          {
+            "cvss": 6.5,
+            "exploitability": 0.619,
+            "id": "DEMO-0002",
+            "port": 22,
+            "service": "ssh",
+            "title": "Simulated weak remote-login password policy"
+          }
+        ],
+        "weak_credentials": true,
+        "zone": "campus"
+      },
+      {
+        "address": "192.168.1.20",
+        "criticality": 4,
+        "crown_jewel": false,
+        "data_mb": 60,
+        "entry_point": true,
+        "id": "server-b",
+        "name": "Web Server B",
+        "os": "Ubuntu 24.04",
+        "rack": null,
+        "role": "Web server",
+        "services": [
+          {
+            "name": "http",
+            "port": 80,
+            "proto": "tcp"
+          },
+          {
+            "name": "ssh",
+            "port": 22,
+            "proto": "tcp"
+          }
+        ],
+        "slot": null,
+        "type": "web_server",
+        "vulns": [
+          {
+            "cvss": 9.8,
+            "exploitability": 0.933,
+            "id": "DEMO-0003",
+            "port": 80,
+            "service": "http",
+            "title": "Simulated flaw in a public web application"
+          }
+        ],
+        "weak_credentials": false,
+        "zone": "dmz"
+      },
+      {
+        "address": "192.168.1.30",
+        "criticality": 3,
+        "crown_jewel": false,
+        "data_mb": 900,
+        "entry_point": false,
+        "id": "file-server",
+        "name": "File Server",
+        "os": "Windows Server 2022",
+        "rack": null,
+        "role": "File server",
+        "services": [
+          {
+            "name": "smb",
+            "port": 445,
+            "proto": "tcp"
+          }
+        ],
+        "slot": null,
+        "type": "file_server",
+        "vulns": [
+          {
+            "cvss": 8.1,
+            "exploitability": 0.771,
+            "id": "DEMO-0004",
+            "port": 445,
+            "service": "smb",
+            "title": "Simulated file-sharing weakness"
+          }
+        ],
+        "weak_credentials": false,
+        "zone": "servers"
+      },
+      {
+        "address": "192.168.1.40",
+        "criticality": 5,
+        "crown_jewel": true,
+        "data_mb": 4000,
+        "entry_point": false,
+        "id": "db-server",
+        "name": "Database Server",
+        "os": "RHEL 9",
+        "rack": null,
+        "role": "Database server",
+        "services": [
+          {
+            "name": "mysql",
+            "port": 3306,
+            "proto": "tcp"
+          }
+        ],
+        "slot": null,
+        "type": "database",
+        "vulns": [
+          {
+            "cvss": 9.1,
+            "exploitability": 0.867,
+            "id": "DEMO-0005",
+            "port": 3306,
+            "service": "mysql",
+            "title": "Simulated database login weakness"
+          }
+        ],
+        "weak_credentials": false,
+        "zone": "datacenter"
+      },
+      {
+        "address": "192.168.1.50",
+        "criticality": 5,
+        "crown_jewel": false,
+        "data_mb": 300,
+        "entry_point": false,
+        "id": "domain-controller",
+        "name": "Domain Controller",
+        "os": "Windows Server 2022",
+        "rack": null,
+        "role": "Domain controller",
+        "services": [
+          {
+            "name": "ldap",
+            "port": 389,
+            "proto": "tcp"
+          },
+          {
+            "name": "smb",
+            "port": 445,
+            "proto": "tcp"
+          }
+        ],
+        "slot": null,
+        "type": "domain_controller",
+        "vulns": [
+          {
+            "cvss": 7.5,
+            "exploitability": 0.714,
+            "id": "DEMO-0006",
+            "port": 389,
+            "service": "ldap",
+            "title": "Simulated directory service weakness"
+          }
+        ],
+        "weak_credentials": false,
+        "zone": "core"
+      }
+    ],
+    "infra": [
+      {
+        "id": "internet",
+        "name": "Internet",
+        "type": "internet",
+        "zone": "edge"
+      },
+      {
+        "id": "edge-fw",
+        "name": "Edge firewall",
+        "type": "firewall",
+        "zone": "edge"
+      },
+      {
+        "id": "core-rtr",
+        "name": "Core router",
+        "type": "router",
+        "zone": "edge"
+      }
+    ],
+    "links": [
+      {
+        "a": "internet",
+        "b": "edge-fw",
+        "bandwidth_mbps": 1000,
+        "base_load": 0.389,
+        "id": "internet~edge-fw",
+        "kind": "wan"
+      },
+      {
+        "a": "edge-fw",
+        "b": "core-rtr",
+        "bandwidth_mbps": 10000,
+        "base_load": 0.441,
+        "id": "edge-fw~core-rtr",
+        "kind": "trunk"
+      },
+      {
+        "a": "core-rtr",
+        "b": "dc-fw",
+        "bandwidth_mbps": 40000,
+        "base_load": 0.448,
+        "id": "core-rtr~dc-fw",
+        "kind": "trunk"
+      },
+      {
+        "a": "core-rtr",
+        "b": "sw-campus",
+        "bandwidth_mbps": 10000,
+        "base_load": 0.287,
+        "id": "core-rtr~sw-campus",
+        "kind": "uplink"
+      },
+      {
+        "a": "sw-campus",
+        "b": "host-a",
+        "bandwidth_mbps": 1000,
+        "base_load": 0.305,
+        "id": "sw-campus~host-a",
+        "kind": "access"
+      },
+      {
+        "a": "sw-campus",
+        "b": "host-b",
+        "bandwidth_mbps": 1000,
+        "base_load": 0.274,
+        "id": "sw-campus~host-b",
+        "kind": "access"
+      },
+      {
+        "a": "edge-fw",
+        "b": "sw-dmz",
+        "bandwidth_mbps": 10000,
+        "base_load": 0.548,
+        "id": "edge-fw~sw-dmz",
+        "kind": "trunk"
+      },
+      {
+        "a": "sw-dmz",
+        "b": "server-b",
+        "bandwidth_mbps": 1000,
+        "base_load": 0.58,
+        "id": "sw-dmz~server-b",
+        "kind": "access"
+      },
+      {
+        "a": "core-rtr",
+        "b": "sw-servers",
+        "bandwidth_mbps": 10000,
+        "base_load": 0.531,
+        "id": "core-rtr~sw-servers",
+        "kind": "uplink"
+      },
+      {
+        "a": "sw-servers",
+        "b": "file-server",
+        "bandwidth_mbps": 1000,
+        "base_load": 0.602,
+        "id": "sw-servers~file-server",
+        "kind": "access"
+      },
+      {
+        "a": "dc-fw",
+        "b": "sw-datacenter",
+        "bandwidth_mbps": 40000,
+        "base_load": 0.257,
+        "id": "dc-fw~sw-datacenter",
+        "kind": "trunk"
+      },
+      {
+        "a": "sw-datacenter",
+        "b": "db-server",
+        "bandwidth_mbps": 25000,
+        "base_load": 0.389,
+        "id": "sw-datacenter~db-server",
+        "kind": "access"
+      },
+      {
+        "a": "dc-fw",
+        "b": "sw-core",
+        "bandwidth_mbps": 40000,
+        "base_load": 0.458,
+        "id": "dc-fw~sw-core",
+        "kind": "trunk"
+      },
+      {
+        "a": "sw-core",
+        "b": "domain-controller",
+        "bandwidth_mbps": 1000,
+        "base_load": 0.237,
+        "id": "sw-core~domain-controller",
+        "kind": "access"
+      }
+    ],
+    "name": "Demo network (6 hosts)",
+    "network_id": "demo-6-s1",
+    "preset": "demo-6",
+    "seed": 1,
+    "simulation": true,
+    "training": {
+      "route_count": 60
+    },
+    "zones": [
+      {
+        "host_count": 2,
+        "id": "campus",
+        "name": "User campus"
+      },
+      {
+        "host_count": 1,
+        "id": "dmz",
+        "name": "DMZ"
+      },
+      {
+        "host_count": 1,
+        "id": "servers",
+        "name": "Internal servers"
+      },
+      {
+        "host_count": 1,
+        "id": "datacenter",
+        "name": "Data centre"
+      },
+      {
+        "host_count": 1,
+        "id": "core",
+        "name": "Domain core"
+      }
+    ]
+  },
+  "objectives": [
+    {
+      "done": false,
+      "id": "explore",
+      "side": "both",
+      "text": "Sandbox: drive both sides freely"
+    }
+  ],
+  "outcome": null,
+  "packets": [],
+  "preset": "demo-6",
+  "route_hint": null,
+  "score": {
+    "attacker": 20,
+    "defender": -7
+  },
+  "seed": 1,
+  "session_id": "rng-71cc9bad96",
+  "simulation": true,
+  "status": "active",
+  "tick": 1
+}

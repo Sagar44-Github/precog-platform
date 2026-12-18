@@ -37,6 +37,10 @@ INCIDENT_SORTS = ("updated_desc", "created_asc", "severity_desc")
 INCIDENT_ID = re.compile(r"^INC-[0-9]{4}$")
 RUN_ID = re.compile(r"^RUN-[0-9]{6}$")
 MAX_WRITE_BYTES = 32768
+# Lab endpoints with their own body limits (the range import carries a whole session log; stego takes a PNG upload).
+LARGE_JSON_LIMITS = {"precog_addons.range_import": 1024 * 1024}
+LAB_MULTIPART_ENDPOINTS = {"precog_addons.lab_stego_embed_upload", "precog_addons.lab_stego_extract_upload"}
+LAB_UPLOAD_MAX_BYTES = 640 * 1024
 
 
 def _ctx():
@@ -101,14 +105,18 @@ def _protect_cookie_writes():
     if not current_user.is_authenticated:
         return None  # protected views return the existing JSON 401 response
     is_upload_preview = request.endpoint == "precog_addons.workspace_upload_preview"
-    if is_upload_preview and request.mimetype != "multipart/form-data":
+    is_lab_upload = request.endpoint in LAB_MULTIPART_ENDPOINTS
+    if (is_upload_preview or is_lab_upload) and request.mimetype != "multipart/form-data":
         raise ApiError("multipart_required", "Upload the file using multipart/form-data.", 415)
-    if not is_upload_preview and not request.is_json:
+    if not (is_upload_preview or is_lab_upload) and not request.is_json:
         raise ApiError("json_required", "Send writes as application/json.", 415)
     if is_upload_preview and request.content_length is not None and request.content_length > current_app.extensions.get("precog_upload_max_bytes", 0) + 256 * 1024:
         raise ApiError("request_too_large", "Upload exceeds the configured file-size limit.", 413)
-    if not is_upload_preview and request.content_length is not None and request.content_length > MAX_WRITE_BYTES:
-        raise ApiError("request_too_large", "The JSON request is larger than 32 KB.", 413)
+    if is_lab_upload and request.content_length is not None and request.content_length > LAB_UPLOAD_MAX_BYTES:
+        raise ApiError("request_too_large", "Lab uploads are limited to 640 KB.", 413)
+    json_limit = LARGE_JSON_LIMITS.get(request.endpoint, MAX_WRITE_BYTES)
+    if not (is_upload_preview or is_lab_upload) and request.content_length is not None and request.content_length > json_limit:
+        raise ApiError("request_too_large", "The JSON request is larger than %d KB." % (json_limit // 1024), 413)
     if request.headers.get("X-Precog-Request") != "1":
         raise ApiError("csrf_rejected", "This write did not include the required same-origin request header.", 403)
     if request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
@@ -1992,6 +2000,9 @@ def replay_scenario_save():
     except ValueError as exc:
         raise ApiError("invalid_scenario", str(exc), 400)
     return jsonify(scenario), 201
+
+from .lab import routes as _lab_routes  # noqa: E402,F401  (registers the lab, range and results routes on bp)
+
 
 @bp.route("/<path:rest>", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 def not_found(rest):

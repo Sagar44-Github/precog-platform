@@ -1,0 +1,728 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://precog.local/contracts/range_session.schema.json",
+  "title": "Range session",
+  "description": "The cyber-range world: host and link state, Precog forecast, scores and the hash-chained event log. GET or POST /api/x/range/session (network included when ?network=1 or on create).",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "pattern": "^rng-[0-9a-f]{10}$"
+    },
+    "simulation": {
+      "const": true,
+      "description": "Every lab and range response is a labelled simulation."
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "preset": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "mode": {
+      "enum": [
+        "sandbox",
+        "red",
+        "blue",
+        "auto"
+      ]
+    },
+    "status": {
+      "enum": [
+        "active",
+        "attacker_won",
+        "defender_won"
+      ]
+    },
+    "outcome": {
+      "type": [
+        "object",
+        "string",
+        "null"
+      ]
+    },
+    "tick": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_ticks": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "last_seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "audit_head": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "hosts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "normal",
+              "compromised",
+              "contained",
+              "shadowed"
+            ]
+          },
+          "scanned": {
+            "type": "boolean"
+          },
+          "persistence": {
+            "type": "boolean"
+          },
+          "patched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "detected": {
+            "type": "boolean"
+          },
+          "decoy": {
+            "type": "boolean"
+          },
+          "isolated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "links": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "load": {
+            "type": "number",
+            "minimum": 0
+          },
+          "encrypted": {
+            "type": "boolean"
+          },
+          "tampered": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "load",
+          "state"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "isolated_zones": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attacker": {
+      "type": "object"
+    },
+    "defender": {
+      "type": "object",
+      "properties": {
+        "ap": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ap_max": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "ap",
+        "ap_max"
+      ],
+      "additionalProperties": true
+    },
+    "score": {
+      "type": "object",
+      "properties": {
+        "attacker": {
+          "type": "integer"
+        },
+        "defender": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "attacker",
+        "defender"
+      ],
+      "additionalProperties": false
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done",
+          "id",
+          "side",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "forecast": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "forecast_id": {
+              "type": "string",
+              "pattern": "^rf-[0-9]{4,}$"
+            },
+            "tick": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "from_host": {
+              "type": "string"
+            },
+            "stage": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "rank": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "host_id": {
+                    "type": "string"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "confidence",
+                  "host_id",
+                  "rank"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 3
+            },
+            "candidates": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "entropy_bits": {
+              "type": "number"
+            },
+            "uniform": {
+              "type": "number"
+            },
+            "status": {
+              "enum": [
+                "pending",
+                "hit",
+                "miss",
+                "superseded"
+              ]
+            },
+            "outcome": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "compute_ms": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "forecast_id",
+            "from_host",
+            "status",
+            "targets",
+            "tick"
+          ],
+          "additionalProperties": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "forecasts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "forecast_id": {
+            "type": "string",
+            "pattern": "^rf-[0-9]{4,}$"
+          },
+          "tick": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "from_host": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rank": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "host_id": {
+                  "type": "string"
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "confidence",
+                "host_id",
+                "rank"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "candidates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "entropy_bits": {
+            "type": "number"
+          },
+          "uniform": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "hit",
+              "miss",
+              "superseded"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "compute_ms": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "forecast_id",
+          "from_host",
+          "status",
+          "targets",
+          "tick"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "route_hint": {
+      "type": [
+        "array",
+        "object",
+        "null"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "tick": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ts": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actor": {
+            "enum": [
+              "attacker",
+              "defender",
+              "precog",
+              "system"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "enum": [
+              "success",
+              "failure",
+              "blocked",
+              "redirected",
+              "detected",
+              "hit",
+              "miss",
+              "attacker_won",
+              "defender_won"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "object"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "score": {
+            "type": "object"
+          },
+          "score_delta": {
+            "type": "object"
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "prev_hash": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{64}|GENESIS)$"
+          },
+          "detail": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "action",
+          "actor",
+          "hash",
+          "prev_hash",
+          "result",
+          "seq",
+          "summary",
+          "tick",
+          "ts"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "packets": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "forecasts_made": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "forecasts_resolved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hit_rate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "precision_at_1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "precision_at_3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ece": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "containment_success_rate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "uniform_baseline_p1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "calibration_bins": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "ece",
+        "forecasts_made",
+        "precision_at_1",
+        "precision_at_3"
+      ],
+      "additionalProperties": true
+    },
+    "model": {
+      "type": "object"
+    },
+    "network": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string"
+        },
+        "network_id": {
+          "type": "string"
+        },
+        "preset": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "simulation": {
+          "const": true,
+          "description": "Every lab and range response is a labelled simulation."
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "host_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "host_count",
+              "id",
+              "name"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "zone",
+              "type",
+              "name"
+            ]
+          }
+        },
+        "infra": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "type"
+            ]
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "a",
+              "b",
+              "kind"
+            ]
+          }
+        },
+        "attack_edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "src": {
+                "type": "string"
+              },
+              "dst": {
+                "type": "string"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "probability": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "dst",
+              "port",
+              "probability",
+              "src"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "firewall_rules": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "entry_points": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "crown_jewel": {
+          "type": "string"
+        },
+        "counts": {
+          "type": "object"
+        },
+        "training": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "attack_edges",
+        "crown_jewel",
+        "entry_points",
+        "hosts",
+        "infra",
+        "links",
+        "network_id",
+        "preset",
+        "seed",
+        "zones"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "required": [
+    "audit_head",
+    "events",
+    "hosts",
+    "links",
+    "metrics",
+    "mode",
+    "preset",
+    "score",
+    "seed",
+    "session_id",
+    "simulation",
+    "status",
+    "tick"
+  ],
+  "additionalProperties": false
+}

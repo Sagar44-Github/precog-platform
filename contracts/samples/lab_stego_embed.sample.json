@@ -1,0 +1,187 @@
+{
+  "bit_planes": [
+    {
+      "changed_bits": 152,
+      "cover_ones": [
+        0.49756,
+        0.4895,
+        0.50537
+      ],
+      "plane": 0,
+      "stego_ones": [
+        0.49463,
+        0.48901,
+        0.50342
+      ]
+    },
+    {
+      "changed_bits": 0,
+      "cover_ones": [
+        0.49585,
+        0.50439,
+        0.49487
+      ],
+      "plane": 1,
+      "stego_ones": [
+        0.49585,
+        0.50439,
+        0.49487
+      ]
+    },
+    {
+      "changed_bits": 0,
+      "cover_ones": [
+        0.52612,
+        0.46094,
+        0.43091
+      ],
+      "plane": 2,
+      "stego_ones": [
+        0.52612,
+        0.46094,
+        0.43091
+      ]
+    }
+  ],
+  "capacity": {
+    "bits_total": 12288,
+    "bits_used": 328,
+    "bytes": 1528,
+    "used_bytes": 41,
+    "utilisation": 0.02669
+  },
+  "cover": {
+    "cover": "city",
+    "seed": 7,
+    "size": 64
+  },
+  "cover_png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
+  "detection": {
+    "cover": {
+      "chi_square": 72.6307,
+      "degrees_of_freedom": 70,
+      "input_kind": "png",
+      "p_value": 0.391343,
+      "sample_size": 12288,
+      "score": 0.391343,
+      "suspicious": false,
+      "threshold": 0.5
+    },
+    "detector": "Pairs-of-Values chi-square (detect/detect_events/stego.py)",
+    "payload_entropy": 5.0444,
+    "stego": {
+      "chi_square": 63.4678,
+      "degrees_of_freedom": 70,
+      "input_kind": "png",
+      "p_value": 0.696167,
+      "sample_size": 12288,
+      "score": 0.696167,
+      "suspicious": true,
+      "threshold": 0.5
+    }
+  },
+  "equations": [
+    {
+      "id": "mse",
+      "numeric": "\\mathrm{MSE} = \\frac{152}{64 \\cdot 64 \\cdot 3} = 0.012370",
+      "symbolic": "\\mathrm{MSE} = \\frac{1}{mnc}\\sum_{i,j,k}\\big(I_{ijk} - K_{ijk}\\big)^2",
+      "title": "Mean squared error"
+    },
+    {
+      "id": "psnr",
+      "numeric": "\\mathrm{PSNR} = 10\\log_{10}\\frac{255^2}{0.012370} = 67.207\\ \\mathrm{dB}",
+      "symbolic": "\\mathrm{PSNR} = 10\\log_{10}\\frac{MAX_I^2}{\\mathrm{MSE}}",
+      "title": "Peak signal-to-noise ratio"
+    },
+    {
+      "id": "ssim",
+      "numeric": "\\overline{\\mathrm{SSIM}} = 0.999919,\\ C_1 = (0.01\\cdot255)^2,\\ C_2 = (0.03\\cdot255)^2",
+      "symbolic": "\\mathrm{SSIM}(x,y) = \\frac{(2\\mu_x\\mu_y + C_1)(2\\sigma_{xy} + C_2)}{(\\mu_x^2 + \\mu_y^2 + C_1)(\\sigma_x^2 + \\sigma_y^2 + C_2)}",
+      "title": "Structural similarity"
+    },
+    {
+      "id": "lsb",
+      "numeric": "328\\ \\text{bits written},\\ 152\\ \\text{samples changed}\\ (\\approx 50\\%\\ \\text{expected})",
+      "symbolic": "K_{ijk} = (I_{ijk} \\wedge \\mathtt{0xFE}) \\vee b_t",
+      "title": "LSB substitution"
+    },
+    {
+      "id": "chi",
+      "numeric": "\\chi^2_{stego} = 63.468,\\ d = 70,\\ p = 0.6962",
+      "symbolic": "\\chi^2 = \\sum_{k}\\frac{(n_{2k} - n_{2k+1})^2}{2(n_{2k}+n_{2k+1})},\\quad p = 1 - F_{\\chi^2_{d}}(\\chi^2)",
+      "title": "Pairs-of-Values chi-square"
+    }
+  ],
+  "header": "PCL1 + 4-byte length",
+  "height": 64,
+  "histograms": {
+    "cover": [
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "stego": [
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "lsb_plane_png": {
+    "cover": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
+    "stego": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"
+  },
+  "mask_png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
+  "message_bytes": 5,
+  "method": "LSB-1 sequential, R/G/B channels, row-major (graph/graph_channel/lsb.py)",
+  "metrics": {
+    "changed_pixels": 91,
+    "changed_pixels_pct": 2.2217,
+    "changed_samples": 152,
+    "max_abs_diff": 1,
+    "mse": 0.01237,
+    "psnr_db": 67.2072,
+    "ssim": 0.999919
+  },
+  "mode": "sealed",
+  "payload_bytes": 33,
+  "simulation": true,
+  "stego_id": "sg-a3e8bd6f9474",
+  "stego_png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC",
+  "timing_ms": {
+    "detect": 2.201,
+    "embed": 1.094,
+    "metrics": 0.821,
+    "seal": 0.079
+  },
+  "width": 64
+}

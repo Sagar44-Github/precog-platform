@@ -16,6 +16,7 @@ EXPECTED = {
     "time_travel_snapshot", "session_comparison",
     "pack_manifest", "workspace", "workspace_list", "pack_install_job", "dataset_card", "channel_event",
     "topology_summary", "route", "decision_policy", "evaluation_result", "upload_job",
+    "lab_crypto_trace", "lab_stego_embed", "range_session", "range_action_result", "range_session_file", "results_table",
 }
 
 

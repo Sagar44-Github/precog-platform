@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://precog.local/contracts/lab_stego_embed.schema.json",
+  "title": "Stego lab embed",
+  "description": "A real LSB-1 embed (graph/graph_channel/lsb.py) with image-quality metrics and the DETECT chi-square result. POST /api/x/lab/stego/embed. PNGs are base64.",
+  "type": "object",
+  "properties": {
+    "stego_id": {
+      "type": "string",
+      "pattern": "^sg-[0-9a-f]{12}$"
+    },
+    "simulation": {
+      "const": true,
+      "description": "Every lab and range response is a labelled simulation."
+    },
+    "method": {
+      "type": "string"
+    },
+    "header": {
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "plain",
+        "sealed"
+      ]
+    },
+    "cover": {
+      "type": "object"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "message_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "payload_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "cover_png": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/=]+$"
+    },
+    "stego_png": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/=]+$"
+    },
+    "mask_png": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/=]+$"
+    },
+    "lsb_plane_png": {
+      "type": "object",
+      "properties": {
+        "cover": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        },
+        "stego": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/=]+$"
+        }
+      },
+      "required": [
+        "cover",
+        "stego"
+      ],
+      "additionalProperties": false
+    },
+    "capacity": {
+      "type": "object",
+      "properties": {
+        "bits_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bits_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "used_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "utilisation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "bits_total",
+        "bits_used",
+        "bytes",
+        "used_bytes",
+        "utilisation"
+      ],
+      "additionalProperties": false
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "mse": {
+          "type": "number"
+        },
+        "psnr_db": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ssim": {
+          "type": "number"
+        },
+        "max_abs_diff": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changed_samples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changed_pixels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changed_pixels_pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "changed_pixels",
+        "changed_pixels_pct",
+        "changed_samples",
+        "max_abs_diff",
+        "mse",
+        "psnr_db",
+        "ssim"
+      ],
+      "additionalProperties": false
+    },
+    "bit_planes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "plane": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "changed_bits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cover_ones": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "stego_ones": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "changed_bits",
+          "cover_ones",
+          "plane",
+          "stego_ones"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 8
+    },
+    "histograms": {
+      "type": "object",
+      "properties": {
+        "cover": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "stego": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "required": [
+        "cover",
+        "stego"
+      ],
+      "additionalProperties": false
+    },
+    "detection": {
+      "type": "object",
+      "properties": {
+        "detector": {
+          "type": "string"
+        },
+        "cover": {
+          "type": "object",
+          "properties": {
+            "chi_square": {
+              "type": "number"
+            },
+            "degrees_of_freedom": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "input_kind": {
+              "type": "string"
+            },
+            "p_value": {
+              "type": "number"
+            },
+            "sample_size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "score": {
+              "type": "number"
+            },
+            "suspicious": {
+              "type": "boolean"
+            },
+            "threshold": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "chi_square",
+            "p_value",
+            "suspicious"
+          ],
+          "additionalProperties": true
+        },
+        "stego": {
+          "type": "object",
+          "properties": {
+            "chi_square": {
+              "type": "number"
+            },
+            "degrees_of_freedom": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "input_kind": {
+              "type": "string"
+            },
+            "p_value": {
+              "type": "number"
+            },
+            "sample_size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "score": {
+              "type": "number"
+            },
+            "suspicious": {
+              "type": "boolean"
+            },
+            "threshold": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "chi_square",
+            "p_value",
+            "suspicious"
+          ],
+          "additionalProperties": true
+        },
+        "payload_entropy": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "cover",
+        "detector",
+        "payload_entropy",
+        "stego"
+      ],
+      "additionalProperties": false
+    },
+    "timing_ms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "equations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "symbolic": {
+            "type": "string"
+          },
+          "numeric": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "numeric",
+          "symbolic",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "capacity",
+    "cover_png",
+    "detection",
+    "equations",
+    "height",
+    "mask_png",
+    "metrics",
+    "mode",
+    "payload_bytes",
+    "simulation",
+    "stego_id",
+    "stego_png",
+    "width"
+  ],
+  "additionalProperties": true
+}

@@ -601,3 +601,18 @@ test('summarizeAuditVerify distinguishes verified, genuine failure, and unavaila
   assert.equal(malformed.ok, null)
   assert.equal(malformed.unavailableReason, 'invalid_response')
 })
+
+test('matchReevaluation links a resolved forecast to the re-evaluation of its executed response', async () => {
+  const { matchReevaluation } = await import('./logic.js')
+  const forecast = { forecast_id: 'fc-000002', status: 'hit', outcome: { attempted_host: 'server-b', rank_hit: 1, blocked: true } }
+  const actions = [
+    { action_id: 'act-000001', status: 'executed', target_host: 'host-b', forecast_id: 'fc-000001' },
+    { action_id: 'act-000002', status: 'cancelled', target_host: 'server-b', forecast_id: 'fc-000002' },
+    { action_id: 'act-000003', status: 'executed', target_host: 'server-b', forecast_id: null, mode: 'cut' },
+  ]
+  const reevals = [{ action_id: 'act-000001', chain_ended_early: false }, { action_id: 'act-000003', chain_ended_early: true, mode: 'cut' }]
+  assert.equal(matchReevaluation(reevals, forecast, actions).action_id, 'act-000003')
+  assert.equal(matchReevaluation([], forecast, actions), null)
+  assert.equal(matchReevaluation(reevals, null, actions), null)
+  assert.equal(matchReevaluation(reevals, { forecast_id: 'fc-9', outcome: { attempted_host: 'nowhere' } }, actions), null)
+})

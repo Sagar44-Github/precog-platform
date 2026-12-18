@@ -1,0 +1,48 @@
+{
+  "count": 6,
+  "rows": [
+    {
+      "group": "crypto",
+      "metric": "handshake (X25519 + HKDF) mean",
+      "source": "lab/crypto/benchmark",
+      "unit": "ms",
+      "value": 0.20928
+    },
+    {
+      "group": "crypto",
+      "metric": "AES-256-GCM encrypt 16 B mean",
+      "source": "lab/crypto/benchmark",
+      "unit": "ms",
+      "value": 0.00336
+    },
+    {
+      "group": "crypto",
+      "metric": "AES-256-GCM encrypt 16 B std",
+      "source": "lab/crypto/benchmark",
+      "unit": "ms",
+      "value": 0.00068
+    },
+    {
+      "group": "crypto",
+      "metric": "AES-256-GCM throughput 16 B",
+      "source": "lab/crypto/benchmark",
+      "unit": "MB/s",
+      "value": 4.762
+    },
+    {
+      "group": "crypto",
+      "metric": "ciphertext entropy 16 B",
+      "source": "lab/crypto/benchmark",
+      "unit": "bits/byte",
+      "value": 4.0
+    },
+    {
+      "group": "crypto",
+      "metric": "AES-256-GCM encrypt 1024 B mean",
+      "source": "lab/crypto/benchmark",
+      "unit": "ms",
+      "value": 0.00296
+    }
+  ],
+  "simulation": true
+}

@@ -129,3 +129,34 @@ test('upload preview uses multipart form data and the same-origin request header
   assert.equal(uploaded.type, 'text/csv')
   assert.equal(await uploaded.text(), 'time,src,dst\\n0,a,b\\n')
 })
+
+test('lab, range and results helpers post JSON with the same-origin header', async (t) => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method, headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : undefined })
+    return { ok: true, json: async () => ({}) }
+  }
+  t.after(() => { globalThis.fetch = original })
+
+  await api.cryptoEncrypt('hello', { seed: 'demo' })
+  await api.cryptoTamper('ct-1', [3, 4], 'tag')
+  await api.rangeAction('defender', 'contain', 'host-a', { params: { vuln_id: 'X' } })
+  await api.rangeTick(3)
+  await api.rangeSession(12, true)
+  await api.channelFeed(-4)
+  assert.deepEqual(calls[0], { url: '/api/x/lab/crypto/encrypt', method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Precog-Request': '1' }, body: { plaintext: 'hello', seed: 'demo' } })
+  assert.deepEqual(calls[1].body, { trace_id: 'ct-1', bits: [3, 4], target: 'tag' })
+  assert.deepEqual(calls[2].body, { side: 'defender', action: 'contain', target: 'host-a', params: { vuln_id: 'X' } })
+  assert.deepEqual(calls[3].body, { steps: 3 })
+  assert.equal(calls[4].url, '/api/x/range/session?since=12&network=1')
+  assert.equal(calls[5].url, '/api/x/channel/feed?since=0')
+  assert.equal(api.resultsUrl('latex'), '/api/x/results?format=latex')
+})
+
+test('API errors keep structured details such as an over-capacity trace', async (t) => {
+  const original = globalThis.fetch
+  globalThis.fetch = async () => ({ ok: false, status: 422, json: async () => ({ error: { code: 'over_capacity', message: 'too big', details: { capacity_bytes: 10 } } }) })
+  t.after(() => { globalThis.fetch = original })
+  await assert.rejects(api.stegoEmbed({ message: 'x' }), (error) => error.status === 422 && error.code === 'over_capacity' && error.details.capacity_bytes === 10)
+})

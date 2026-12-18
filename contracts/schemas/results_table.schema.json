@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://precog.local/contracts/results_table.schema.json",
+  "title": "Results table",
+  "description": "Every measured number from the labs, the range and replay sessions, one row per metric. GET /api/x/results (format=json|csv|latex).",
+  "type": "object",
+  "properties": {
+    "simulation": {
+      "const": true,
+      "description": "Every lab and range response is a labelled simulation."
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "enum": [
+              "crypto",
+              "stego",
+              "detection",
+              "precog",
+              "game"
+            ]
+          },
+          "metric": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "metric",
+          "source",
+          "unit",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "count",
+    "rows",
+    "simulation"
+  ],
+  "additionalProperties": false
+}

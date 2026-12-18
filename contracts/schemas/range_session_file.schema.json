@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://precog.local/contracts/range_session_file.schema.json",
+  "title": "Range session file",
+  "description": "Saved range session. Importing replays the log deterministically from preset + seed and must reproduce state_digest. GET /api/x/range/export, POST /api/x/range/import.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "precog-range-session/1"
+    },
+    "simulation": {
+      "const": true,
+      "description": "Every lab and range response is a labelled simulation."
+    },
+    "exported_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "preset": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "mode": {
+      "enum": [
+        "sandbox",
+        "red",
+        "blue",
+        "auto"
+      ]
+    },
+    "state_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "log": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "enum": [
+              "action",
+              "confirm",
+              "cancel",
+              "tick"
+            ]
+          },
+          "side": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "params": {
+            "type": "object"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "audit_head": {
+          "type": "string"
+        },
+        "events": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "score": {
+          "type": "object",
+          "properties": {
+            "attacker": {
+              "type": "integer"
+            },
+            "defender": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "attacker",
+            "defender"
+          ],
+          "additionalProperties": false
+        },
+        "status": {
+          "type": "string"
+        },
+        "tick": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "audit_head",
+        "events",
+        "score",
+        "status",
+        "tick"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "format",
+    "log",
+    "mode",
+    "preset",
+    "seed",
+    "simulation",
+    "state_digest"
+  ],
+  "additionalProperties": false
+}

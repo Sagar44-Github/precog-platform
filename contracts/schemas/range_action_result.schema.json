@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://precog.local/contracts/range_action_result.schema.json",
+  "title": "Range action result",
+  "description": "Either what one attacker or defender action did (event, new events, new state), or a confirmation request for contain / cut_channel / isolate_zone. POST /api/x/range/action and /api/x/range/confirm.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "object",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "tick": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ts": {
+              "type": "string",
+              "minLength": 1
+            },
+            "actor": {
+              "enum": [
+                "attacker",
+                "defender",
+                "precog",
+                "system"
+              ]
+            },
+            "action": {
+              "type": "string"
+            },
+            "source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "result": {
+              "enum": [
+                "success",
+                "failure",
+                "blocked",
+                "redirected",
+                "detected",
+                "hit",
+                "miss",
+                "attacker_won",
+                "defender_won"
+              ]
+            },
+            "summary": {
+              "type": "string"
+            },
+            "changes": {
+              "type": "object"
+            },
+            "path": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "score": {
+              "type": "object"
+            },
+            "score_delta": {
+              "type": "object"
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "prev_hash": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{64}|GENESIS)$"
+            },
+            "detail": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "action",
+            "actor",
+            "hash",
+            "prev_hash",
+            "result",
+            "seq",
+            "summary",
+            "tick",
+            "ts"
+          ],
+          "additionalProperties": true
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "tick": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ts": {
+                "type": "string",
+                "minLength": 1
+              },
+              "actor": {
+                "enum": [
+                  "attacker",
+                  "defender",
+                  "precog",
+                  "system"
+                ]
+              },
+              "action": {
+                "type": "string"
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "result": {
+                "enum": [
+                  "success",
+                  "failure",
+                  "blocked",
+                  "redirected",
+                  "detected",
+                  "hit",
+                  "miss",
+                  "attacker_won",
+                  "defender_won"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "changes": {
+                "type": "object"
+              },
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "score": {
+                "type": "object"
+              },
+              "score_delta": {
+                "type": "object"
+              },
+              "hash": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "prev_hash": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{64}|GENESIS)$"
+              },
+              "detail": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "action",
+              "actor",
+              "hash",
+              "prev_hash",
+              "result",
+              "seq",
+              "summary",
+              "tick",
+              "ts"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "state": {
+          "type": "object",
+          "required": [
+            "session_id",
+            "status",
+            "tick"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "events",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "needs_confirmation": {
+          "const": true
+        },
+        "confirm_token": {
+          "type": "string",
+          "minLength": 8
+        },
+        "expires_in": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "enum": [
+            "contain",
+            "cut_channel",
+            "isolate_zone"
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "confirm_token",
+        "expires_in",
+        "needs_confirmation",
+        "summary",
+        "target"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

@@ -7,4 +7,6 @@ jsonschema==4.23.0
 waitress==3.0.2
 pytest==8.3.4
 PyYAML==6.0.3
+# Lab metrics: SSIM uses scipy.ndimage.gaussian_filter; numpy is pinned by NIDS, Pillow by GRAPH.
+scipy==1.15.3
 gunicorn==23.0.0; sys_platform != "win32"

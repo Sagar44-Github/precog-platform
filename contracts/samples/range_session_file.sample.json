@@ -1,0 +1,41 @@
+{
+  "exported_at": "2026-12-18T18:56:03Z",
+  "format": "precog-range-session/1",
+  "log": [
+    {
+      "action": "initial_access",
+      "op": "action",
+      "params": {},
+      "side": "attacker",
+      "source": null,
+      "target": "host-a"
+    },
+    {
+      "action": "shadow",
+      "op": "action",
+      "params": {},
+      "side": "defender",
+      "source": null,
+      "target": "server-b"
+    },
+    {
+      "op": "tick",
+      "steps": 1
+    }
+  ],
+  "mode": "sandbox",
+  "preset": "demo-6",
+  "seed": 1,
+  "simulation": true,
+  "state_digest": "041d0f9dd69c33c4598413eddc19036d0ef2684c6974783865ff7e1b910f3b0e",
+  "summary": {
+    "audit_head": "7b23a2ac42ce61f78375b3abed4638946cac3f578d250dde5abb9240965b7c63",
+    "events": 5,
+    "score": {
+      "attacker": 20,
+      "defender": -7
+    },
+    "status": "active",
+    "tick": 1
+  }
+}

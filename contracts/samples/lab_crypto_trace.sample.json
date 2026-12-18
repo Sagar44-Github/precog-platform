@@ -1,0 +1,642 @@
+{
+  "aad": "lab-2a97516c35|attacker_to_target|1",
+  "aes": {
+    "blocks": [
+      {
+        "ciphertext": "0ccdfb02c85a45a85a6666d986ffe3de",
+        "counter_block": "00000001000000000000000100000002",
+        "index": 0,
+        "keystream": "69b59d6ba46065d83b1f14b6ea93cdbd",
+        "plaintext": "657866696c3a20706179726f6c6c2e63",
+        "rounds": [
+          {
+            "input": "00000001000000000000000100000002",
+            "round": 0,
+            "stages": [
+              {
+                "matrix": [
+                  [
+                    160,
+                    245,
+                    76,
+                    115
+                  ],
+                  [
+                    12,
+                    14,
+                    197,
+                    251
+                  ],
+                  [
+                    107,
+                    90,
+                    51,
+                    194
+                  ],
+                  [
+                    8,
+                    208,
+                    91,
+                    76
+                  ]
+                ],
+                "op": "AddRoundKey",
+                "round_key": "a00c6b09f50e5ad04cc5335a73fbc24e",
+                "round_key_matrix": [
+                  [
+                    160,
+                    245,
+                    76,
+                    115
+                  ],
+                  [
+                    12,
+                    14,
+                    197,
+                    251
+                  ],
+                  [
+                    107,
+                    90,
+                    51,
+                    194
+                  ],
+                  [
+                    9,
+                    208,
+                    90,
+                    78
+                  ]
+                ],
+                "state": "a00c6b08f50e5ad04cc5335b73fbc24c"
+              }
+            ]
+          },
+          {
+            "round": 1,
+            "stages": [
+              {
+                "matrix": [
+                  [
+                    224,
+                    230,
+                    41,
+                    143
+                  ],
+                  [
+                    254,
+                    171,
+                    166,
+                    15
+                  ],
+                  [
+                    127,
+                    190,
+                    195,
+                    37
+                  ],
+                  [
+                    48,
+                    112,
+                    57,
+                    41
+                  ]
+                ],
+                "op": "SubBytes",
+                "state": "e0fe7f30e6abbe7029a6c3398f0f2529"
+              },
+              {
+                "matrix": [
+                  [
+                    224,
+                    230,
+                    41,
+                    143
+                  ],
+                  [
+                    171,
+                    166,
+                    15,
+                    254
+                  ],
+                  [
+                    195,
+                    37,
+                    127,
+                    190
+                  ],
+                  [
+                    41,
+                    48,
+                    112,
+                    57
+                  ]
+                ],
+                "op": "ShiftRows",
+                "state": "e0abc329e6a62530290f7f708ffebe39"
+              },
+              {
+                "matrix": [
+                  [
+                    215,
+                    51,
+                    76,
+                    155
+                  ],
+                  [
+                    218,
+                    238,
+                    198,
+                    136
+                  ],
+                  [
+                    173,
+                    90,
+                    72,
+                    93
+                  ],
+                  [
+                    1,
+                    210,
+                    235,
+                    184
+                  ]
+                ],
+                "op": "MixColumns",
+                "state": "d7daad0133ee5ad24cc648eb9b885db8"
+              },
+              {
+                "matrix": [
+                  [
+                    199,
+                    157,
+                    139,
+                    30
+                  ],
+                  [
+                    239,
+                    38,
+                    204,
+                    254
+                  ],
+                  [
+                    238,
+                    80,
+                    193,
+                    90
+                  ],
+                  [
+                    102,
+                    171,
+                    158,
+                    23
+                  ]
+                ],
+                "op": "AddRoundKey",
+                "round_key": "10354367aec80a79c70a8975857607af",
+                "round_key_matrix": [
+                  [
+                    16,
+                    174,
+                    199,
+                    133
+                  ],
+                  [
+                    53,
+                    200,
+                    10,
+                    118
+                  ],
+                  [
+                    67,
+                    10,
+                    137,
+                    7
+                  ],
+                  [
+                    103,
+                    121,
+                    117,
+                    175
+                  ]
+                ],
+                "state": "c7efee669d2650ab8bccc19e1efe5a17"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ciphertext": "1cac",
+        "counter_block": "00000001000000000000000100000003",
+        "index": 1,
+        "keystream": "6fda",
+        "plaintext": "7376",
+        "rounds": [
+          {
+            "input": "00000001000000000000000100000003",
+            "round": 0,
+            "stages": [
+              {
+                "matrix": [
+                  [
+                    160,
+                    245,
+                    76,
+                    115
+                  ],
+                  [
+                    12,
+                    14,
+                    197,
+                    251
+                  ],
+                  [
+                    107,
+                    90,
+                    51,
+                    194
+                  ],
+                  [
+                    8,
+                    208,
+                    91,
+                    77
+                  ]
+                ],
+                "op": "AddRoundKey",
+                "round_key": "a00c6b09f50e5ad04cc5335a73fbc24e",
+                "round_key_matrix": [
+                  [
+                    160,
+                    245,
+                    76,
+                    115
+                  ],
+                  [
+                    12,
+                    14,
+                    197,
+                    251
+                  ],
+                  [
+                    107,
+                    90,
+                    51,
+                    194
+                  ],
+                  [
+                    9,
+                    208,
+                    90,
+                    78
+                  ]
+                ],
+                "state": "a00c6b08f50e5ad04cc5335b73fbc24d"
+              }
+            ]
+          },
+          {
+            "round": 1,
+            "stages": [
+              {
+                "matrix": [
+                  [
+                    224,
+                    230,
+                    41,
+                    143
+                  ],
+                  [
+                    254,
+                    171,
+                    166,
+                    15
+                  ],
+                  [
+                    127,
+                    190,
+                    195,
+                    37
+                  ],
+                  [
+                    48,
+                    112,
+                    57,
+                    227
+                  ]
+                ],
+                "op": "SubBytes",
+                "state": "e0fe7f30e6abbe7029a6c3398f0f25e3"
+              },
+              {
+                "matrix": [
+                  [
+                    224,
+                    230,
+                    41,
+                    143
+                  ],
+                  [
+                    171,
+                    166,
+                    15,
+                    254
+                  ],
+                  [
+                    195,
+                    37,
+                    127,
+                    190
+                  ],
+                  [
+                    227,
+                    48,
+                    112,
+                    57
+                  ]
+                ],
+                "op": "ShiftRows",
+                "state": "e0abc3e3e6a62530290f7f708ffebe39"
+              },
+              {
+                "matrix": [
+                  [
+                    29,
+                    51,
+                    76,
+                    155
+                  ],
+                  [
+                    16,
+                    238,
+                    198,
+                    136
+                  ],
+                  [
+                    232,
+                    90,
+                    72,
+                    93
+                  ],
+                  [
+                    142,
+                    210,
+                    235,
+                    184
+                  ]
+                ],
+                "op": "MixColumns",
+                "state": "1d10e88e33ee5ad24cc648eb9b885db8"
+              },
+              {
+                "matrix": [
+                  [
+                    13,
+                    157,
+                    139,
+                    30
+                  ],
+                  [
+                    37,
+                    38,
+                    204,
+                    254
+                  ],
+                  [
+                    171,
+                    80,
+                    193,
+                    90
+                  ],
+                  [
+                    233,
+                    171,
+                    158,
+                    23
+                  ]
+                ],
+                "op": "AddRoundKey",
+                "round_key": "10354367aec80a79c70a8975857607af",
+                "round_key_matrix": [
+                  [
+                    16,
+                    174,
+                    199,
+                    133
+                  ],
+                  [
+                    53,
+                    200,
+                    10,
+                    118
+                  ],
+                  [
+                    67,
+                    10,
+                    137,
+                    7
+                  ],
+                  [
+                    103,
+                    121,
+                    117,
+                    175
+                  ]
+                ],
+                "state": "0d25abe99d2650ab8bccc19e1efe5a17"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "ek_j0": "524e2e1e90ed3145191ee067b2e954fb",
+    "ghash": [
+      {
+        "block": "6c61622d326139373531366333357c61",
+        "i": 1,
+        "kind": "aad",
+        "x": "26c0854838b872ac0c2bc9f975dabab9"
+      },
+      {
+        "block": "747461636b65725f746f5f7461726765",
+        "i": 2,
+        "kind": "aad",
+        "x": "636472efc3de23d345259548d77691e5"
+      }
+    ],
+    "h": "701b90da17934641f3db3471be95c1c9",
+    "j0": "00000001000000000000000100000001",
+    "key_schedule": [
+      {
+        "i": 0,
+        "source": "key",
+        "word": "a00c6b09"
+      },
+      {
+        "i": 1,
+        "source": "key",
+        "word": "f50e5ad0"
+      }
+    ],
+    "round_keys": [
+      "a00c6b09f50e5ad04cc5335a73fbc24e",
+      "10354367aec80a79c70a8975857607af",
+      "99c9129e6cc7484e20027b1453f9b95a"
+    ],
+    "rounds": 14,
+    "s": "de18b7ee2a6d86e87f24651b37c788b6",
+    "total_blocks": 2,
+    "traced_blocks": 2
+  },
+  "algorithm": "X25519 + HKDF-SHA256 + AES-256-GCM",
+  "ciphertext": "0ccdfb02c85a45a85a6666d986ffe3de1cac",
+  "direction": "attacker_to_target",
+  "entropy": {
+    "ciphertext": 3.9477,
+    "histogram16": [
+      2,
+      1,
+      0,
+      0,
+      1,
+      2,
+      2,
+      0,
+      1,
+      0,
+      2,
+      0,
+      2,
+      2,
+      1,
+      2
+    ],
+    "plaintext": 3.9058
+  },
+  "equations": [
+    {
+      "id": "x25519",
+      "numeric": "S = \\mathtt{b84dec55b9ab41c9\\ldots}\\ (256\\ \\text{bits, equal on both sides})",
+      "symbolic": "S = \\mathrm{X25519}(a,\\,B) = \\mathrm{X25519}(b,\\,A),\\quad A = a\\cdot G,\\; B = b\\cdot G",
+      "title": "Key agreement (X25519)"
+    },
+    {
+      "id": "hkdf",
+      "numeric": "K = \\mathtt{a00c6b09f50e5ad0\\ldots}\\ (256\\ \\text{bits})",
+      "symbolic": "PRK = \\mathrm{HMAC}_{salt}(S),\\quad K = T(1) = \\mathrm{HMAC}_{PRK}(info \\,\\|\\, \\mathtt{0x01})",
+      "title": "Key derivation (HKDF-SHA256)"
+    },
+    {
+      "id": "nonce",
+      "numeric": "N = \\mathtt{000000010000000000000001},\\quad AAD = \\text{``lab-2a97516c35|attacker\\_to\\_target|1''}",
+      "symbolic": "N = d_{32} \\,\\|\\, seq_{64},\\quad AAD = sid \\,\\|\\, dir \\,\\|\\, seq",
+      "title": "Nonce construction"
+    },
+    {
+      "id": "round",
+      "numeric": "N_r = 14,\\ \\text{final round omits MixColumns}",
+      "symbolic": "s_{r} = \\mathrm{AddRoundKey}\\big(\\mathrm{MixColumns}(\\mathrm{ShiftRows}(\\mathrm{SubBytes}(s_{r-1}))),\\,K_r\\big)",
+      "title": "AES round function (r = 1 .. 13)"
+    },
+    {
+      "id": "mixcolumns",
+      "numeric": "\\text{see per-round state grid}",
+      "symbolic": "\\begin{bmatrix}s'_0\\\\s'_1\\\\s'_2\\\\s'_3\\end{bmatrix} = \\begin{bmatrix}2&3&1&1\\\\1&2&3&1\\\\1&1&2&3\\\\3&1&1&2\\end{bmatrix}\\begin{bmatrix}s_0\\\\s_1\\\\s_2\\\\s_3\\end{bmatrix} \\bmod (x^8+x^4+x^3+x+1)",
+      "title": "MixColumns over GF(2^8)"
+    },
+    {
+      "id": "ctr",
+      "numeric": "\\mathtt{0ccdfb02c85a45a8\\ldots} = \\mathtt{657866696c3a2070\\ldots} \\oplus E_K(\\mathtt{0000000100000000\\ldots}) = \\mathtt{657866696c3a2070\\ldots} \\oplus \\mathtt{69b59d6ba46065d8\\ldots}",
+      "symbolic": "C_i = P_i \\oplus E_K(\\mathrm{inc}_{32}^{\\,i}(J_0)),\\quad J_0 = N \\,\\|\\, 0^{31}1",
+      "title": "Counter-mode encryption (block 0)"
+    },
+    {
+      "id": "ghash",
+      "numeric": "H = \\mathtt{701b90da17934641\\ldots},\\quad T = \\mathtt{8c5699f0ba80b7ad663a857c852edc4d}",
+      "symbolic": "H = E_K(0^{128}),\\quad X_i = (X_{i-1} \\oplus B_i)\\cdot H \\in GF(2^{128}),\\quad T = E_K(J_0) \\oplus X_m",
+      "title": "Authentication (GHASH)"
+    }
+  ],
+  "key": "a00c6b09f50e5ad04cc5335a73fbc24e10354367aec80a79c70a8975857607af",
+  "key_fingerprint": "4dd496b9bd720b9c",
+  "nonce": "000000010000000000000001",
+  "plaintext_bytes": 18,
+  "plaintext_hex": "657866696c3a20706179726f6c6c2e637376",
+  "seq": 1,
+  "session_id": "lab-2a97516c35",
+  "simulation": true,
+  "source": "graph/graph_channel/crypto.py (ChannelCrypto, derive_session_key)",
+  "stages": [
+    {
+      "id": "keygen",
+      "label": "X25519 key pairs",
+      "ms": 0.2243,
+      "values": {
+        "attacker_private": "6df509bc263bff02461598f860f32681fe4eb98eed59de6a13e823976153a0f7",
+        "attacker_public": "094af580a655db8569dbe3aba177ca01858dd19d95462a969bdb2a5d031fc264",
+        "target_private": "25ba68e697561986e47b8ca9467098cf6601f80936125a5475c4113d9464daed",
+        "target_public": "9d7b492c3287667824495b8170132e9bbc34ded5227c6711301528e217bd3b1c"
+      }
+    },
+    {
+      "id": "exchange",
+      "label": "Shared secret (both sides)",
+      "ms": 0.1717,
+      "values": {
+        "both_sides_equal": true,
+        "shared_secret": "b84dec55b9ab41c98849b22893362039742a6b4481779981a5e1705b765d735a"
+      }
+    },
+    {
+      "id": "hkdf",
+      "label": "HKDF-SHA256 session key",
+      "ms": 0.1864,
+      "values": {
+        "info": "precog-channel-v1",
+        "key": "a00c6b09f50e5ad04cc5335a73fbc24e10354367aec80a79c70a8975857607af",
+        "key_fingerprint": "4dd496b9bd720b9c",
+        "prk": "f83d9c4908fea74f738b8d7bd755e9f83ef43238d734a2847b1b5423ae61f3b5",
+        "salt": "lab-2a97516c35",
+        "t1": "a00c6b09f50e5ad04cc5335a73fbc24e10354367aec80a79c70a8975857607af",
+        "verified_against_library": true
+      }
+    },
+    {
+      "id": "nonce",
+      "label": "Nonce and associated data",
+      "ms": 0.0,
+      "values": {
+        "aad": "lab-2a97516c35|attacker_to_target|1",
+        "direction": "attacker_to_target",
+        "direction_id": 1,
+        "nonce": "000000010000000000000001",
+        "seq": 1
+      }
+    },
+    {
+      "id": "aes_gcm",
+      "label": "AES-256-GCM (library)",
+      "ms": 0.0282,
+      "values": {
+        "ciphertext": "0ccdfb02c85a45a85a6666d986ffe3de1cac",
+        "rounds": 14,
+        "tag": "8c5699f0ba80b7ad663a857c852edc4d",
+        "trace_ms": 1.7832,
+        "verified_against_library": true
+      }
+    }
+  ],
+  "tag": "8c5699f0ba80b7ad663a857c852edc4d",
+  "timing_ms": {
+    "aes_gcm": 0.0282,
+    "exchange": 0.1717,
+    "hkdf": 0.1864,
+    "keygen": 0.2243,
+    "nonce": 0.0,
+    "trace": 1.7832
+  },
+  "trace_id": "ct-4460fd3bf58c",
+  "verified_against_library": true
+}

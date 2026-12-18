@@ -265,6 +265,23 @@ export function formatAlertTechnique(alert) {
   }
 }
 
+/**
+ * Pick the containment re-evaluation that belongs to a resolved forecast: the newest executed contain/shadow/cut
+ * action for that forecast (or aimed at the attempted host) whose action_id has a re-evaluation result.
+ */
+export function matchReevaluation(reevaluations, forecast, actions = []) {
+  if (!forecast || !Array.isArray(reevaluations) || !reevaluations.length) return null
+  const byAction = new Map(reevaluations.filter((r) => r && r.action_id).map((r) => [r.action_id, r]))
+  const attempted = forecast.outcome ? forecast.outcome.attempted_host : null
+  const candidates = (Array.isArray(actions) ? actions : []).filter((a) => a && a.status === 'executed' && (a.operation || 'contain') !== 'release'
+    && (a.forecast_id === forecast.forecast_id || (attempted && (a.target_host === attempted || (a.target_hosts || []).includes(attempted)))))
+  for (let i = candidates.length - 1; i >= 0; i -= 1) {
+    const found = byAction.get(candidates[i].action_id)
+    if (found) return found
+  }
+  return null
+}
+
 export function resolveForecastOutcome(forecast, state, reeval = null) {
   if (!forecast || !forecast.outcome || (forecast.status !== 'hit' && forecast.status !== 'miss')) return null
   const outcome = forecast.outcome
