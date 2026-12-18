@@ -68,7 +68,10 @@ def _audit_workspace(pack_id, summary):
     events = _ctx()["hooks"].get("events")
     recorder = getattr(events, "audit_record", None) if events is not None else None
     if recorder is not None:
-        recorder("workspace", pack_id, "%s (%s): %s" % (current_user.username, auth.current_role(), summary))
+        try:
+            recorder("workspace", pack_id, "%s (%s): %s" % (current_user.username, auth.current_role(), summary))
+        except (OSError, ValueError) as exc:
+            raise ApiError("audit_unavailable", "The audit log could not record this operation.", 503) from exc
 
 
 def _governance_result(record):
@@ -410,9 +413,14 @@ def workspace_activate(workspace_id):
         service.store.open(workspace_id)
         _audit_workspace(previous_id, "switching to workspace %s" % workspace_id)
         result = service.activate(workspace_id)
+        try:
+            _audit_workspace(workspace_id, "activated from workspace %s" % previous_id)
+        except ApiError:
+            if service.active.pack_id != previous_id:
+                service.activate(previous_id)
+            raise
     except PackError as exc:
         raise ApiError("workspace_unavailable", str(exc), 404)
-    _audit_workspace(workspace_id, "activated from workspace %s" % previous_id)
     result["workspace_version"] = service.version
     return jsonify(_out("workspace", result))
 
@@ -645,6 +653,16 @@ def containment_actions():
     return jsonify(_ctx()["world"].actions())
 
 
+@bp.get("/containment/reevaluations")
+@auth.json_login_required
+def containment_reevaluations():
+    containment = _ctx()["hooks"].get("containment")
+    reader = getattr(containment, "reeval_results", None) if containment is not None else None
+    if not callable(reader):
+        raise ApiError("not_built", "Containment re-evaluation results are not available yet.", 501)
+    return jsonify([_out("reeval_result", item) for item in reader()])
+
+
 @bp.get("/channel/feed")
 @auth.json_login_required
 def channel_feed():
@@ -869,7 +887,7 @@ def replay_resume():
 
 
 @bp.post("/replay/restart")
-@auth.role_required("analyst")
+@auth.role_required("admin")
 def replay_restart():
     return _replay_action("restart")
 

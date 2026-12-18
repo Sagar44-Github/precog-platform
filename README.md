@@ -910,6 +910,7 @@ The product's own screens use the add-on endpoints under **`/api/x`**, so they n
 | `GET` | `/api/x/alerts/{id}` | One alert with its explanation |
 | `GET` | `/api/x/assets` | Demo host inventory with topology, synthetic weaknesses, risk, state and history |
 | `GET` | `/api/x/audit` | Filtered, read-only audit log (`type`, reference, summary and time range) |
+| `GET` | `/api/x/audit/verify` | Verify the audit hash chain when the events hook supports it |
 | `GET` | `/api/x/incidents` | Search and page replay-session cases by text, status, and severity |
 | `GET` | `/api/x/incidents/{id}` | One session-grouped case with its timeline and linked evidence |
 | `POST` | `/api/x/incidents/{id}/notes` | Add a bounded in-memory analyst note; writes a scrubbed audit record |
@@ -923,10 +924,13 @@ The product's own screens use the add-on endpoints under **`/api/x`**, so they n
 | `GET` | `/api/x/forecasts/{forecast_id}` | One saved forecast with its candidate counts, probabilities, and baseline rankings |
 | `GET` | `/api/x/forecasts/what-if?from_host=...` | Read-only preview for a currently compromised host; does not change replay state |
 | `GET` | `/api/x/analytics` | Held-out Precog evaluation, calibration, baselines, session tally, and offline detection report |
-| `POST` | `/api/x/containment/propose` | Step 1: propose containing a target (target host, forecast id) |
-| `POST` | `/api/x/containment/confirm` | Step 2: confirm with the action id |
+| `POST` | `/api/x/containment/propose` | Step 1: propose an action (`mode`: `contain`, `shadow`, or `cut`) and receive its confirmation token |
+| `POST` | `/api/x/containment/confirm` | Step 2: confirm with the action id and single-use confirmation token |
 | `POST` | `/api/x/containment/cancel` | Cancel a pending action |
 | `GET` | `/api/x/containment/actions` | List current actions; `include_archived=1` adds bounded session history |
+| `GET` | `/api/x/containment/reevaluations` | Structured attack-progress and early-termination results |
+| `GET` | `/api/x/channel/feed?since=N` | Bounded channel events after event id N |
+| `GET` | `/api/x/channel/status` | Current deception-channel state and telemetry |
 | `POST` | `/api/x/containment/playbooks/propose` | Resolve a host, zone, predicted path, or Top-3 playbook into one explicit target list; still requires `/confirm` |
 | `POST` | `/api/x/containment/release/propose` | Propose a release of an executed containment; `/confirm` restores the saved prior states |
 | `GET` | `/api/x/session` | Current session record |

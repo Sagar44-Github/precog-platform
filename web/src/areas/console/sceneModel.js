@@ -132,6 +132,62 @@ export function buildScene(state, assets = [], options = {}) {
   const links = state.graph.edges.map((edge) => ({ key: `${edge.from_host}>${edge.to_host}`, source: edge.from_host,
     target: edge.to_host, onPath: onPath(edge.from_host, edge.to_host), visible: options.showLinks || hosts.length < CLUSTER_THRESHOLD }))
   const scaled = lowerDetail(nodes, links, [], options)
+  // Keep the real host visible, but give the attacker a separate decoy endpoint.
+  // Its normal neighbors remain attached to the real host over encrypted links.
+  const channelEvents = Array.isArray(options.channelEvents) ? options.channelEvents : []
+  const shadowedHosts = hosts.filter((host) => host.state === 'shadowed')
+  if (shadowedHosts.length && !scaled.lowDetail) {
+    const byId = new Map(scaled.nodes.map((node) => [node.id, node]))
+    const attackerId = [...path].reverse().find((id) => hostById[id]?.state === 'compromised')
+    const meshHosts = scaled.nodes.filter((node) => !node.isCluster && !node.decoy).slice(0, 6)
+    const linkKeys = new Set(scaled.links.map((link) => `${link.source}>${link.target}`))
+    // The demo network is a six-host encrypted mesh so traffic stays visible
+    // even when a sample topology omits some of its ordinary edges.
+    for (const source of meshHosts) for (const target of meshHosts) {
+      if (source.id === target.id) continue
+      const key = `${source.id}>${target.id}`
+      if (linkKeys.has(key)) continue
+      scaled.links.push({ key, source: source.id, target: target.id, onPath: false, visible: true, encrypted: true })
+      linkKeys.add(key)
+    }
+    for (const host of shadowedHosts) {
+      const real = byId.get(host.host_id)
+      if (!real) continue
+      const decoyId = `decoy:${host.host_id}`
+      const decoy = { ...real, id: decoyId, name: `${real.name} · DECOY`, decoy: true,
+        label: 'DECOY MIRROR', x: real.x + 34, y: real.y + 18, z: real.z + 24,
+        fx: real.x + 34, fy: real.y + 18, fz: real.z + 24, predicted: null, selected: false }
+      scaled.nodes.push(decoy)
+      real.cryptoLabel = 'ENCRYPTED LINK'
+      real.cryptoActive = true
+      decoy.cryptoLabel = 'DECOY · DECRYPTED REPLY'
+      decoy.cryptoActive = true
+      for (const link of scaled.links) {
+        if (link.source === host.host_id || link.target === host.host_id) {
+          const peer = link.source === host.host_id ? link.target : link.source
+          if (peer !== attackerId) link.encrypted = true
+        }
+        if (attackerId && link.source === attackerId && link.target === host.host_id) {
+          link.target = decoyId; link.key = `${attackerId}>${decoyId}`; link.decoyRoute = true; link.encrypted = false
+        }
+      }
+      if (attackerId && !scaled.links.some((link) => link.source === attackerId && link.target === decoyId)) {
+        scaled.links.push({ key: `${attackerId}>${decoyId}`, source: attackerId, target: decoyId, onPath: true, visible: true, decoyRoute: true })
+      }
+      for (const link of scaled.links) {
+        if (link.source === host.host_id && link.target !== decoyId) link.encrypted = true
+      }
+    }
+  }
+  for (const event of channelEvents) {
+    if (event.kind !== 'exfil' || !event.host) continue
+    const target = scaled.nodes.find((node) => node.id === event.host)
+    if (target && !target.isCluster) {
+      target.stegoDetected = event.technique_id === 'T1027.003' || /stegano|hidden payload/i.test(event.text || '')
+      target.exfilActive = true
+      target.cryptoLabel = target.stegoDetected ? 'STEGO DETECTED' : 'EXFIL'
+    }
+  }
   const cones = forecast ? forecast.targets.map((target) => {
     const dimmed = hostById[target.host_id]?.state === 'shadowed'
     return { from: forecast.from_host, to: target.host_id,
@@ -146,7 +202,7 @@ export function nodeVisualKey(node, compact = false) {
     node.id, node.name, node.state, node.shape, node.radius, node.colorVar,
     Boolean(node.wireframe), Boolean(node.translucent), Boolean(node.ring), node.label || '',
     String(node.role || ''), Boolean(node.selected), node.predicted ?? '', node.overlay || '',
-    Number(node.risk) || 0, Number(node.exposure) || 0, Number(node.weaknessCount) || 0,
+    Number(node.risk) || 0, Number(node.exposure) || 0, Number(node.weaknessCount) || 0, Boolean(node.decoy),
     servicesKey, Boolean(node.twin),
     Boolean(node.isCluster), node.nodeCount || 0, Boolean(compact),
     node.x, node.y, node.z,
@@ -156,7 +212,7 @@ export function nodeVisualKey(node, compact = false) {
 export function linkVisualKey(link) {
   const sourceId = typeof link.source === 'object' ? link.source.id : link.source
   const targetId = typeof link.target === 'object' ? link.target.id : link.target
-  return `${link.key || `${sourceId}>${targetId}`}|${sourceId}|${targetId}|${Boolean(link.onPath)}|${link.visible !== false}|${Number(link.count) || 1}`
+  return `${link.key || `${sourceId}>${targetId}`}|${sourceId}|${targetId}|${Boolean(link.onPath)}|${link.visible !== false}|${Number(link.count) || 1}|${Boolean(link.encrypted)}|${Boolean(link.decoyRoute)}`
 }
 
 /** Reconcile scene nodes/links across polls so unchanged hosts keep their 3D object references. */

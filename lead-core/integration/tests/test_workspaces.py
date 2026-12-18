@@ -164,6 +164,31 @@ def test_install_switch_and_delete_are_written_to_workspace_audit(logged_in, fla
     assert any("deleted installed workspace pack tiny-workspace" in item["summary"] for item in audit)
 
 
+@pytest.mark.parametrize("fail_call", (1, 2))
+def test_workspace_activation_audit_failure_is_clear_and_keeps_original_workspace(
+    logged_in, flask_app, tmp_path, monkeypatch, fail_call,
+):
+    manager = flask_app.extensions["precog_workspaces"]
+    make_test_pack(tmp_path, manager)
+    events = flask_app.extensions["precog"]["hooks"].require("events")
+    calls = 0
+
+    def fail_selected_audit(*args):
+        nonlocal calls
+        calls += 1
+        if calls == fail_call:
+            raise ValueError("invalid audit chain")
+
+    monkeypatch.setattr(events, "audit_record", fail_selected_audit)
+    response = logged_in.post("/api/x/workspaces/tiny-workspace/activate", json={"confirm": True})
+
+    assert response.status_code == 503
+    assert response.get_json()["error"]["code"] == "audit_unavailable"
+    assert manager.active.pack_id == "demo-6"
+    assert logged_in.get("/api/x/workspaces/active").get_json()["id"] == "demo-6"
+    assert calls == fail_call
+
+
 @pytest.mark.parametrize("pack_id", INSTALLED_PACK_IDS)
 def test_every_shipped_workspace_drives_twin_paths_and_asset_routes(logged_in, flask_app, pack_id):
     """Exercise workspace activation and every topology-dependent read endpoint per installed pack."""

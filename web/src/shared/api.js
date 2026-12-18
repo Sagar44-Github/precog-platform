@@ -98,10 +98,11 @@ export const api = {
   modelOverview: () => apiGet('/api/x/analytics/model'),
   evaluatePrecog: (parameters) => apiPost('/api/x/analytics/evaluate', parameters),
   precogExperiments: () => apiGet('/api/x/analytics/experiments'),
-  proposeContainment: (targetHost, forecastId, requestedBy) =>
-    apiPost('/api/x/containment/propose', { target_host: targetHost, forecast_id: forecastId, requested_by: requestedBy }),
-  confirmContainment: (actionId) => apiPost('/api/x/containment/confirm', { action_id: actionId }),
+  proposeContainment: (targetHost, forecastId, requestedBy, mode = 'contain') =>
+    apiPost('/api/x/containment/propose', { target_host: targetHost, forecast_id: forecastId, requested_by: requestedBy, mode }),
+  confirmContainment: (actionId, confirmToken) => apiPost('/api/x/containment/confirm', { action_id: actionId, confirm_token: confirmToken }),
   cancelContainment: (actionId) => apiPost('/api/x/containment/cancel', { action_id: actionId }),
+  containmentReevaluations: () => apiGet('/api/x/containment/reevaluations'),
   responsePlaybooks: () => apiGet('/api/x/containment/playbooks'),
   previewPlaybook: (input) => apiPost('/api/x/containment/preview', input),
   responseRecords: (limit = 100) => apiGet(`/api/x/containment/governance?limit=${limit}`),

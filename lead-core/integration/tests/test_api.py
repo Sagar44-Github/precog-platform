@@ -244,6 +244,29 @@ def test_replay_start_input_checks(logged_in, hooks):
     assert logged_in.post("/api/x/replay/start", json={"scenario_id": "a", "speed": True}).status_code == 400
 
 
+def test_containment_reevaluations_are_exposed_as_contract_results(logged_in, ctx, monkeypatch):
+    result = {
+        "action_id": "act-000001",
+        "attack_progressed": False,
+        "chain_ended_early": True,
+        "summary": "The channel was cut and the move was blocked.",
+        "mode": "cut",
+    }
+    monkeypatch.setattr(ctx["hooks"].require("containment"), "reeval_results", lambda: [result])
+
+    response = logged_in.get("/api/x/containment/reevaluations")
+
+    assert response.status_code == 200
+    assert response.get_json() == [result]
+
+
+def test_containment_reevaluations_return_not_built_without_hook_method(logged_in, ctx, monkeypatch):
+    monkeypatch.setattr(ctx["hooks"].require("containment"), "reeval_results", None)
+    response = logged_in.get("/api/x/containment/reevaluations")
+    assert response.status_code == 501
+    assert response.get_json()["error"]["code"] == "not_built"
+
+
 # ---------- push, unknown paths ----------
 def test_push_register_stores_each_token_once(logged_in, world):
     assert logged_in.post("/api/x/push/register", json={"token": "tok-1"}).get_json()["count"] == 1

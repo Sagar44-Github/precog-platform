@@ -56,11 +56,11 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
       .nodeId('id')
       .nodeThreeObject((node) => makeHostObject(node, colors, { compact: live.current.lowDetail }))
       .nodeThreeObjectExtend(false)
-      .linkColor((link) => (link.onPath ? colors.compromised : colors.muted))
-      .linkOpacity(0.5)
-      .linkWidth((link) => (link.onPath ? 1.2 : 0.4))
+      .linkColor((link) => (link.decoyRoute ? colors.shadowed : link.encrypted ? colors.accent : link.onPath ? colors.compromised : colors.muted))
+      .linkOpacity((link) => (link.decoyRoute || link.encrypted ? 0.92 : 0.5))
+      .linkWidth((link) => (link.decoyRoute ? 2.2 : link.encrypted ? 1.5 : link.onPath ? 1.2 : 0.4))
       .linkVisibility((link) => link.visible !== false)
-      .linkDirectionalParticles((link) => (live.current.reducedMotion || !link.onPath ? 0 : 2))
+      .linkDirectionalParticles((link) => (live.current.reducedMotion ? 0 : link.decoyRoute ? 5 : link.encrypted ? 3 : link.onPath ? 2 : 0))
       .linkDirectionalParticleWidth(1.6)
       .linkDirectionalParticleSpeed(0.0028)
       .cooldownTicks(0)
@@ -77,7 +77,7 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
       setReducedMotion(event.matches)
       if (holder.current) holder.current.dataset.reducedMotion = String(event.matches)
       controls.autoRotate = autoRotate && !event.matches && !live.current.pendingForecast
-      graph.linkDirectionalParticles((link) => (event.matches || !link.onPath ? 0 : 2))
+      graph.linkDirectionalParticles((link) => (event.matches ? 0 : link.decoyRoute ? 5 : link.encrypted ? 3 : link.onPath ? 2 : 0))
       if (event.matches) {
         Object.keys(live.current.pulses).forEach((hostId) => {
           const object = live.current.nodesById[hostId]?.__threeObj

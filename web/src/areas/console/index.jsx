@@ -20,7 +20,7 @@ function Console({ state, stale }) {
   const [resolved, setResolved] = useState(null)
   const channelFeed = useChannelFeed(state)
   const engagement = useEngagementSession(state)
-  const model = useMemo(() => buildScene(state), [state && state.version])  // eslint-disable-line react-hooks/exhaustive-deps
+  const model = useMemo(() => buildScene(state, [], { channelEvents: channelFeed?.events || [] }), [state && state.version, channelFeed?.events])
 
   // the newest forecast that has an outcome, for the outcome card
   useEffect(() => {

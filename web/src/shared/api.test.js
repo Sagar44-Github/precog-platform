@@ -57,6 +57,26 @@ test('system health and audit pages call their existing endpoints', async (t) =>
   assert.equal(url.searchParams.has('q'), false)
 })
 
+test('containment helpers forward shadow mode, signed confirm token, and structured re-evaluation results', async (t) => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), body: options.body ? JSON.parse(options.body) : null })
+    return { ok: true, json: async () => [] }
+  }
+  t.after(() => { globalThis.fetch = original })
+
+  await api.proposeContainment('server-b', 'fc-000001', 'console', 'shadow')
+  await api.confirmContainment('act-000001', 'signed-token')
+  await api.containmentReevaluations()
+
+  assert.deepEqual(calls, [
+    { url: '/api/x/containment/propose', body: { target_host: 'server-b', forecast_id: 'fc-000001', requested_by: 'console', mode: 'shadow' } },
+    { url: '/api/x/containment/confirm', body: { action_id: 'act-000001', confirm_token: 'signed-token' } },
+    { url: '/api/x/containment/reevaluations', body: null },
+  ])
+})
+
 test('topology and inventory helpers expose the active workspace endpoints', async (t) => {
   const calls = []
   const originalFetch = globalThis.fetch

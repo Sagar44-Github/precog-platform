@@ -46,3 +46,28 @@ def test_admin_profile_has_release_and_restart_capabilities(logged_in):
     assert profile["role"] == "admin"
     assert profile["permissions"]["can_release"] is True
     assert profile["permissions"]["can_restart_replay"] is True
+
+
+def test_only_admin_can_restart_replay(client, ctx):
+    _seed_user(ctx, "analyst", "analyst-test-password")
+    headers = {"X-Precog-Request": "1"}
+
+    analyst_login = client.post("/api/x/login", json={
+        "username": "analyst", "password": "analyst-test-password",
+    })
+    assert analyst_login.status_code == 200
+    denied = client.post("/api/x/replay/restart", json={}, headers=headers)
+    assert denied.status_code == 403
+    assert denied.get_json()["error"]["code"] == "forbidden"
+
+    client.post("/api/x/logout", json={}, headers=headers)
+    admin_login = client.post("/api/x/login", json={
+        "username": "admin", "password": "test-admin-password",
+    })
+    assert admin_login.status_code == 200
+    started = client.post("/api/x/replay/start", json={
+        "scenario_id": "golden-path", "speed": 1000,
+    }, headers=headers)
+    assert started.status_code == 200
+    allowed = client.post("/api/x/replay/restart", json={}, headers=headers)
+    assert allowed.status_code == 200

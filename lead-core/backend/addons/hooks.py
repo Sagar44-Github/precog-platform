@@ -16,8 +16,8 @@ Hook names and what the object behind each one must offer:
                               reset() -> start a new replay (event numbers begin again)
   graph         (GRAPH)       snapshot() -> graph_snapshot dict
                               reset(); add_connection(src, dst); mark_compromised(host) -> True if it became compromised now
-                              set_host_state(host, state) (normal | compromised | contained; containment uses it)
-                              host_state(host); attempt(from_host, to_host) -> {"result": "blocked" | "success", ...}
+                              set_host_state(host, state) (normal | shadowed | compromised | contained)
+                              host_state(host); attempt(from_host, to_host) -> {"result": "blocked" | "shadowed" | "success", ...}
                               feasible_targets(host) -> one-hop hosts still normal; topology -> the static Topology
   precog        (LEAD-CORE)   reset(); on_compromise(host); on_attempt(from_host, to_host, blocked)   (Part 2)
   containment   (VIZ)         propose(world, target_host, forecast_id, requested_by, mode=None) -> containment_action dict

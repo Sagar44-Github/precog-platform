@@ -93,6 +93,24 @@ export function makeLabel(text, color, size = 4) {
 export function makeHostObject(node, colors, { compact = false } = {}) {
   const group = new THREE.Group()
   group.name = node.id
+  if (node.decoy) {
+    const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(node.radius * 1.35, 1), new THREE.MeshBasicMaterial({ color: colors.shadowed || colors.accent, wireframe: true, transparent: true, opacity: 0.72, depthWrite: false }))
+    shell.name = 'decoy-shell'
+    group.add(shell)
+    const label = makeLabel('DECOY MIRROR', colors.shadowed || colors.accent, 3.2)
+    if (label) { label.position.set(0, -node.radius * 2.6, 0); group.add(label) }
+  }
+  if (node.cryptoActive && !compact) {
+    const tagColor = node.stegoDetected ? 0xff4d8d : node.decoy ? (colors.shadowed || colors.accent) : (colors.accent || 0x43e4d0)
+    const tag = makeLabel(node.cryptoLabel || 'ENCRYPTED', tagColor, 3)
+    if (tag) { tag.position.set(0, node.radius * 3.3, 0); tag.name = 'crypto-state-label'; group.add(tag) }
+    if (node.stegoDetected) {
+      const warning = new THREE.Mesh(new THREE.TorusGeometry(node.radius * 2.8, 0.55, 8, 48), new THREE.MeshBasicMaterial({ color: tagColor, emissive: tagColor, transparent: true, opacity: 0.9 }))
+      warning.name = 'stego-detection-ring'
+      warning.rotation.x = Math.PI / 2
+      group.add(warning)
+    }
+  }
   group.add(makeHostMesh(node, colors, compact))
   if (!compact) addRoleModel(group, node, colors)
   const heat = compact ? null : makeHeatFootprint(node, colors)

@@ -192,6 +192,16 @@ test('shadowed state maps directly from host.state with expected appearance meta
   assert.equal(plainNodes.b.shape, 'sphere')
 })
 
+test('shadowed view adds a six-host encrypted mesh and routes the attacker to a separate decoy', () => {
+  const hosts = Array.from({ length: 6 }, (_, i) => host(`h${i}`, i < 2 ? 'user' : i < 4 ? 'dmz' : 'internal', i === 0 ? 'compromised' : i === 2 ? 'shadowed' : 'normal'))
+  const scene = buildScene({ graph: { hosts, edges: [], compromised_path: ['h0'] }, alerts: [], forecast: null })
+  const mesh = scene.links.filter((link) => link.encrypted)
+  assert.equal(mesh.length, 29) // all directed pairs except attacker -> real shadowed host
+  assert.ok(mesh.every((link) => link.source !== 'decoy:h2' && link.target !== 'decoy:h2'))
+  assert.ok(scene.links.some((link) => link.source === 'h0' && link.target === 'decoy:h2' && link.decoyRoute))
+  assert.ok(scene.nodes.some((node) => node.id === 'decoy:h2' && node.decoy))
+})
+
 test('forecast cones stay visible and dimmed for shadowed targets without treating shadowed as contained', () => {
   const shadowedWorld = {
     graph: { hosts: [host('a', 'user', 'compromised'), host('s', 'dmz', 'shadowed'), host('b', 'user', 'normal')], edges: [], compromised_path: ['a'] },
@@ -237,7 +247,7 @@ test('reconcileSceneGraph tracks state transitions without rebuilding unchanged 
   })
   const plan2 = reconcileSceneGraph(planPoll.nextCache, s2)
   assert.equal(plan2.changed, true)
-  assert.deepEqual(plan2.rebuiltNodeIds, ['b'])
+  assert.deepEqual(plan2.rebuiltNodeIds, ['b', 'decoy:b'])
   assert.equal(plan2.nodes.find((n) => n.id === 'a'), plan1.nodes.find((n) => n.id === 'a'))
   assert.equal(plan2.nodes.find((n) => n.id === 'b').state, 'shadowed')
 
@@ -247,7 +257,7 @@ test('reconcileSceneGraph tracks state transitions without rebuilding unchanged 
     alerts: [], forecast,
   })
   const plan3 = reconcileSceneGraph(plan2.nextCache, s3)
-  assert.deepEqual(plan3.rebuiltNodeIds, ['a'])
+  assert.deepEqual(plan3.rebuiltNodeIds, ['a', 'decoy:a'])
   assert.equal(plan3.nodes.find((n) => n.id === 'a').state, 'shadowed')
 
   // shadowed -> contained (only 'b' rebuilds)
@@ -330,3 +340,4 @@ test('reconcileSceneGraph and nodeVisualKey rebuild when role, exposure, service
     nodeVisualKey({ id: 'x', name: 'X', state: 'normal', shape: 'sphere', radius: 4, colorVar: '--state-normal', criticality: 0.9 }),
   )
 })
+
