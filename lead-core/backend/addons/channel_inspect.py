@@ -50,7 +50,7 @@ def entropy_view(data):
     ceiling = round(min(8.0, math.log2(n)), 4) if n > 1 else 0.0
     return {"length": n, "bits_per_byte": None, "max_bits_per_byte": ceiling,
             "note": "Entropy is only reported for at least %d bytes. %d bytes can show at most log2(%d) = %s bits/byte, "
-                    "so a short ciphertext can never reach 7.8 bits/byte." % (ENTROPY_MIN_BYTES, n, n, ceiling)}
+                    "so data this short can never reach 7.8 bits/byte." % (ENTROPY_MIN_BYTES, n, n, ceiling)}
 
 
 def _find_event(world, event_id):
