@@ -267,6 +267,12 @@ export function GraphicsPanel({ active, engine, world, selection, settings, setS
           <label className="rng-check"><input type="checkbox" checked={settings.bounds} onChange={(e) => set({ bounds: e.target.checked })} /> bounding volumes</label>
           <label className="rng-check"><input type="checkbox" checked={settings.ribbon} onChange={(e) => set({ ribbon: e.target.checked })} /> audit ribbon</label>
         </div>
+        <h4>Effects <small className="rng-muted">off by default; events still flash the bloom briefly</small></h4>
+        <div className="rng-checks" role="group" aria-label="Cinematic effects">
+          <label className="rng-check"><input type="checkbox" checked={Boolean(settings.vignette)} onChange={(e) => set({ vignette: e.target.checked })} /> vignette</label>
+          <label className="rng-check"><input type="checkbox" checked={Boolean(settings.chromatic)} onChange={(e) => set({ chromatic: e.target.checked })} /> chromatic aberration</label>
+          <label className="rng-check"><input type="checkbox" checked={Boolean(settings.heat)} onChange={(e) => set({ heat: e.target.checked })} /> heat distortion</label>
+        </div>
         <p className="rng-muted">Passes: {engine?.passes ? Object.keys(engine.passes).join(' → ') : '—'} → output. Shadows {engine?.quality?.shadows ? `${engine.quality.shadowMapSize}² PCF soft` : 'off'} · reflections {engine?.quality?.reflections ? 'planar mirror' : 'off'}.</p>
       </section>
       <section className="rng-section">

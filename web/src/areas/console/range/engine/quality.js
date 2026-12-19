@@ -1,12 +1,20 @@
 // Quality presets and the automatic downgrade rule. Pure logic so it can be unit tested.
+// No preset turns on the cinematic effects (vignette, chromatic aberration, heat distortion): they are separate
+// switches under Graphics > Effects, off by default (see DEFAULT_EFFECTS).
 
 export const QUALITY_ORDER = ['low', 'medium', 'high', 'ultra']
 
+/** Cinematic post effects: off unless the user turns them on in the Graphics tab. */
+export const DEFAULT_EFFECTS = Object.freeze({ vignette: false, chromatic: false, heat: false })
+
+/** Bloom: a low resting strength, raised briefly by events (compromise, shadow, cut, outcome). */
+export const BLOOM = Object.freeze({ strength: 0.32, radius: 0.45, threshold: 0.74, eventBoost: 0.6 })
+
 export const QUALITY_PRESETS = {
-  low: { label: 'Low', pixelRatio: 0.75, shadows: false, shadowMapSize: 512, ssao: false, bloom: false, dof: false, antialias: 'none', reflections: false, particles: 600, labels: 'selected', lodNear: 18, heat: false, chromatic: false },
-  medium: { label: 'Medium', pixelRatio: 1, shadows: true, shadowMapSize: 1024, ssao: false, bloom: true, dof: false, antialias: 'fxaa', reflections: false, particles: 1800, labels: 'important', lodNear: 34, heat: true, chromatic: true },
-  high: { label: 'High', pixelRatio: 1.25, shadows: true, shadowMapSize: 2048, ssao: true, bloom: true, dof: false, antialias: 'fxaa', reflections: true, particles: 4000, labels: 'important', lodNear: 52, heat: true, chromatic: true },
-  ultra: { label: 'Ultra', pixelRatio: 2, shadows: true, shadowMapSize: 4096, ssao: true, bloom: true, dof: true, antialias: 'taa', reflections: true, particles: 8000, labels: 'all', lodNear: 80, heat: true, chromatic: true },
+  low: { label: 'Low', pixelRatio: 0.75, shadows: false, shadowMapSize: 512, ssao: false, bloom: false, dof: false, antialias: 'none', reflections: false, particles: 400, labels: 'selected', lodNear: 18, heat: false, chromatic: false },
+  medium: { label: 'Medium', pixelRatio: 1, shadows: true, shadowMapSize: 1024, ssao: false, bloom: true, dof: false, antialias: 'fxaa', reflections: false, particles: 1200, labels: 'important', lodNear: 34, heat: false, chromatic: false },
+  high: { label: 'High', pixelRatio: 1.25, shadows: true, shadowMapSize: 2048, ssao: true, bloom: true, dof: false, antialias: 'fxaa', reflections: true, particles: 2400, labels: 'important', lodNear: 52, heat: false, chromatic: false },
+  ultra: { label: 'Ultra', pixelRatio: 2, shadows: true, shadowMapSize: 4096, ssao: true, bloom: true, dof: true, antialias: 'taa', reflections: true, particles: 6000, labels: 'all', lodNear: 80, heat: false, chromatic: false },
 }
 
 export function presetFor(level, devicePixelRatio = 1) {

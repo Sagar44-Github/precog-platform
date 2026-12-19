@@ -3,13 +3,15 @@
 // Each frame World projects every candidate label's anchor to the screen and calls layoutLabels(). Labels are placed
 // in priority order; each tries a fixed list of positions around its anchor and takes the first one that is inside
 // the view, clear of HUD panels and clear of labels already placed. A label that had to move gets a leader line back
-// to its anchor. Past the budget only forced labels (selected, hovered) are placed.
+// to its anchor. Past the budget only forced labels (selected, hovered, compromised, target, shadowed, crown jewel)
+// are placed.
 
 /** Priority by reason; higher wins the free space. Forced reasons are always shown. */
 export const LABEL_PRIORITY = {
   selected: 100,
   hovered: 90,
   compromised: 80,
+  target: 75,
   shadowed: 70,
   decoy: 65,
   forecast: 60,
@@ -19,13 +21,13 @@ export const LABEL_PRIORITY = {
   infra: 20,
   host: 10,
 }
-export const FORCED = new Set(['selected', 'hovered'])
+export const FORCED = new Set(['selected', 'hovered', 'compromised', 'target', 'shadowed', 'crown'])
 export const LABEL_MODES = [
-  { id: 'smart', label: 'Smart', text: 'The most important labels, about eight at a time, placed so they never overlap.' },
+  { id: 'smart', label: 'Smart', text: 'The most important labels, about six at a time, placed so they never overlap. Selected, compromised, shadowed and target hosts always show.' },
   { id: 'all', label: 'All', text: 'Every label, placed to overlap as little as possible.' },
   { id: 'none', label: 'None', text: 'No labels except the host you select or point at.' },
 ]
-export const DEFAULT_BUDGET = 8
+export const DEFAULT_BUDGET = 6
 
 /**
  * Picks the strongest reason to show a host label. `info` is what World knows about the host:
@@ -91,8 +93,8 @@ export function layoutLabels(items, { width, height, budget = DEFAULT_BUDGET, mo
     }
     // Forced labels and "all" mode always show, at the default spot if nothing is free.
     if (!spot && (forced || mode === 'all')) {
-      const rect = { x: item.x - item.w / 2, y: item.y - item.h, w: item.w, h: item.h }
-      spot = { rect, dx: 0, dy: 0 }
+      const rect = { x: Math.min(Math.max(0, item.x - item.w / 2), Math.max(0, width - item.w)), y: Math.min(Math.max(0, item.y - item.h), Math.max(0, height - item.h)), w: item.w, h: item.h }
+      spot = { rect, dx: rect.x - (item.x - item.w / 2), dy: rect.y - (item.y - item.h) }
     }
     if (!spot) { out.set(item.key, hidden); continue }
     placed.push(spot.rect)

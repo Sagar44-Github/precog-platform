@@ -15,7 +15,7 @@ import { hostReason, labelScale, layoutLabels, zoneTextOpacity } from './labelLa
 import { applyArrangement, emptyArrangement, zoneMembers } from './arrange.js'
 import { effectsFor } from '../logic/effects.js'
 
-const LINK_RADIUS = { wan: 0.17, trunk: 0.13, uplink: 0.1, access: 0.05 }
+const LINK_RADIUS = { wan: 0.13, trunk: 0.1, uplink: 0.075, access: 0.045 }
 const LINK_LIFT = { wan: 0.22, trunk: 0.2, uplink: 0.16, access: 0.1 }
 const STATE_CODE = { normal: 0, cut: 1 }
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -177,7 +177,7 @@ export class World {
     this._buildInfra()
     this._buildConduits()
     this._buildMarkers()
-    this.particles.ambient(this.layout.bounds, Math.round(this.engine.quality.particles / 10))
+    this.particles.ambient(this.layout.bounds, Math.round(this.engine.quality.particles / 24))
     const { minX, maxX, minZ, maxZ } = this.layout.bounds
     const span = Math.max(maxX - minX, maxZ - minZ)
     const cam = this.keyLight.shadow.camera
@@ -366,17 +366,16 @@ export class World {
     canvas.width = 512
     canvas.height = 128
     const ctx = canvas.getContext('2d')
-    const font = getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() || 'monospace'
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'sans-serif'
     const hex = (color) => `#${color.getHexString(THREE.SRGBColorSpace)}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '6px'
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
     ctx.fillStyle = hex(this.colors.label)
-    ctx.font = `700 58px ${font}`
-    ctx.fillText(String(d.name).toUpperCase(), 256, 46, 500)
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '2px'
+    ctx.font = `600 70px ${font}`
+    ctx.fillText(String(d.name), 256, 46, 500)
     ctx.fillStyle = hex(this.colors.muted)
-    ctx.font = `500 30px ${font}`
+    ctx.font = `400 34px ${font}`
     ctx.fillText(`${d.hostCount} host${d.hostCount === 1 ? '' : 's'}`, 256, 100, 500)
     const texture = new THREE.CanvasTexture(canvas)
     texture.colorSpace = THREE.SRGBColorSpace
@@ -649,7 +648,7 @@ export class World {
     const crown = this.network.crown_jewel
     if (crown && this.layout.nodes[crown]) {
       const p = this.nodePosition(crown, 1)
-      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.32, 7, 12, 1, true), new THREE.MeshBasicMaterial({ color: c.zone_core, transparent: true, opacity: 0.35, blending: glowBlending(), depthWrite: false, toneMapped: false }))
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.32, 7, 12, 1, true), new THREE.MeshBasicMaterial({ color: c.zone_core, transparent: true, opacity: 0.2, blending: glowBlending(), depthWrite: false, toneMapped: false }))
       beacon.position.set(p[0], p[1] + 3.6, p[2])
       beacon.name = 'crown-jewel-beacon'
       this.dynamic.add(beacon)
@@ -1006,8 +1005,8 @@ export class World {
         case 'image': this.effects.image(this.pointsFor(fx), { detected: fx.detected }); break
         case 'anchor': if (at) this.effects.rings(at, { color: 'happened', count: 2 }); break
         case 'shield': if (at) this.effects.burst(at, { kind: KIND.shield, count: 60, speed: 3 }); break
-        case 'twin': if (at) this.effects.rings(at, { color: 'shadow' }); break
-        case 'cut': (fx.links || []).forEach((lid) => { const lp = this.linkPaths.get(lid); if (lp) this.effects.burst(lp.path.point(0.5), { count: 40, kind: KIND.spark }) }); break
+        case 'twin': if (at) { this.effects.rings(at, { color: 'shadow' }); this.engine.pulseAberration(0.7) } break
+        case 'cut': (fx.links || []).forEach((lid) => { const lp = this.linkPaths.get(lid); if (lp) this.effects.burst(lp.path.point(0.5), { count: 40, kind: KIND.spark }) }); this.engine.pulseAberration(0.7); break
         case 'dome': this.engine.pulseAberration(0.6); break
         case 'rotate': (fx.links || []).slice(0, 12).forEach((lid) => { const lp = this.linkPaths.get(lid); if (lp) this.effects.packet(lp.path.sample(12), { encrypted: true }) }); break
         case 'patch': if (at) this.effects.rings(at, { color: 'defended' }); break
@@ -1097,7 +1096,7 @@ export class World {
     const sel = this.selection
     const hov = this.hover
     const near = distance < 46
-    if (info.kind === 'forecast') return mode === 'none' ? null : 'forecast'
+    if (info.kind === 'forecast') return mode === 'none' ? null : info.rank === 1 ? 'target' : 'forecast'
     if (info.kind === 'decoy') return mode === 'none' ? null : 'decoy'
     if (info.kind === 'infra') {
       return hostReason({ selected: sel?.kind === 'infra' && sel.id === info.id, hovered: hov?.kind === 'infra' && hov.id === info.id, infra: true, near }, mode)
@@ -1359,7 +1358,7 @@ export class World {
 
   _updateHeat() {
     const list = []
-    if (this.engine.quality.heat && this.burning?.length) {
+    if (this.engine.effects?.heat && this.burning?.length) {
       const { w, h } = this.engine._size || { w: 1, h: 1 }
       for (const id of this.burning.slice(-8)) {
         const p = this.nodePosition(id, 1)

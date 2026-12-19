@@ -277,7 +277,7 @@ export const GROUND_SHADER = {
       refl += texture2D(tDiffuse, uv + vec2(0.0, px.y)).rgb * 0.15; refl += texture2D(tDiffuse, uv - vec2(0.0, px.y)).rgb * 0.15;
       float d = length(vWorld.xz);
       float fade = exp(-d * 0.012);
-      float minor = gridLine(vWorld.xz, 1.7) * 0.1; float major = gridLine(vWorld.xz, 8.5) * 0.32;
+      float minor = gridLine(vWorld.xz, 1.7) * 0.06; float major = gridLine(vWorld.xz, 8.5) * 0.2;
       vec3 col = uGround + uGrid * (minor + major) * fade * 0.55 + refl * uReflect * fade;
       gl_FragColor = vec4(col, 1.0);
       ${OUTPUT}

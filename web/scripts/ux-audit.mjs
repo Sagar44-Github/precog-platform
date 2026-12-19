@@ -40,8 +40,10 @@ export function startBackend(dir) {
     PRECOG_DATA_DIR: join(dir, 'data'), HOST: '127.0.0.1', PORT: String(port), WEB_DIST: join(repoRoot, 'web', 'dist'),
     COOKIE_SECURE: '0', AUTO_TRAIN_MODEL: '1', VALIDATE_CONTRACTS: '1', PUSH_WATCHER: '0',
   }
-  // UX_WEB_DIST=bundle serves the hosted Flask bundle (lead-core/backend/web_dist) instead of web/dist.
+  // UX_WEB_DIST=bundle serves the hosted Flask bundle (lead-core/backend/web_dist) instead of web/dist; any other
+  // value is a path to another build (a work-in-progress build while web/dist is busy).
   if (process.env.UX_WEB_DIST === 'bundle') delete env.WEB_DIST
+  else if (process.env.UX_WEB_DIST) env.WEB_DIST = resolve(process.env.UX_WEB_DIST)
   const python = process.env.PYTHON || join(repoRoot, '.venv', 'Scripts', 'python.exe')
   const child = spawn(python, ['lead-core/backend/run_app.py'], { cwd: repoRoot, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   let log = ''

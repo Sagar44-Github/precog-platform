@@ -35,16 +35,16 @@ export function sceneTheme(colors, numbers = {}) {
       bloom: true,
       environment: 0.35,
       hemisphere: 0.9, key: 2.1, rim: 0.6,
-      host: { metalness: 0.62, roughness: 0.34, emissive: 0.22, envMapIntensity: 0.9 },
-      gain: { compromised: 1.6, contained: 0.9, shadowed: 1.1, halo: 2, edge: 1.8, wire: 1.4, infraEmissive: 1 },
+      host: { metalness: 0.62, roughness: 0.34, emissive: 0.14, envMapIntensity: 0.9 },
+      gain: { compromised: 1.6, contained: 0.9, shadowed: 1.1, halo: 1.4, edge: 1.1, wire: 1, infraEmissive: 0.8 },
       selected: (base) => base.multiplyScalar(1.9),
       hover: (base) => base.multiplyScalar(1.45),
       district: { body: 0.16, zone: 0.022 },
       outline: null,
       shadowOpacity: 0.38,
       vignette: 0.9,
-      conduitIntensity: 1,
-      reflect: 0.32,
+      conduitIntensity: 0.62,
+      reflect: 0.22,
     }
   }
   const accent = colors.conduit

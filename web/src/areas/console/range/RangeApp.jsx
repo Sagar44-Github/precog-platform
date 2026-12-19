@@ -85,6 +85,8 @@ export default function RangeApp() {
     }),
     autoQuality: query.get('autoquality') !== '0',
     material: 'pbr', debugView: 'lit', post: true, instancing: true, bounds: false, ribbon: true,
+    // Cinematic effects (Graphics tab): off by default; ?fx=vignette,chromatic,heat turns them on for a capture.
+    ...Object.fromEntries(['vignette', 'chromatic', 'heat'].map((k) => [k, (query.get('fx') || '').split(',').includes(k)])),
     labels: ['smart', 'all', 'none'].includes(query.get('labels')) ? query.get('labels') : (['smart', 'all', 'none'].includes(readStored('labels')) ? readStored('labels') : 'smart'),
   }))
   // Simple (default) shows the goal, the map and a few suggested actions; Advanced shows everything.
@@ -227,7 +229,7 @@ export default function RangeApp() {
     let colors
     try {
       colors = readPalette()
-      engine = new Engine(hostRef.current, { quality: live.current.quality || settings.quality, reducedMotion, colors })
+      engine = new Engine(hostRef.current, { quality: live.current.quality || settings.quality, reducedMotion, colors, effects: { vignette: settings.vignette, chromatic: settings.chromatic, heat: settings.heat } })
     } catch (err) {
       toast(`3D could not start (${err.message}). Showing the lite 2D map.`, 'error')
       setLite(true)
@@ -421,6 +423,7 @@ export default function RangeApp() {
     if (e.quality.level !== settings.quality) e.setQuality(settings.quality)
     e.autoQualityEnabled = settings.autoQuality
     e.postEnabled = settings.post
+    if (['vignette', 'chromatic', 'heat'].some((k) => e.effects[k] !== settings[k])) e.setEffects({ vignette: settings.vignette, chromatic: settings.chromatic, heat: settings.heat })
     if (e.debugView !== settings.debugView) e.setDebugView(settings.debugView)
     if (g.world.network) {
       if (g.world.instancing !== settings.instancing) g.world.setInstancing(settings.instancing)

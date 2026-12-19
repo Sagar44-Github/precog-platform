@@ -12,7 +12,7 @@ import { TAARenderPass } from 'three/examples/jsm/postprocessing/TAARenderPass.j
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js'
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 import { FINISH_SHADER, HEAT_SHADER } from './shaders.js'
-import { createAutoQuality, frameStats, presetFor, stepAutoQuality } from './quality.js'
+import { BLOOM, DEFAULT_EFFECTS, createAutoQuality, frameStats, presetFor, stepAutoQuality } from './quality.js'
 
 export const FIXED_DT = 1 / 60
 
@@ -62,7 +62,7 @@ export class ResourceTracker {
 }
 
 export class Engine {
-  constructor(container, { quality = 'medium', reducedMotion = false, colors } = {}) {
+  constructor(container, { quality = 'medium', reducedMotion = false, colors, effects = {} } = {}) {
     this.container = container
     this.reducedMotion = reducedMotion
     this.colors = colors
@@ -78,6 +78,7 @@ export class Engine {
     this.postEnabled = true
     this.paused = false
     this.aberrationPulse = 0
+    this.effects = { ...DEFAULT_EFFECTS, ...effects }
     this.heatSources = []
     this.lastFrame = performance.now()
     this.disposed = false
@@ -194,11 +195,11 @@ export class Engine {
     }
     // Bloom is a dark-theme effect: on a light background almost every pixel passes its threshold.
     if (q.bloom && this.colors?.scene?.bloom !== false) {
-      const bloom = new UnrealBloomPass(new THREE.Vector2(size.w, size.h), 0.85, 0.55, 0.62)
+      const bloom = new UnrealBloomPass(new THREE.Vector2(size.w, size.h), BLOOM.strength, BLOOM.radius, BLOOM.threshold)
       this.passes.bloom = bloom
       composer.addPass(bloom)
     }
-    if (q.heat) {
+    if (this.effects.heat) {
       const heat = new ShaderPass(HEAT_SHADER)
       this.passes.heat = heat
       composer.addPass(heat)
@@ -210,7 +211,7 @@ export class Engine {
     }
     const finish = new ShaderPass(FINISH_SHADER)
     this.passes.finish = finish
-    finish.uniforms.uVignette.value = this.colors?.scene?.vignette ?? 0.9
+    finish.uniforms.uVignette.value = this.effects.vignette ? (this.colors?.scene?.vignette ?? 0.9) : 0
     composer.addPass(finish)
     composer.addPass(new OutputPass())
     if (q.antialias === 'fxaa' || q.antialias === 'taa') {
@@ -272,9 +273,22 @@ export class Engine {
     this.emit('debugview', this.debugView)
   }
 
+  /**
+   * An event flash (compromise, shadow, cut, outcome): raises the bloom for a moment, and the chromatic split too when
+   * that effect is on. Nothing with reduced motion.
+   */
   pulseAberration(amount = 1) {
-    if (this.reducedMotion || !this.quality.chromatic) return
+    if (this.reducedMotion) return
     this.aberrationPulse = Math.max(this.aberrationPulse, amount)
+  }
+
+  /** Turns the cinematic effects (vignette, chromatic, heat) on or off; heat needs its own pass, so it rebuilds. */
+  setEffects(next = {}) {
+    const merged = { ...this.effects, ...next }
+    const rebuild = merged.heat !== this.effects.heat
+    this.effects = merged
+    if (rebuild && this.composer) this._buildComposer()
+    else if (this.passes?.finish) this.passes.finish.uniforms.uVignette.value = merged.vignette ? (this.colors?.scene?.vignette ?? 0.9) : 0
   }
 
   _loop(now) {
@@ -324,9 +338,10 @@ export class Engine {
     renderer.info.reset()
     if (this.passes?.finish) {
       this.aberrationPulse = Math.max(0, this.aberrationPulse - 0.03)
-      this.passes.finish.uniforms.uAberration.value = this.aberrationPulse * 1.6 + (this.quality.chromatic ? 0.15 : 0)
+      this.passes.finish.uniforms.uAberration.value = this.effects.chromatic ? this.aberrationPulse * 1.6 + 0.15 : 0
       this.passes.finish.uniforms.uTime.value = this.time
     }
+    if (this.passes?.bloom) this.passes.bloom.strength = BLOOM.strength + this.aberrationPulse * BLOOM.eventBoost
     if (this.passes?.heat) {
       const list = this.heatSources.slice(0, 8)
       list.forEach((s, i) => this.passes.heat.uniforms.uSources.value[i].set(s[0], s[1], s[2]))

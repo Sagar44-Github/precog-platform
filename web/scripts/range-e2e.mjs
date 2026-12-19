@@ -45,7 +45,7 @@ function startBackend(dir) {
     PRECOG_DATA_DIR: join(dir, 'data'),
     HOST: '127.0.0.1',
     PORT: String(port),
-    WEB_DIST: join(repoRoot, 'web', 'dist'),
+    WEB_DIST: process.env.UX_WEB_DIST && process.env.UX_WEB_DIST !== 'bundle' ? resolve(process.env.UX_WEB_DIST) : join(repoRoot, 'web', 'dist'),
     COOKIE_SECURE: '0',
     AUTO_TRAIN_MODEL: '1',
     VALIDATE_CONTRACTS: '1',
