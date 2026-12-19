@@ -68,6 +68,9 @@ def test_view_before_any_session_is_404(flask_app):
     client.post("/api/x/login", json={"username": "analyst", "password": "test-analyst-password"})
     flask_app.extensions.get("precog_labs", {}).get("range") and flask_app.extensions["precog_labs"]["range"]._sessions.pop("analyst", None)
     assert client.get("/api/x/range/session").status_code == 404
+    # The console's first load asks optionally, so an empty range is a plain answer.
+    optional = client.get("/api/x/range/session?optional=1&network=1")
+    assert optional.status_code == 200 and optional.get_json() == {"active": False}
 
 
 def test_viewer_cannot_drive_the_range(flask_app):

@@ -26,6 +26,15 @@
 
 .m-top h1 { margin: 0; font-size: 17px; letter-spacing: 0.04em; }
 .m-top-actions { display: flex; align-items: center; gap: var(--space-2); }
+.m-desktop-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-s); color: var(--text); font-size: 13px; text-decoration: none; }
+.m-desktop-link:hover { background: var(--interactive-hover); }
+.m-top h1 { white-space: nowrap; }
+/* On a phone the theme button keeps its icon and accessible name; the word goes. */
+@media (max-width: 480px) {
+  .m-top { padding-inline: 14px; }
+  .m-theme-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .m-theme-toggle { min-width: 44px; justify-content: center; }
+}
 
 .m-screen { padding: 14px 14px 22px; display: grid; gap: 14px; }
 .m-title { margin: var(--space-2) 0; font-size: 21px; letter-spacing: -0.03em; }

@@ -5,7 +5,7 @@ import { api } from './api.js'
 import { Icon } from './icons.jsx'
 
 const STEPS = [
-  { path: '/console/topology', title: 'Start with the network', copy: 'Inspect the three simulated zones. Select a host to review its state and synthetic risk profile. Lite mode keeps this view usable without WebGL.', action: 'Open topology explorer' },
+  { path: '/twin', title: 'Start with the network', copy: 'Inspect the three simulated zones. Select a host to review its state and synthetic risk profile. Lite mode keeps this view usable without WebGL.', action: 'Open topology explorer' },
   { path: '/alerts', title: 'Review detection events', copy: 'The replay feeds scripted packets through the NIDS detector. Open an alert to review its host, severity, and technique context.', action: 'Open alerts' },
   { path: '/forecasts', title: 'Inspect the forecast', copy: 'Review the recorded candidate set and each prediction outcome. A forecast is a ranked guess for this replay, not a guarantee.', action: 'Open forecasts' },
   { path: '/containment', title: 'Propose, then confirm', copy: 'Containment changes only simulated in-memory host state. Review the target list and confirm explicitly; the tour never confirms an action for you.', action: 'Open containment' },

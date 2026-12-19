@@ -208,3 +208,42 @@ Not verified here:
   console has a stacked layout below 980 px, but the 3D gestures were only driven with a mouse in Playwright.
 - Screen-reader output beyond the ARIA roles and the live region the e2e checks.
 - Browsers other than Chromium.
+
+## 12. App pass: every other page
+
+After the console phases, every route of the app was opened in headless Chromium by
+`web/scripts/browser-audit.mjs`. That is 34 pages, at 390×844, 820×1180 and 1440×900, in both the sample and the live
+data mode. Each page gets axe, a horizontal-overflow check, 44 px touch targets on phones, the SIMULATION label, the
+shared navigation and a minimum reading size. Results and every screenshot are in `docs/audit/app-pass/`.
+
+Removed:
+- **Ten unrouted copies in `web/src/areas/ops/`**: analytics, containment, forecast-detail, forecasts, host-detail,
+  hosts, incident-detail, incidents, replay-studio and scenario-builder, plus the helper files only they used
+  (`forecast-evidence.jsx`, `forecast-analytics.css`, `replay-studio.css`). No route imported them. The live pages
+  are in `areas/precog`, `areas/twin`, `areas/incidents`, `areas/containment` and `areas/replay`, and
+  `ops-pages.test.jsx` now tests those.
+- **The topology explorer (`/console/topology`)**: it duplicated the network digital twin, which also has overlays,
+  camera presets, time travel and route tracing. The old address now redirects to `/twin`, and the guided tour and
+  Help link point there. The What-if lab was removed earlier (`/lab` redirects to the live console).
+
+Kept and joined up: the phone app (`/mobile`) now runs full screen with its own tab bar and a "Desktop" link back,
+instead of a phone frame inside the desktop shell. It is listed in the sidebar and the command palette.
+
+Fixed, by page:
+| Page | Problem found | Fix |
+|---|---|---|
+| Shell top bar, 768–1023 px | "Workspace" breadcrumb and "DATASET" label drawn over each other | breadcrumb prefix, button words and dataset label hidden on tablets (accessible names kept) |
+| Host detail | "View in network twin" was an empty blue button (accent text on accent background); history card had no padding; 8–9 px labels | link colour rule no longer applies to the filled link; card padding; labels 10–13 px |
+| Forecast detail | formula printed twice, the second a hard-coded Markov form that is wrong for the blended model | only the backend's formula is shown (generic form only as a fallback) |
+| Forecasts | 9–10 px rows | 11–13 px |
+| Run report, run comparison | session metrics shown as raw JSON | metric cards, calibration table and a two-run metric table that marks changed values |
+| Replay console | scenario name cut to "GOLDEN-PAT" | wider select |
+| Alerts | "All severities" and the technique placeholder truncated | filter fields at least 160 px |
+| System health | the crypto, stego and range engines were missing (they register outside the add-on loader) | `/api/x/system` reports `labs` from a real import check of each engine and the role code it calls (contract updated); new "Lab engines" panel |
+| Live console | every first visit logged a 404 (no session yet) | `GET /api/x/range/session?optional=1` answers `{"active": false}`; the 404 stays for plain reads |
+| Live console, ≤ 1240 px | control rail scrolled sideways with a hidden scrollbar, so controls sat off screen | rail wraps; on phones the camera modes keep natural width; map heading no longer offset for the desktop tool strip; new `responsive` e2e step checks 820 and 390 px |
+| Live console | session dialog copy 13 px; presets in a 3-column grid that left orphans | 14 px; 2×2 grid (4 across from 1180 px, 1 column on phones) |
+| Dataset comparison, phone | table needed a sideways scroll that a keyboard could not reach | three columns fit at 390 px; table is focusable |
+| Phone app | alert buttons' accessible name did not contain their visible text (axe `label-content-name-mismatch`); header title wrapped | name is the visible text; theme button icon-only below 480 px |
+| Help, About | described the old console | live console keys, range/crypto/stego glossary, About covers the range and labs |
+| Landing | "Start Golden Path in SOC" opened the 3D range, where the scripted replay does not play | opens the replay console |

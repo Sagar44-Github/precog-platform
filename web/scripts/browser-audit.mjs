@@ -44,6 +44,17 @@ const routeSpecs = [
   ['analytics-lab', '/app/analytics'],
   ['response-governance', '/app/containment'],
   ['console-classic', '/app/console-classic'],
+  ['live-console', '/app/console?quality=low&autoquality=0'],
+  ['datasets', '/app/datasets'],
+  ['dataset-detail', '/app/datasets/demo-6'],
+  ['dataset-compare', '/app/datasets/compare'],
+  ['dataset-upload', '/app/datasets/upload'],
+  ['help', '/app/help'],
+  ['about', '/app/about'],
+  ['audit-log', '/app/audit'],
+  ['system-health', '/app/system'],
+  ['settings', '/app/settings'],
+  ['mobile-app', '/app/mobile'],
 ]
 const report = { browser: 'Playwright Chromium (SwiftShader)', modes: {} }
 const expectedEvents = []
@@ -116,6 +127,13 @@ async function checkViewport(page, mode, routeName, path, size) {
   if (routeName === 'response-governance') await page.getByRole('heading', { name: 'Response governance' }).waitFor({ timeout: 12000 }).catch(() => {})
   if (routeName === 'incidents') await page.locator('.incident-filter-grid label').first().waitFor({ timeout: 12000 }).catch(() => {})
   if (routeName === 'asset-directory') await page.locator('.virtual-table-window > .virtual-table-row').first().waitFor({ timeout: 12000 }).catch(() => {})
+  if (routeName === 'live-console') {
+    await page.locator('.rng-app').waitFor({ timeout: 15000 }).catch(() => {})
+    await page.waitForFunction(() => window.__precogRange?.hosts?.().length > 0 || document.querySelector('.rng-lite'), null, { timeout: 30000 }).catch(() => {})
+  }
+  if (['datasets', 'dataset-detail', 'dataset-compare', 'dataset-upload', 'help', 'about', 'audit-log', 'system-health', 'settings', 'mobile-app'].includes(routeName)) {
+    await page.locator('.app-shell-content h1, .app-shell-content h2').first().waitFor({ timeout: 12000 }).catch(() => {})
+  }
   if (routeName === 'console-classic') {
     await page.locator('.c-app').waitFor({ timeout: 8000 }).catch(() => {})
     await page.waitForFunction(() => document.querySelector('.c-scene canvas'), null, { timeout: 15000 }).catch(() => {})
@@ -163,6 +181,7 @@ async function checkViewport(page, mode, routeName, path, size) {
   }
   if (!state.hasSimulationLabel) failures.push('SIMULATION label missing')
   if (routeName === 'console-classic' && state.canvasCount === 0) failures.push('3D canvas is missing')
+  if (routeName === 'live-console' && state.canvasCount === 0 && !await page.locator('.rng-lite').count()) failures.push('live console rendered neither the 3D view nor the Lite map')
   if (routeName === 'console-classic' && !state.hasCommandTrigger) failures.push('command palette trigger is missing')
   if (routeName === 'incidents' && state.readingSizes.incidentFilterLabel !== null && state.readingSizes.incidentFilterLabel < 14) failures.push('incident filter labels are below the 14px reading minimum')
   if (routeName === 'asset-directory' && state.readingSizes.assetTableRow !== null && state.readingSizes.assetTableRow < 13) failures.push('asset table rows are below the 13px reading minimum')
@@ -178,9 +197,11 @@ async function checkViewport(page, mode, routeName, path, size) {
     })
     if (overlap) failures.push('mobile Lite-view caption overlaps the host list')
   }
-  if (!['login', 'landing'].includes(routeName) && !state.hasSidebar) failures.push('shared navigation sidebar is missing')
+  // The phone app runs full screen with its own tab bar, so it has no desktop sidebar by design.
+  if (!['login', 'landing', 'mobile-app'].includes(routeName) && !state.hasSidebar) failures.push('shared navigation sidebar is missing')
+  if (routeName === 'mobile-app' && !await page.locator('.m-tabs').count()) failures.push('phone app tab bar is missing')
   if (routeName === 'landing' && !await page.locator('.landing-stage-visual').count()) failures.push('public landing page did not render its demonstration stage')
-  if (['login', 'landing', 'alerts', 'alert-detail', 'reports', 'report-detail', 'incidents', 'incident-detail', 'replay-studio', 'scenario-library', 'scenario-builder', 'scenario-edit', 'run-history', 'run-detail', 'run-compare', 'network-twin', 'asset-directory', 'host-detail', 'forecasts', 'forecast-detail', 'analytics-lab', 'response-governance'].includes(routeName)) {
+  if (['login', 'landing', 'alerts', 'alert-detail', 'reports', 'report-detail', 'incidents', 'incident-detail', 'replay-studio', 'scenario-library', 'scenario-builder', 'scenario-edit', 'run-history', 'run-detail', 'run-compare', 'network-twin', 'asset-directory', 'host-detail', 'forecasts', 'forecast-detail', 'analytics-lab', 'response-governance', 'live-console', 'datasets', 'dataset-detail', 'dataset-compare', 'dataset-upload', 'help', 'about', 'audit-log', 'system-health', 'settings', 'mobile-app'].includes(routeName)) {
     await page.addScriptTag({ path: join(repoRoot, 'web', 'node_modules', 'axe-core', 'axe.min.js') })
     const accessibility = await page.evaluate(async () => {
       const result = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })
@@ -478,13 +499,12 @@ async function runMode(browser, mode, port, dbDir, errors) {
     await page.goto(`${base}/app/forecasts/${encodeURIComponent(detailForecastId)}`, { waitUntil: 'domcontentloaded' })
     await page.getByRole('heading', { name: new RegExp(`Forecast ${detailForecastId}`) }).waitFor({ timeout: 10000 })
     await page.getByRole('heading', { name: 'Why these hosts' }).waitFor({ timeout: 10000 })
+    // The What-if lab was removed; its old address now opens the live console.
     await page.goto(`${base}/app/lab`, { waitUntil: 'domcontentloaded' })
-    await page.getByRole('heading', { name: 'What changes if we contain?' }).waitFor({ timeout: 10000 })
-    await page.getByRole('combobox', { name: 'Hypothetical attacker host' }).selectOption('host-a')
-    const serverTarget = page.getByRole('checkbox', { name: /Web Server B/ })
-    if (await serverTarget.count()) await serverTarget.check()
-    await page.getByRole('button', { name: 'Compare hypothetical forecasts' }).click()
-    await page.getByText(/of the original model probability was assigned/).waitFor({ timeout: 10000 })
+    await page.waitForURL('**/app/console', { timeout: 10000 })
+    // So was the topology explorer; its address opens the network twin.
+    await page.goto(`${base}/app/console/topology`, { waitUntil: 'domcontentloaded' })
+    await page.waitForURL('**/app/twin', { timeout: 10000 })
     await page.goto(`${base}/app/analytics`, { waitUntil: 'domcontentloaded' })
     await page.getByRole('heading', { name: 'Can we defend the estimate?' }).waitFor({ timeout: 10000 })
     await page.getByRole('button', { name: 'Run evaluation' }).click()
@@ -493,7 +513,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
       const reason = await page.locator('.precog-error[role="alert"]').innerText().catch(() => 'no evaluation result was returned')
       throw new Error(`Precog evaluation failed in the browser flow: ${reason}`)
     }
-    report.precogLabFlow = 'opened a forecast explanation, ran a read-only Web Server B containment what-if, and reproduced the seed-zero held-out evaluation'
+    report.precogLabFlow = 'opened a forecast explanation, checked that the removed What-if and topology explorer addresses redirect, and reproduced the seed-zero held-out evaluation'
 
     if (mode === 'sample') {
       if (incidentId) {

@@ -226,6 +226,17 @@
 
 @media (max-width: 1023px) {
   .app-shell { --sidebar-width: 56px; }
+  /* Tablet: give the page title the room. The breadcrumb prefix, the button words and the
+     dataset label go; their accessible names stay. */
+  .app-breadcrumb { flex: 1 1 auto; }
+  .app-breadcrumb > span, .app-breadcrumb > svg { display: none; }
+  .workspace-switcher > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .workspace-switcher select { max-width: 140px; }
+  .top-theme-toggle { min-width: 40px; justify-content: center; }
+  .top-theme-toggle span { display: none; }
+  .command-trigger { width: 40px; justify-content: center; padding: 0; }
+  .command-trigger > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .command-trigger kbd { display: none; }
 }
 
 @media (max-width: 620px) {

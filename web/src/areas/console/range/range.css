@@ -235,9 +235,11 @@
 }
 .rng-dialog.wide { width: min(860px, 100%); }
 .rng-dialog h2 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 20px; line-height: 1.25; }
-.rng-dialog p { margin: 0; }
-.rng-preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-.rng-preset-grid.modes { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.rng-dialog p { margin: 0; font-size: 14px; line-height: 1.5; }
+/* Four networks and four modes: 4 across when there is room, otherwise 2 × 2, then one column on a phone. */
+.rng-preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 1180px) { .rng-preset-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .rng-preset-grid { grid-template-columns: minmax(0, 1fr); } }
 .rng-preset {
   display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-m); text-align: left; cursor: pointer;
   background: var(--surface-sunken); color: var(--text); font: inherit;
@@ -451,6 +453,10 @@
   .c-app.rng-app { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
   .rng-scores { display: none; }
   .rng-rail .c-rail-caption { display: none; }
+  /* The rail's scrollbar is hidden, so on narrower screens it wraps instead of hiding controls off the edge. */
+  .rng-rail { flex-wrap: wrap; row-gap: 6px; overflow-x: visible; height: auto; min-height: 48px; padding-block: 6px; }
+  .rng-rail-fill { display: none; }
+  .rng-rail-group:first-of-type { border-left: 0; padding-left: 0; }
 }
 @media (max-width: 980px) {
   .c-app.rng-app { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto; }
@@ -460,10 +466,15 @@
   .rng-help-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 620px) {
+  /* Phone: the camera modes share one row (44px tall touch targets, natural width) and wrap if they must. */
+  .rng-rail-group { flex-wrap: wrap; row-gap: 6px; max-width: 100%; }
+  .rng-rail .c-rail-btn.rng-rail-compact { min-width: 44px; padding: 0 9px; }
   .rng-tools { top: auto; bottom: 10px; left: 10px; right: 10px; width: auto; height: 132px; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
   .rng-tool-group { flex: none; width: 320px; display: grid; grid-template-columns: 1fr 1fr; align-content: start; overflow-y: auto; }
   .rng-tool-group h3 { grid-column: 1 / -1; }
-  .rng-map-heading, .rng-summary.c-summary { left: 16px; }
+  .rng-app .rng-map-heading, .rng-summary.c-summary { left: 16px; }
+  .rng-app .rng-map-heading h1 { font-size: 18px; }
+  .rng-lite { inset: 84px 12px 152px 12px; }
   .rng-summary.c-summary { display: none; }
   .rng-guide { left: 10px; right: 10px; width: auto; top: 80px; }
   .rng-event-detail { left: 10px; width: calc(100% - 20px); bottom: 150px; }

@@ -149,17 +149,18 @@ export default function LandingPage() {
     window.setTimeout(() => navigate(username ? requested : '/login', username ? undefined : { state: { from: requested } }), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260)
   }
 
+  // The scripted Golden Path plays in the replay console; /console is the interactive 3D range.
   async function runBackendReplay() {
     if (!username) {
-      navigate('/login', { state: { from: '/console' } })
+      navigate('/login', { state: { from: '/console-classic' } })
       return
     }
     setMessage('Starting the scripted Golden Path…')
     try {
       await api.startReplay(data.simulation.scenarioId, 1)
-      navigate('/console')
+      navigate('/console-classic')
     } catch (error) {
-      setMessage(error.message || 'Open the console and start the Golden Path there.')
+      setMessage(error.message || 'Open the replay console and start the Golden Path there.')
     }
   }
 

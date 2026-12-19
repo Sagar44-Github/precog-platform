@@ -22,7 +22,7 @@
 .c-control-label { margin: 0 5px; color: var(--text-muted); font: 8px var(--font-mono); letter-spacing: 0.12em; white-space: nowrap; }
 .c-replay select, .c-btn { min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface-raised); color: var(--text); font: 11px var(--font-mono); cursor: pointer; }
 .c-replay select { min-width: 62px; }
-.c-replay .c-select-scenario { width: 128px; text-transform: uppercase; letter-spacing: 0.04em; }
+.c-replay .c-select-scenario { width: 168px; text-transform: uppercase; letter-spacing: 0.02em; }
 .c-replay select:focus-visible, .c-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .c-btn { transition: transform var(--duration-fast) var(--motion-ease), border-color var(--duration-fast) ease, background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
 .c-btn:hover:not(:disabled) { border-color: var(--accent); }

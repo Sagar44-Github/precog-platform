@@ -104,6 +104,8 @@ def test_system_status_reports_runtime_and_module_health(logged_in):
     assert body["versions"]["python"] and body["versions"]["flask"] and body["versions"]["sqlite"]
     assert body["modules"]["detect_events"] == "registered"
     assert body["checks"]["contract_validation"] is True
+    # The lab engines register outside the add-on loader, so the status lists them on their own.
+    assert body["labs"] == {"lab.crypto": "available", "lab.stego": "available", "lab.range_engine": "available", "lab.results_export": "available"}
 
 
 def test_new_read_endpoints_require_login(client):

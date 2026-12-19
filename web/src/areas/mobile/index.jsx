@@ -1,4 +1,4 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { SimulationBadge, StaleBanner, ToastProvider } from '../../shared/components.jsx'
 import { ThemeToggle } from '../../shared/theme-context.jsx'
 import { useWorldState } from '../../shared/usePolling.js'
@@ -41,7 +41,7 @@ export default function MobileApp() {
   return (
     <ToastProvider>
       <div className="m-app">
-        <header className="m-top"><h1>Precog SOC</h1><div className="m-top-actions"><ThemeToggle className="m-theme-toggle" /><SimulationBadge /></div></header>
+        <header className="m-top"><h1>Precog SOC</h1><div className="m-top-actions"><Link className="m-desktop-link" to="/console" title="Open the desktop workspace">Desktop</Link><ThemeToggle className="m-theme-toggle" /><SimulationBadge /></div></header>
         <StaleBanner stale={stale} />
         <Routes>
           <Route index element={<HomeScreen state={state} stale={stale} canOperate={canOperate} />} />

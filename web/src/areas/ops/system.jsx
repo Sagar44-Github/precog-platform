@@ -10,6 +10,7 @@ export default function SystemPage() {
   const load = useCallback(() => api.system(), [])
   const { data, loading, error, refresh } = useResource(load, 'system-status')
   const modules = data ? Object.entries(data.modules || {}) : []
+  const labs = data ? Object.entries(data.labs || {}) : []
   const hooks = data?.hooks || []
   const checks = data?.checks || {}
   const versions = data?.versions || {}
@@ -34,6 +35,9 @@ export default function SystemPage() {
           <div><dt>SQLite</dt><dd className="ops-mono">{versions.sqlite || 'Unavailable'}</dd></div>
           <div><dt>Hooks</dt><dd>{hooks.join(', ') || 'None registered'}</dd></div>
         </dl></div></section>
+        <section className="ops-card"><div className="ops-card-header"><div><h3>Lab engines</h3><p>Crypto, stego and cyber-range code the live console calls; each must import with the role code it uses</p></div></div><div className="ops-card-body"><div className="ops-module-grid">
+          {labs.length ? labs.map(([name, status]) => <div className="ops-module" key={name}><span>{name}</span><b className={status === 'available' ? 'ops-check-ok' : 'ops-check-warn'}>{status}</b></div>) : <p className="ops-muted">This backend did not report lab engines.</p>}
+        </div></div></section>
       </div>
       <section className="ops-card ops-system-checks"><div className="ops-card-header"><div><h3>Readiness checks</h3><p>Local demo configuration and supporting files</p></div></div><div className="ops-card-body"><div className="ops-module-grid">
         <Check name="Contract validation" value={checks.contract_validation} />

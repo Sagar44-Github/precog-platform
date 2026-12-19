@@ -188,6 +188,9 @@ def range_view():
     since = request.args.get("since", "0")
     if not since.isdigit():
         raise ApiError("bad_request", "'since' must be a whole number.", 400)
+    # optional=1 asks "is there a session?": no session is then a normal answer, not a 404.
+    if request.args.get("optional") == "1" and labs()["range"].peek(_user()) is None:
+        return jsonify({"active": False})
     session = labs()["range"].get(_user())
     with session.lock:
         return jsonify(session.view(int(since), include_network=request.args.get("network") == "1"))

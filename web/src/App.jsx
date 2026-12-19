@@ -26,7 +26,6 @@ const AboutPage = lazy(() => import('./areas/ops/about.jsx'))
 const AuditPage = lazy(() => import('./areas/ops/audit.jsx'))
 const SystemPage = lazy(() => import('./areas/ops/system.jsx'))
 const SettingsPage = lazy(() => import('./areas/ops/settings.jsx'))
-const TopologyExplorerPage = lazy(() => import('./areas/console/topology-explorer.jsx'))
 const DatasetsPage = lazy(() => import('./areas/datasets/index.jsx'))
 const DatasetDetailPage = lazy(() => import('./areas/datasets/index.jsx').then((module) => ({ default: module.DatasetDetailPage })))
 const DatasetComparePage = lazy(() => import('./areas/datasets/index.jsx').then((module) => ({ default: module.DatasetComparePage })))
@@ -47,7 +46,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Suspense fallback={<LoadingState />}><LandingPage /></Suspense>} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/console/topology" element={<WorkspacePage><TopologyExplorerPage /></WorkspacePage>} />
+        <Route path="/console/topology" element={<Navigate to="/twin" replace />} />
         <Route path="/alerts" element={<WorkspacePage><AlertsPage /></WorkspacePage>} />
         <Route path="/alerts/:alertId" element={<WorkspacePage><AlertDetailPage /></WorkspacePage>} />
         <Route path="/reports" element={<WorkspacePage><ReportsPage /></WorkspacePage>} />
@@ -73,7 +72,8 @@ export default function App() {
         <Route path="/lab" element={<Navigate to="/console" replace />} />
         <Route path="/analytics" element={<WorkspacePage><AnalyticsApp /></WorkspacePage>} />
         <Route path="/containment" element={<WorkspacePage><ContainmentApp /></WorkspacePage>} />
-        <Route path="/mobile/*" element={<WorkspacePage><MobileApp /></WorkspacePage>} />
+        {/* The phone app has its own header and tab bar, so it runs full screen rather than inside the desktop shell. */}
+        <Route path="/mobile/*" element={<RequireAuth><Suspense fallback={<LoadingState />}><MobileApp /></Suspense></RequireAuth>} />
         <Route path="/console-classic/*" element={<WorkspacePage><ConsoleApp /></WorkspacePage>} />
         <Route path="/console" element={<WorkspacePage><RangeApp /></WorkspacePage>} />
         <Route path="/console/*" element={<Navigate to="/console" replace />} />

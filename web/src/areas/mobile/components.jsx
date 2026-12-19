@@ -54,7 +54,7 @@ export function ThreatLevelCard({ state, stale }) {
 export function AlertCard({ alert, onOpen }) {
   const technique = alert.technique_id ? `${alert.technique_name} · ${alert.technique_id}` : null
   return (
-    <button type="button" className="m-alert" onClick={() => onOpen && onOpen(alert)} aria-label={`${severityMeta(alert.severity).word} alert on ${alert.host}`}>
+    <button type="button" className="m-alert" onClick={() => onOpen && onOpen(alert)}>
       <span className="m-row"><SeverityBadge severity={alert.severity} /><span className="m-mono m-caption">{formatTime(alert.ts)}</span></span>
       <p>{alert.explanation}</p>
       <span className="m-row">

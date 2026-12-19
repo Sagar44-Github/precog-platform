@@ -9,6 +9,7 @@
     "world_version": { "type": "integer", "minimum": 0 },
     "hooks": { "type": "array", "items": { "type": "string" } },
     "modules": { "type": "object", "additionalProperties": { "type": "string" } },
+    "labs": { "type": "object", "additionalProperties": { "type": "string" } },
     "versions": {
       "type": "object",
       "properties": {"python": {"type": "string"}, "flask": {"type": "string"}, "sqlite": {"type": "string"}},

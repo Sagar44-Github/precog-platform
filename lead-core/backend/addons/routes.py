@@ -1747,6 +1747,7 @@ def system_status():
     payload = {
         "status": "ok", "data_mode": ctx["config"].data_mode, "world_version": ctx["world"].version,
         "hooks": ctx["hooks"].registered(), "modules": ctx["load_report"],
+        "labs": _lab_status(),
         "versions": {"python": platform.python_version(), "flask": package_version("Flask"), "sqlite": sqlite3.sqlite_version},
         "checks": {"contract_validation": ctx["contracts"] is not None, "audit_log_available": bool(audit_path and (audit_path.is_file() or audit_path.parent.is_dir()))},
     }
@@ -2002,6 +2003,7 @@ def replay_scenario_save():
     return jsonify(scenario), 201
 
 from .lab import routes as _lab_routes  # noqa: E402,F401  (registers the lab, range and results routes on bp)
+from .lab import lab_status as _lab_status  # noqa: E402
 
 
 @bp.route("/<path:rest>", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

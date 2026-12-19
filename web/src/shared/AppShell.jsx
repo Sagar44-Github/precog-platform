@@ -33,6 +33,7 @@ export function CommandPalette({ open, onClose }) {
     { label: 'Open dataset workspaces', detail: 'Review available packs, sources, and capabilities', icon: 'layers', keywords: 'datasets workspaces packs data', run: () => navigate('/datasets') },
     { label: 'Compare datasets', detail: 'Compare scope, provenance, and supported workflows', icon: 'sliders', keywords: 'datasets compare capability', run: () => navigate('/datasets/compare') },
     { label: 'Open alert explorer', detail: 'Search and review detection events', icon: 'activity', keywords: 'alerts events', run: () => navigate('/alerts') },
+    { label: 'Open phone app', detail: 'The phone layout: status, alerts, forecast and history', icon: 'smartphone', keywords: 'mobile phone app pwa', run: () => navigate('/mobile') },
     { label: 'Open session reports', detail: 'Review replay reports and timelines', icon: 'sliders', keywords: 'reports metrics', run: () => navigate('/reports') },
     ...(role === 'viewer' ? [] : [{ label: 'Choose and start a replay', detail: 'Open scenarios available in the active workspace; Golden Path is available in demo-6', icon: 'play', keywords: 'golden path demo replay simulation', run: () => navigate('/replay') }]),
     { label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`, detail: 'Change the display theme', icon: theme === 'dark' ? 'sun' : 'moon', keywords: 'appearance color', run: toggleTheme },
@@ -434,6 +435,7 @@ export default function AppShell({ children }) {
             <Icon name="shield" /><span>Response governance</span>{pendingResponses > 0 && <b className="app-nav-count" aria-label={`${pendingResponses} pending response approvals`}>{pendingResponses}</b>}
           </NavLink>
           <MonitoringOperationsNav />
+          <NavLink to="/mobile" title="The phone app: status, alerts, forecast and history" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}><Icon name="smartphone" /><span>Phone app</span></NavLink>
           <NavLink to="/settings" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}><Icon name="settings" /><span>Settings</span></NavLink>
         </nav>
         <div className="app-sidebar-spacer" />

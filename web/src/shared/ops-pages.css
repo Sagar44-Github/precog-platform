@@ -40,7 +40,7 @@
 .ops-card-body { padding: 16px; }
 .ops-filter-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .ops-filter-fields { display: grid; min-width: 0; flex: 1; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 10px; }
-.ops-alert-filter .ops-filter-fields { grid-template-columns: minmax(170px, 2fr) repeat(7, minmax(90px, 1fr)); }
+.ops-alert-filter .ops-filter-fields { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 .ops-alert-filter .ops-filter-fields > :first-child { grid-column: span 2; }
 .ops-host-filter .ops-filter-fields { grid-template-columns: minmax(190px, 2fr) repeat(2, minmax(130px, 1fr)); }
 .ops-audit-filter .ops-filter-fields { grid-template-columns: repeat(5, minmax(115px, 1fr)); }

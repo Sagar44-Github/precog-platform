@@ -177,9 +177,10 @@ export default function RangeApp() {
     const preset = query.get('preset')
     const boot = preset
       ? api.rangeCreate(preset, query.get('mode') || 'sandbox', Number(query.get('seed') ?? 1337))
-      : api.rangeSession(0, true)
+      : api.rangeSessionIfAny()
     boot.then((state) => {
       if (cancelled) return
+      if (state && state.active === false) { setDialog('session'); return }
       resetLocal()
       ingest(state, [], { play: false })
       if (query.get('guide') === '1') setGuideOpen(true)

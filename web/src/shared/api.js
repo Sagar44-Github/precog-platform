@@ -189,6 +189,8 @@ export const api = {
   rangeGenerate: (preset, seed) => apiGet(`/api/x/range/generate?preset=${encodeURIComponent(preset)}&seed=${Number(seed) || 0}`),
   rangeCreate: (preset, mode, seed) => apiPost('/api/x/range/session', { preset, mode, seed }),
   rangeSession: (since = 0, network = false) => apiGet(`/api/x/range/session?since=${since}${network ? '&network=1' : ''}`),
+  // Resolves { active: false } instead of failing when this user has no range session yet.
+  rangeSessionIfAny: () => apiGet('/api/x/range/session?since=0&network=1&optional=1'),
   rangeAction: (side, action, target = null, extra = {}) => apiPost('/api/x/range/action', { side, action, target, ...extra }),
   rangeConfirm: (token) => apiPost('/api/x/range/confirm', { confirm_token: token }),
   rangeCancel: (token) => apiPost('/api/x/range/cancel', { confirm_token: token }),

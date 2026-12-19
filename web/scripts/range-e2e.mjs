@@ -478,6 +478,32 @@ async function main() {
       return { stats, screenshot: path }
     }, page)
 
+    await step('responsive', async () => {
+      // Tablet and phone: every rail control must be reachable without a hidden sideways scroll.
+      const sizes = [{ width: 820, height: 1180, name: '27-tablet.png' }, { width: 390, height: 844, name: '28-phone.png' }]
+      const out = []
+      for (const size of sizes) {
+        await page.setViewportSize({ width: size.width, height: size.height })
+        await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0`, { waitUntil: 'domcontentloaded' })
+        await page.locator('.rng-canvas, .rng-lite').first().waitFor({ timeout: 30000 })
+        await page.waitForTimeout(1500)
+        const fit = await page.evaluate(() => {
+          const rail = document.querySelector('.rng-rail')
+          return {
+            pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+            railOverflow: rail ? rail.scrollWidth - rail.clientWidth : null,
+          }
+        })
+        if (fit.pageOverflow > 1) throw new Error(`${size.width}px: page overflows sideways by ${fit.pageOverflow}px`)
+        if (fit.railOverflow > 1) throw new Error(`${size.width}px: rail hides ${fit.railOverflow}px of controls`)
+        const path = join(shots, size.name)
+        await page.screenshot({ path, timeout: 120000 })
+        out.push({ ...size, ...fit, screenshot: path })
+      }
+      await page.setViewportSize(viewport)
+      return out
+    }, page)
+
     if (perf) {
       for (const preset of ['office-40', 'enterprise-120', 'datacenter-150']) {
         for (const quality of (process.env.RANGE_E2E_PERF_QUALITY || 'low,medium').split(',')) {

@@ -13,6 +13,48 @@ function ErrorLine({ children }) {
   return children ? <p className="replay-error" role="alert">{children}</p> : null
 }
 
+// A ratio from the backend, or the reason there is none (no forecast resolved yet).
+function ratio(value) {
+  return value === null || value === undefined ? 'n/a' : `${(value * 100).toFixed(1)}%`
+}
+
+const METRIC_ROWS = [
+  ['forecasts_resolved', 'Forecasts resolved', (v) => (v ?? 0)],
+  ['hits', 'Hits (top 3)', (v) => (v ?? 0)],
+  ['precision_at_1', 'Precision @ 1', ratio],
+  ['precision_at_3', 'Precision @ 3', ratio],
+  ['containment_success_rate', 'Containment success', ratio],
+]
+
+// Session metrics of two runs, row by row; a changed value is marked.
+function MetricDiff({ left = {}, right = {} }) {
+  return <table className="run-calibration compare-metric-table"><thead><tr><th scope="col">Metric</th><th scope="col">Left run</th><th scope="col">Right run</th></tr></thead><tbody>
+    {METRIC_ROWS.map(([key, label, show]) => {
+      const a = show(left?.[key])
+      const b = show(right?.[key])
+      return <tr key={key} className={a === b ? '' : 'is-changed'}><th scope="row">{label}</th><td>{a}</td><td>{b}{a === b ? '' : ' ●'}</td></tr>
+    })}
+  </tbody></table>
+}
+
+function RunMetrics({ metrics }) {
+  if (!metrics) return <p className="replay-lede">This run recorded no Precog metrics.</p>
+  const bins = Array.isArray(metrics.calibration_bins) ? metrics.calibration_bins : []
+  return <div className="run-metrics">
+    <div className="replay-metric-grid">
+      <Metric label="Forecasts resolved" value={metrics.forecasts_resolved ?? 0} />
+      <Metric label="Hits (top 3)" value={metrics.hits ?? 0} />
+      <Metric label="Precision @ 1" value={ratio(metrics.precision_at_1)} />
+      <Metric label="Precision @ 3" value={ratio(metrics.precision_at_3)} />
+      <Metric label="Containment success" value={ratio(metrics.containment_success_rate)} />
+    </div>
+    {metrics.forecasts_resolved ? null : <p className="replay-lede">No forecast was resolved in this run, so the rates are not defined (n/a) rather than zero.</p>}
+    {bins.length > 0 && <table className="run-calibration"><caption>Calibration by confidence bin</caption><thead><tr><th scope="col">Confidence</th><th scope="col">Predictions</th><th scope="col">Mean confidence</th><th scope="col">Observed</th></tr></thead><tbody>
+      {bins.map((bin) => <tr key={bin.bin_low}><td>{Math.round(bin.bin_low * 100)}–{Math.round(bin.bin_high * 100)}%</td><td>{bin.count}</td><td>{ratio(bin.mean_confidence)}</td><td>{ratio(bin.observed_rate)}</td></tr>)}
+    </tbody></table>}
+  </div>
+}
+
 function Metric({ label, value }) {
   return <div className="replay-metric"><span>{label}</span><strong>{value ?? '—'}</strong></div>
 }
@@ -335,7 +377,7 @@ function RunDetailPage({ runId }) {
   const state = snapshot?.state || detail?.final_state
   const summary = detail?.summary
   return <main className="replay-page" aria-labelledby="run-detail-title"><div className="replay-page-head"><div><p className="replay-eyebrow">RUN REPORT · {runId}</p><h1 id="run-detail-title">{summary?.scenario_id || 'Run details'}</h1><p className="replay-lede">{summary?.description || 'Loading saved run evidence…'}</p></div><Link className="replay-secondary-button" to="/runs">Back to run history</Link></div><p className="replay-simulation-note"><span />{SIM_NOTE}</p><ErrorLine>{error}</ErrorLine>
-    {summary && <><div className="replay-metric-grid replay-report-metrics"><Metric label="Outcome" value={summary.outcome} /><Metric label="Alerts" value={summary.alerts_count} /><Metric label="Incidents" value={summary.incidents_count} /><Metric label="Actions" value={summary.actions_count} /></div><section className="replay-panel run-snapshot-panel"><div className="replay-panel-head"><div><p className="replay-eyebrow">TIME TRAVEL</p><h2>Recorded snapshots <span>{version} / {Math.max(0, index.at(-1)?.version || 0)}</span></h2></div></div><label className="replay-scrubber"><span>Scrub event history</span><input type="range" min="0" max={Math.max(0, index.at(-1)?.version || 0)} value={version} onChange={(e) => setVersion(Number(e.target.value))} /><b>Position {version}</b></label>{state && <div className="snapshot-state-grid"><Metric label="Graph hosts" value={state.graph?.hosts?.length || 0} /><Metric label="Alerts at this point" value={state.alerts?.length || 0} /><Metric label="Forecasts" value={state.forecasts?.length || 0} /><Metric label="Incidents" value={state.incidents?.length || 0} /><div className="snapshot-hosts">{(state.graph?.hosts || []).map((host) => <span key={host.host_id}><b>{host.name}</b><i>{host.state}</i></span>)}</div></div>}</section><section className="replay-panel run-data-panel"><h2>Precog metrics</h2><pre>{JSON.stringify(summary.metrics, null, 2)}</pre><h2>Forecasts and outcomes</h2>{(detail.final_state?.forecasts || []).map((forecast) => <article key={forecast.forecast_id}><b>{forecast.forecast_id}</b><span>{forecast.status}{forecast.outcome?.blocked ? ' · blocked hit' : ''}</span><p>{forecast.targets?.map((target) => `${target.rank}. ${target.host_id} ${(target.confidence * 100).toFixed(1)}%`).join(' · ')}</p></article>)}</section></>}
+    {summary && <><div className="replay-metric-grid replay-report-metrics"><Metric label="Outcome" value={summary.outcome} /><Metric label="Alerts" value={summary.alerts_count} /><Metric label="Incidents" value={summary.incidents_count} /><Metric label="Actions" value={summary.actions_count} /></div><section className="replay-panel run-snapshot-panel"><div className="replay-panel-head"><div><p className="replay-eyebrow">TIME TRAVEL</p><h2>Recorded snapshots <span>{version} / {Math.max(0, index.at(-1)?.version || 0)}</span></h2></div></div><label className="replay-scrubber"><span>Scrub event history</span><input type="range" min="0" max={Math.max(0, index.at(-1)?.version || 0)} value={version} onChange={(e) => setVersion(Number(e.target.value))} /><b>Position {version}</b></label>{state && <div className="snapshot-state-grid"><Metric label="Graph hosts" value={state.graph?.hosts?.length || 0} /><Metric label="Alerts at this point" value={state.alerts?.length || 0} /><Metric label="Forecasts" value={state.forecasts?.length || 0} /><Metric label="Incidents" value={state.incidents?.length || 0} /><div className="snapshot-hosts">{(state.graph?.hosts || []).map((host) => <span key={host.host_id}><b>{host.name}</b><i>{host.state}</i></span>)}</div></div>}</section><section className="replay-panel run-data-panel"><h2>Precog metrics</h2><RunMetrics metrics={summary.metrics} /><h2>Forecasts and outcomes</h2>{(detail.final_state?.forecasts || []).map((forecast) => <article key={forecast.forecast_id}><b>{forecast.forecast_id}</b><span>{forecast.status}{forecast.outcome?.blocked ? ' · blocked hit' : ''}</span><p>{forecast.targets?.map((target) => `${target.rank}. ${target.host_id} ${(target.confidence * 100).toFixed(1)}%`).join(' · ')}</p></article>)}</section></>}
   </main>
 }
 
@@ -347,7 +389,7 @@ function RunComparePage() {
   const second = params.get('b') || ''
   useEffect(() => { if (first && second) api.compareRuns(first, second).then(setComparison).catch((issue) => setError(issue.message)) }, [first, second])
   return <main className="replay-page" aria-labelledby="run-compare-title"><div className="replay-page-head"><div><p className="replay-eyebrow">SIDE-BY-SIDE · SCRIPTED RUNS</p><h1 id="run-compare-title">Run comparison</h1><p className="replay-lede">Wall-clock fields are excluded; alert, incident, forecast, action, outcome and metric differences remain visible.</p></div><Link className="replay-secondary-button" to="/runs">Run history</Link></div><p className="replay-simulation-note"><span />{SIM_NOTE}</p><ErrorLine>{error}</ErrorLine>
-    {comparison && <><div className="compare-identity"><span>{comparison.left_run_id}</span><b aria-hidden="true">↔</b><span>{comparison.right_run_id}</span><strong>{comparison.identical ? 'IDENTICAL SCRIPTED RESULT' : 'DIFFERENCES FOUND'}</strong></div><p className="replay-copy">{comparison.simulation_note}</p><div className="compare-grid">{['outcome', 'alerts', 'incidents', 'forecasts', 'actions', 'metrics'].map((key) => <section className="replay-panel compare-card" key={key}><p className="replay-eyebrow">{key.toUpperCase()}</p><h2>{key === 'metrics' ? 'Metrics' : key === 'outcome' ? `${comparison.changes.outcome.left} → ${comparison.changes.outcome.right}` : `${comparison.changes[key].left_count} → ${comparison.changes[key].right_count}`}</h2>{key === 'metrics' ? <div className="compare-metrics"><pre>{JSON.stringify(comparison.changes.metrics.left, null, 2)}</pre><pre>{JSON.stringify(comparison.changes.metrics.right, null, 2)}</pre></div> : key === 'outcome' ? <p>Run outcome comparison, including completion and error state.</p> : <><p>{comparison.changes[key].added.length} added · {comparison.changes[key].removed.length} removed</p>{comparison.changes[key].added.slice(0, 5).map((item, index) => <pre className="compare-diff-added" key={`added-${index}`}>+ {JSON.stringify(item, null, 2)}</pre>)}{comparison.changes[key].removed.slice(0, 5).map((item, index) => <pre className="compare-diff-removed" key={`removed-${index}`}>− {JSON.stringify(item, null, 2)}</pre>)}</>}</section>)}</div></>}
+    {comparison && <><div className="compare-identity"><span>{comparison.left_run_id}</span><b aria-hidden="true">↔</b><span>{comparison.right_run_id}</span><strong>{comparison.identical ? 'IDENTICAL SCRIPTED RESULT' : 'DIFFERENCES FOUND'}</strong></div><p className="replay-copy">{comparison.simulation_note}</p><div className="compare-grid">{['outcome', 'alerts', 'incidents', 'forecasts', 'actions', 'metrics'].map((key) => <section className="replay-panel compare-card" key={key}><p className="replay-eyebrow">{key.toUpperCase()}</p><h2>{key === 'metrics' ? 'Metrics' : key === 'outcome' ? `${comparison.changes.outcome.left} → ${comparison.changes.outcome.right}` : `${comparison.changes[key].left_count} → ${comparison.changes[key].right_count}`}</h2>{key === 'metrics' ? <MetricDiff left={comparison.changes.metrics.left} right={comparison.changes.metrics.right} /> : key === 'outcome' ? <p>Run outcome comparison, including completion and error state.</p> : <><p>{comparison.changes[key].added.length} added · {comparison.changes[key].removed.length} removed</p>{comparison.changes[key].added.slice(0, 5).map((item, index) => <pre className="compare-diff-added" key={`added-${index}`}>+ {JSON.stringify(item, null, 2)}</pre>)}{comparison.changes[key].removed.slice(0, 5).map((item, index) => <pre className="compare-diff-removed" key={`removed-${index}`}>− {JSON.stringify(item, null, 2)}</pre>)}</>}</section>)}</div></>}
   </main>
 }
 
