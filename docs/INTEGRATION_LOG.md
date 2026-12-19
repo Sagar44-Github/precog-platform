@@ -204,3 +204,13 @@ Step F decisions:
    `honeytoken.py` at JPEG quality 95 and 75 in `test_honeytoken_limits.py`).
 3. The session key fingerprint changes every run (a fresh X25519 exchange), so the demo script gives its form
    (16 hex characters, the same in the handshake and the wire frame), not a value.
+
+## Polish checkpoints (`lead-core-polish`)
+
+Started from `lead-core-merge` at `a32e435`, tagged `backup-before-polish-2026-12-20` (pushed). To go back:
+`git switch lead-core-merge`. Behaviour, selectors, ARIA labels, tour targets, shortcuts and API calls stay the same
+unless a row says otherwise.
+
+| Step | Commit | Tests |
+|---|---|---|
+| 0 – audit (`docs/polish/AUDIT.md`): `web/scripts/polish-shots.mjs` captures light and dark at 1366x768 and 1920x1080 in 8 states (32 `docs/polish/before-*.png`) and measures colours, fonts, borders, boxes, caps labels, badges, controls, scene labels, FPS, draw calls and post passes (`before-metrics.json`); ranked list of what makes it busy | this commit | web 1 + 351; build OK; 0 console errors in the captures |
