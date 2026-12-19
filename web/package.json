@@ -17,7 +17,8 @@
     "audit:upload": "node scripts/d8-upload-browser-audit.mjs",
     "audit:scale": "node scripts/d6-scale-audit.mjs",
     "audit:landing": "node scripts/landing-browser-audit.mjs",
-    "e2e:containment": "node scripts/containment-e2e.mjs"
+    "e2e:containment": "node scripts/containment-e2e.mjs",
+    "release:check": "node scripts/release-check.mjs"
   },
   "dependencies": {
     "3d-force-graph": "^1.80.1",
