@@ -3,7 +3,7 @@
 //   node scripts/ux-e2e.mjs                 all sections
 //   UX_ONLY=camera node scripts/ux-e2e.mjs  one section
 import { chromium } from 'playwright'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -175,6 +175,156 @@ async function cameraSection(page) {
   })
 }
 
+/** Screen point of a ground position, through the live camera (no three.js import needed in the page). */
+async function groundToScreen(page, x, z, y = 0) {
+  return page.evaluate(([gx, gy, gz]) => {
+    const { rig } = window.__precogRange.internals()
+    const V = rig.camera.position.constructor
+    const v = new V(gx, gy, gz).project(rig.camera)
+    const r = document.querySelector('.rng-canvas').getBoundingClientRect()
+    return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }
+  }, [x, y, z])
+}
+const nodeAt = (page, id) => page.evaluate((nid) => { const n = window.__precogRange.internals().world.layout.nodes[nid]; return [n.position[0], n.position[2]] }, id)
+const baseAt = (page, id) => page.evaluate((nid) => { const n = window.__precogRange.internals().world.baseLayout.nodes[nid]; return [n.position[0], n.position[2]] }, id)
+const eventCount = (page) => page.evaluate(async () => ((await (await fetch('/api/x/range/session?since=0', { credentials: 'same-origin' })).json()).events || []).length)
+const LAYOUT_KEY = 'precog.range.layout.demo-6.1337'
+
+async function arrangeSection(page) {
+  await page.evaluate((k) => localStorage.removeItem(k), LAYOUT_KEY)
+  await openConsole(page, QUERY)
+  await check('arrange: with Arrange off, a drag on a host pans and moves nothing', async () => {
+    const before = await nodeAt(page, 'host-a')
+    const cam = await cameraState(page)
+    const pt = await page.evaluate(() => window.__precogRange.screenPoint('host-a'))
+    await drag(page, pt, 90, 30)
+    await settle(page)
+    const after = await nodeAt(page, 'host-a')
+    const cam2 = await cameraState(page)
+    assert(Math.hypot(after[0] - before[0], after[1] - before[1]) < 0.01, 'host moved')
+    assert(Math.hypot(cam2.target[0] - cam.target[0], cam2.target[2] - cam.target[2]) > 1, 'did not pan')
+    await page.getByRole('button', { name: 'Reset camera' }).click()
+    await settle(page, 1500)
+  })
+  await check('arrange: dragging a host moves it, links follow, nothing runs', async () => {
+    await page.getByRole('button', { name: 'Arrange layout' }).click()
+    await page.locator('.rng-arrange').waitFor({ timeout: 3000 })
+    const events = await eventCount(page)
+    const before = await nodeAt(page, 'host-a')
+    const cam = await cameraState(page)
+    const pt = await page.evaluate(() => window.__precogRange.screenPoint('host-a'))
+    await drag(page, pt, 130, 40)
+    await settle(page, 700)
+    const after = await nodeAt(page, 'host-a')
+    const cam2 = await cameraState(page)
+    assert(Math.hypot(after[0] - before[0], after[1] - before[1]) > 2, `host moved ${Math.hypot(after[0] - before[0], after[1] - before[1]).toFixed(2)}`)
+    assert(Math.hypot(cam2.target[0] - cam.target[0], cam2.target[2] - cam.target[2]) < 0.05, 'the camera panned during a node drag')
+    const linkFollows = await page.evaluate(() => {
+      const { world } = window.__precogRange.internals()
+      const lp = world.linkPaths.get('sw-campus~host-a')
+      const end = lp.path.point(lp.b === 'host-a' ? 1 : 0)
+      const n = world.layout.nodes['host-a'].position
+      return Math.hypot(end[0] - n[0], end[2] - n[2])
+    })
+    assert(linkFollows < 0.5, `link end is ${linkFollows.toFixed(2)} from the host`)
+    assert((await eventCount(page)) === events, 'a drag created a simulation event')
+    assert(!(await page.locator('.rng-radial').count()), 'a drag opened the action ring')
+    const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), LAYOUT_KEY)
+    assert(stored?.nodes?.['host-a'], 'not stored')
+    return `moved to ${after.map((v) => v.toFixed(1)).join(', ')}`
+  })
+  await check('arrange: the layout survives a reload', async () => {
+    const moved = await nodeAt(page, 'host-a')
+    await openConsole(page, QUERY)
+    const again = await nodeAt(page, 'host-a')
+    assert(Math.hypot(again[0] - moved[0], again[1] - moved[1]) < 0.01, `after reload ${again} vs ${moved}`)
+  })
+  await check('arrange: undo and redo the move', async () => {
+    await page.getByRole('button', { name: 'Arrange layout' }).click()
+    await page.locator('.rng-arrange').waitFor({ timeout: 3000 })
+    const pt = await page.evaluate(() => window.__precogRange.screenPoint('host-a'))
+    await drag(page, pt, -60, 20)
+    await settle(page, 500)
+    const second = await nodeAt(page, 'host-a')
+    assert(await page.getByRole('button', { name: 'Undo' }).isEnabled(), 'undo is not available after a move')
+    await page.keyboard.press('Control+z')
+    await page.waitForTimeout(400)
+    const back = await nodeAt(page, 'host-a')
+    assert(Math.hypot(back[0] - second[0], back[1] - second[1]) > 1, 'Ctrl+Z did not undo')
+    await page.getByRole('button', { name: 'Redo' }).click()
+    await page.waitForTimeout(400)
+    const redone = await nodeAt(page, 'host-a')
+    assert(Math.hypot(redone[0] - second[0], redone[1] - second[1]) < 0.01, 'redo did not restore the move')
+  })
+  await check('arrange: dragging a district floor moves the district and its hosts', async () => {
+    const d = await page.evaluate(() => window.__precogRange.internals().world.layout.districts.find((it) => it.id === 'dmz'))
+    const before = await nodeAt(page, 'server-b')
+    const grab = await groundToScreen(page, d.center[0] + d.size[0] / 2 - 0.8, d.center[1] + d.size[1] / 2 - 0.8, 0.4)
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.className, [grab.x, grab.y])
+    assert(String(hit).includes('rng-canvas'), `district corner covered by ${hit}`)
+    await drag(page, grab, 0, 80)
+    await settle(page, 700)
+    const d2 = await page.evaluate(() => window.__precogRange.internals().world.layout.districts.find((it) => it.id === 'dmz'))
+    const after = await nodeAt(page, 'server-b')
+    const dz = [d2.center[0] - d.center[0], d2.center[1] - d.center[1]]
+    assert(Math.hypot(...dz) > 2, 'district did not move')
+    assert(Math.abs(after[0] - before[0] - dz[0]) < 0.05 && Math.abs(after[1] - before[1] - dz[1]) < 0.05, 'host did not move with its district')
+  })
+  await check('arrange: auto-tidy leaves no overlapping districts', async () => {
+    await page.getByRole('button', { name: 'Auto-tidy' }).click()
+    await page.waitForTimeout(500)
+    const overlaps = await page.evaluate(() => {
+      const ds = window.__precogRange.internals().world.layout.districts
+      let n = 0
+      for (let i = 0; i < ds.length; i += 1) for (let j = i + 1; j < ds.length; j += 1) {
+        if (Math.abs(ds[i].center[0] - ds[j].center[0]) < (ds[i].size[0] + ds[j].size[0]) / 2 && Math.abs(ds[i].center[1] - ds[j].center[1]) < (ds[i].size[1] + ds[j].size[1]) / 2) n += 1
+      }
+      return n
+    })
+    assert(overlaps === 0, `${overlaps} overlapping districts`)
+  })
+  await check('arrange: Lock layout stops moves; Reset layout restores the original', async () => {
+    await page.getByRole('button', { name: 'Lock layout' }).click()
+    const before = await nodeAt(page, 'host-b')
+    const pt = await page.evaluate(() => window.__precogRange.screenPoint('host-b'))
+    await drag(page, pt, 80, 0)
+    await settle(page, 500)
+    const after = await nodeAt(page, 'host-b')
+    assert(Math.hypot(after[0] - before[0], after[1] - before[1]) < 0.01, 'locked layout moved')
+    await page.getByRole('button', { name: 'Unlock' }).click()
+    await page.getByRole('button', { name: 'Reset layout' }).click()
+    await page.waitForTimeout(500)
+    for (const id of ['host-a', 'host-b', 'server-b']) {
+      const [a, b] = [await nodeAt(page, id), await baseAt(page, id)]
+      assert(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01, `${id} not reset`)
+    }
+    await page.getByRole('button', { name: 'Done' }).click()
+    await page.screenshot({ path: join(shots, 'arrange-done.png') })
+  })
+  await check('arrange: a saved session carries the layout and restores it on load', async () => {
+    await page.getByRole('button', { name: 'Arrange layout' }).click()
+    const pt = await page.evaluate(() => window.__precogRange.screenPoint('host-b'))
+    await drag(page, pt, 100, 30)
+    await settle(page, 600)
+    const moved = await nodeAt(page, 'host-b')
+    await page.getByRole('button', { name: 'Done' }).click()
+    await page.getByRole('button', { name: 'Session menu' }).click()
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save JSON' }).click()])
+    const file = join(shots, 'saved-session.json')
+    await download.saveAs(file)
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    assert(saved.ui_layout?.nodes?.['host-b'], 'layout not in the saved file')
+    // Forget the stored layout, then load the file: the layout must come back from the file.
+    await page.evaluate((k) => localStorage.removeItem(k), LAYOUT_KEY)
+    await page.locator('input[type="file"][accept*="json"]').first().setInputFiles(file)
+    await page.waitForTimeout(2500)
+    const back = await nodeAt(page, 'host-b')
+    assert(Math.hypot(back[0] - moved[0], back[1] - moved[1]) < 0.05, `after load ${back} vs ${moved}`)
+    await page.keyboard.press('Escape')
+    await page.evaluate((k) => localStorage.removeItem(k), LAYOUT_KEY)
+  })
+}
+
 async function hintSection(page) {
   await check('camera hint: shown on first visit, dismissed once, stays dismissed', async () => {
     await page.evaluate(() => localStorage.removeItem('precog.range.hint-camera'))
@@ -206,6 +356,7 @@ export async function run() {
       console.log(`-- ${theme}`)
       if (!only || only.has('camera')) await cameraSection(page)
       if (!only || only.has('hint')) await hintSection(page)
+      if (!only || only.has('arrange')) await arrangeSection(page)
       await page.screenshot({ path: join(shots, `camera-${theme}.png`) })
       await context.close()
     }

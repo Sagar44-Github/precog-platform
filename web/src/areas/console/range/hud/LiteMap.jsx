@@ -2,9 +2,10 @@
 // Shapes carry the state as well as colour: diamond = compromised, square = contained, double ring = shadowed.
 import { useMemo } from 'react'
 import { computeLayout } from '../world/layout.js'
+import { applyArrangement } from '../world/arrange.js'
 
-export default function LiteMap({ network, session, selection, onSelect }) {
-  const layout = useMemo(() => (network ? computeLayout(network) : null), [network])
+export default function LiteMap({ network, session, selection, onSelect, arrangement = null }) {
+  const layout = useMemo(() => (network ? applyArrangement(computeLayout(network), arrangement) : null), [network, arrangement])
   if (!layout) return <div className="rng-lite"><p className="rng-empty">No network yet.</p></div>
   const { minX, maxX, minZ, maxZ } = layout.bounds
   const pad = 4

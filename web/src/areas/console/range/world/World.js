@@ -12,6 +12,7 @@ import { computeLayout } from './layout.js'
 import { hostGeometry, hostHeight, infraGeometry, rackGeometry } from './hostMeshes.js'
 import { EffectManager } from './effects.js'
 import { hostReason, labelScale, layoutLabels, zoneTextOpacity } from './labelLayout.js'
+import { applyArrangement, emptyArrangement, zoneMembers } from './arrange.js'
 import { effectsFor } from '../logic/effects.js'
 
 const LINK_RADIUS = { wan: 0.17, trunk: 0.13, uplink: 0.1, access: 0.05 }
@@ -51,6 +52,7 @@ export class World {
     this.materialModel = 'pbr'
     // Labels control (Smart / All / None); see world/labelLayout.js. Quality no longer decides it.
     this.labelMode = 'smart'
+    this.arrangement = emptyArrangement()
     this.smart = new Set()
     this.zoneTexts = []
     this.leaders = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -164,7 +166,9 @@ export class World {
   build(network) {
     this.clearNetwork()
     this.network = network
-    this.layout = computeLayout(network)
+    this.baseLayout = computeLayout(network)
+    // The user's own placement (Arrange mode); drawing only, never the simulation.
+    this.layout = applyArrangement(this.baseLayout, this.arrangement)
     this.hostsById = Object.fromEntries(network.hosts.map((h) => [h.id, h]))
     this.infraById = Object.fromEntries((network.infra || []).map((i) => [i.id, i]))
     this._buildDistricts()
@@ -191,7 +195,114 @@ export class World {
     return this.layout
   }
 
+  setArrangement(arrangement) {
+    this.arrangement = arrangement || emptyArrangement()
+  }
+
+  canMove(id) {
+    const n = this.layout?.nodes[id]
+    return Boolean(n && !n.rack && !(n.kind === 'infra' && n.type === 'switch'))
+  }
+
+  groundPosition(id) {
+    const n = this.layout?.nodes[id]
+    return n ? [n.position[0], n.position[2]] : null
+  }
+
+  zoneCenter(id) {
+    const d = this.layout?.districts.find((it) => it.id === id)
+    return d ? [...d.center] : null
+  }
+
+  /**
+   * Live feedback while dragging in Arrange mode: moves the host (or the district and its members), its label and
+   * halo, and draws straight guide lines for the links that touch what moved. The drop rebuilds the city properly.
+   * previewMove(null) puts everything back.
+   */
+  previewMove(kind, id, to) {
+    const layer = this.hostLayer
+    const m = new THREE.Matrix4()
+    const moves = {}
+    const restore = !kind
+    if (restore) for (const nid of Object.keys(this._previewed || {})) moves[nid] = this.groundPosition(nid)
+    else if (kind === 'node') moves[id] = to
+    else {
+      const d = this.layout.districts.find((it) => it.id === id)
+      if (!d) return
+      const dx = to[0] - d.center[0]
+      const dz = to[1] - d.center[1]
+      for (const nid of zoneMembers(this.layout, id)) {
+        const p = this.layout.nodes[nid].position
+        moves[nid] = [p[0] + dx, p[2] + dz]
+      }
+      for (const name of [`district-${id}`, `district-edge-${id}`, `zone-text-${id}`]) {
+        const o = this.static.getObjectByName(name)
+        if (!o) continue
+        o.userData.home = o.userData.home || o.position.clone()
+        o.position.set(o.userData.home.x + dx, o.userData.home.y, o.userData.home.z + dz)
+      }
+    }
+    if (restore) {
+      for (const o of this.static.children) if (o.userData.home) { o.position.copy(o.userData.home); delete o.userData.home }
+    }
+    for (const [nid, ground] of Object.entries(moves)) {
+      if (!ground) continue
+      const n = this.layout.nodes[nid]
+      const y = n.position[1]
+      const e = layer?.entries[nid]
+      if (e && this.instancing) {
+        for (const mesh of layer.meshes) {
+          if (mesh.userData.type !== e.type) continue
+          m.makeTranslation(ground[0], y, ground[1])
+          mesh.setMatrixAt(e.index, mesh.userData.lod === e.lod ? m : HIDDEN)
+          mesh.instanceMatrix.needsUpdate = true
+        }
+        m.makeTranslation(ground[0], y + 0.16, ground[1])
+        if (y <= 0.5) layer.halo.setMatrixAt(e.halo, m)
+        layer.halo.instanceMatrix.needsUpdate = true
+      } else if (e?.mesh) e.mesh.position.set(ground[0], y, ground[1])
+      const infra = (this.infraMeshes || []).find((o) => o.userData.id === nid)
+      if (infra) infra.position.set(ground[0], infra.position.y, ground[1])
+      for (const key of [`host:${nid}`, `infra:${nid}`]) {
+        const label = this.labels.get(key)
+        if (!label) continue
+        label.userData.home = label.userData.home || label.position.clone()
+        label.position.set(ground[0] + (label.userData.home.x - n.position[0]), label.userData.home.y, ground[1] + (label.userData.home.z - n.position[2]))
+        if (restore) { label.position.copy(label.userData.home); delete label.userData.home }
+      }
+    }
+    this._previewed = restore ? null : { ...(this._previewed || {}), ...Object.fromEntries(Object.keys(moves).map((k) => [k, true])) }
+    // Guide lines for every link that touches a moved node.
+    this.previewLines?.removeFromParent()
+    this.previewLines?.geometry.dispose()
+    this.previewLines?.material.dispose()
+    this.previewLines = null
+    if (this.conduits) this.conduits.material.uniforms.uIntensity.value = restore ? this.theme.conduitIntensity : this.theme.conduitIntensity * 0.35
+    if (restore) return
+    const at = (nid) => {
+      const g = moves[nid] || this.groundPosition(nid)
+      const n = this.layout.nodes[nid]
+      return g && n ? [g[0], n.position[1] + 0.6, g[1]] : null
+    }
+    const pts = []
+    for (const link of this.network.links || []) {
+      if (!moves[link.a] && !moves[link.b]) continue
+      const a = at(link.a)
+      const b = at(link.b)
+      if (a && b) pts.push(...a, ...b)
+    }
+    if (!pts.length) return
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+    this.previewLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: this.colors.conduit, transparent: true, opacity: 0.9, depthTest: false }))
+    this.previewLines.renderOrder = 20
+    this.previewLines.name = 'arrange-preview-links'
+    this.dynamic.add(this.previewLines)
+  }
+
   clearNetwork() {
+    this.previewLines = null
+    this._previewed = null
     this.effects?.clear()
     for (const item of this.persistent.values()) item.dispose()
     this.persistent.clear()
@@ -501,6 +612,7 @@ export class World {
     this.linkTexture.needsUpdate = true
     links.forEach((link, i) => { this.linkData[i * 4] = link.base_load ?? 0.3 })
     const material = conduitMaterial(this.colors, this.linkTexture, count)
+    material.uniforms.uIntensity.value = this.theme.conduitIntensity
     this.conduits = new THREE.Mesh(merged, material)
     this.conduits.name = 'conduits-merged'
     this.conduits.renderOrder = 3
@@ -1007,10 +1119,36 @@ export class World {
   _readObstacles(dom) {
     const base = dom.getBoundingClientRect()
     const app = dom.closest('.rng-app') || document
-    return [...app.querySelectorAll('.rng-tools, .rng-corner, .rng-hint, .rng-map-heading > div:first-child, .c-map-totals, .rng-summary')]
+    return [...app.querySelectorAll('.rng-tools, .rng-corner, .rng-hint, .rng-arrange, .rng-map-heading > div:first-child, .c-map-totals, .rng-summary')]
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 0 && r.height > 0)
       .map((r) => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }))
+  }
+
+  /** Screen boxes of every host body (base to top, about a host wide): tags are never placed over a host. */
+  _hostFootprints(width, height) {
+    const camera = this.engine.camera
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    const a = new THREE.Vector3()
+    const b = new THREE.Vector3()
+    const out = []
+    for (const id of Object.keys(this.hostLayer?.entries || {})) {
+      const top = this.nodePosition(id, 1)
+      const n = this.layout.nodes[id]
+      if (!top || !n) continue
+      a.set(top[0], top[1], top[2])
+      const dist = a.distanceTo(camera.position)
+      a.project(camera)
+      b.set(n.position[0], n.position[1], n.position[2]).project(camera)
+      if (a.z < -1 || a.z > 1) continue
+      const ppu = height / (2 * Math.max(dist, 1) * tanHalf)
+      const r = Math.max(5, Math.min(70, 0.85 * ppu))
+      const x = (a.x + 1) / 2 * width
+      const yTop = (1 - a.y) / 2 * height
+      const yBottom = (1 - b.y) / 2 * height
+      out.push({ x: x - r, y: yTop, w: 2 * r, h: Math.max(4, yBottom - yTop + r * 0.4) })
+    }
+    return out
   }
 
   /** Engine hook after the CSS2D pass: priority, budget, collision avoidance, leader lines, distance scale. */
@@ -1048,7 +1186,7 @@ export class World {
       const scale = labelScale(distance)
       items.push({ key: obj.id, obj, reason, scale, order: obj.userData.smart.rank ?? 0, x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height, w: obj.userData.size.w * scale, h: obj.userData.size.h * scale })
     }
-    const placed = layoutLabels(items, { width, height, mode: this.labelMode, obstacles: this._obstacles })
+    const placed = layoutLabels(items, { width, height, mode: this.labelMode, obstacles: [...this._obstacles, ...this._hostFootprints(width, height)] })
     let markup = ''
     for (const item of items) {
       const p = placed.get(item.key)

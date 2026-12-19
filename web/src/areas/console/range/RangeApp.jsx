@@ -12,13 +12,15 @@ import { readPalette } from './engine/palette.js'
 import { initialQuality, QUALITY_ORDER } from './engine/quality.js'
 import { World } from './world/World.js'
 import { AuditRibbon } from './world/auditRibbon.js'
+import { Arranger } from './world/arranger.js'
+import { autoTidy, createHistory, emptyArrangement, isEmptyArrangement, layoutKey, moveNode, moveZone, normalizeArrangement } from './world/arrange.js'
 import { CRYPTO_ORIGIN, CryptoStage } from './labs/CryptoStage.js'
 import { STEGO_ORIGIN, StegoStage } from './labs/StegoStage.js'
 import CryptoPanel from './labs/CryptoPanel.jsx'
 import StegoPanel from './labs/StegoPanel.jsx'
 import { ACTIONS_BY_ID, ATTACKER_ACTIONS, checkAction, DEFENDER_ACTIONS } from './logic/actions.js'
 import { GUIDE_STEPS, guideProgress } from './logic/guide.js'
-import { ConfirmDialog, EventDetail, HelpDialog, Minimap, RadialMenu, SessionDialog, Timeline, Toasts, ToolPalette, TopBar, ViewRail, CameraControls, CameraHint } from './hud/chrome.jsx'
+import { ConfirmDialog, EventDetail, HelpDialog, Minimap, RadialMenu, SessionDialog, Timeline, Toasts, ToolPalette, TopBar, ViewRail, CameraControls, CameraHint, ArrangeBar } from './hud/chrome.jsx'
 import { ForecastPanel, GraphicsPanel, HostPanel, ResultsPanel } from './hud/panels.jsx'
 import LiteMap from './hud/LiteMap.jsx'
 import { Glyph } from './hud/bits.jsx'
@@ -90,6 +92,13 @@ export default function RangeApp() {
   const [stage, setStage] = useState('world')
   const [camera, setCamera] = useState('map')
   const [hintOpen, setHintOpen] = useState(() => readStored('hint-camera') !== 'done')
+  // Arrange mode: the arrangement lives in a ref (read by the build effect); arrVersion triggers a rebuild,
+  // arrUi carries what the toolbar shows. Stored per pack and seed (world/arrange.js layoutKey).
+  const [arrange, setArrange] = useState({ on: false, snap: false })
+  const arrRef = useRef({ key: null, value: emptyArrangement() })
+  const historyRef = useRef(createHistory())
+  const [arrVersion, setArrVersion] = useState(0)
+  const [arrUi, setArrUi] = useState({ locked: false, canUndo: false, canRedo: false, custom: false })
   const [hud, setHud] = useState({ fps: 0, cam: null })
   const [running, setRunning] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -118,7 +127,7 @@ export default function RangeApp() {
   const queue = useRef([])
   const live = useRef({})
   const demoCancel = useRef(false)
-  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed }
+  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed, arrange }
 
   const toast = useCallback((text, kind = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -233,6 +242,7 @@ export default function RangeApp() {
       near: () => (live.current.stage === 'world' ? world.screenPoints() : []),
     })
     g.refreshTargets = () => g.picker.setTargets([...world.pickTargets(), ribbon.beads])
+    g.arranger = new Arranger({ engine, world, rig, picker: g.picker, controlModes: CONTROL_MODES, onCommit: (move) => handlers.current.arrangeCommit?.(move) })
     // The tool strip covers the left edge of the network view: centre the projection in the rest of it.
     g.applyInsets = () => {
       const stageBox = hostRef.current?.getBoundingClientRect()
@@ -270,7 +280,7 @@ export default function RangeApp() {
       hosts: () => Object.keys(world.layout?.nodes || {}),
       stage: () => ({ crypto: crypto.group.visible, stego: stego.group.visible, cryptoStep: crypto.index }),
       // Headless diagnostics only (docs/ux/ROOT_CAUSES.md experiments): the live engine and world objects.
-      internals: () => ({ engine, world, rig, THREE_REVISION: engine.renderer?.info ? 'ok' : null }),
+      internals: () => ({ engine, world, rig, picker: g.picker, arranger: g.arranger }),
     }
     gfx.current = g
     setThree(g)
@@ -279,6 +289,7 @@ export default function RangeApp() {
       clearInterval(timer)
       offs.forEach((off) => off())
       g.picker.dispose()
+      g.arranger.dispose()
       rig.dispose()
       crypto.dispose()
       stego.dispose()
@@ -297,14 +308,23 @@ export default function RangeApp() {
   useEffect(() => {
     const g = three
     if (!g || !network) return
+    const key = layoutKey(network)
+    if (arrRef.current.key !== key) {
+      let stored = null
+      try { stored = JSON.parse(window.localStorage.getItem(key) || 'null') } catch { stored = null }
+      arrRef.current = { key, value: normalizeArrangement(stored) }
+      historyRef.current.reset(arrRef.current.value)
+      syncArrUi()
+    }
+    g.world.setArrangement(arrRef.current.value)
     g.world.build(network)
     g.applyInsets()
     g.ribbon.layout(g.world.layout.bounds)
     g.rig.setBounds(g.world.layout.bounds)
-    const key = `${network.preset || ''}:${network.seed ?? ''}:${network.hosts.length}`
-    if (g.framedKey !== key.split(':').slice(0, 2).join(':')) {
+    const frameKey = `${network.preset || ''}:${network.seed ?? ''}:${network.hosts.length}`
+    if (g.framedKey !== frameKey.split(':').slice(0, 2).join(':')) {
       const first = g.framedKey === null && !g.introDone
-      g.framedKey = key.split(':').slice(0, 2).join(':')
+      g.framedKey = frameKey.split(':').slice(0, 2).join(':')
       const view = g.rig.overview()
       const memo = viewMemo.current
       if (first && memo && memo.key === g.framedKey) {
@@ -322,8 +342,11 @@ export default function RangeApp() {
     if (g.world.instancing !== settings.instancing) g.world.setInstancing(settings.instancing)
     if (settings.bounds) g.world.setShowBounds(true)
     g.refreshTargets()
+    // A rebuild (new arrangement) starts the scene from scratch: put the current state back on it.
+    if (live.current.session) g.world.sync(live.current.session)
+    g.world.setSelection(live.current.selection || null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [three, network])
+  }, [three, network, arrVersion])
 
   // Push session state into the scene, then play queued events with a small stagger.
   useEffect(() => {
@@ -351,6 +374,24 @@ export default function RangeApp() {
     return () => window.removeEventListener('resize', apply)
   }, [three, inspector, stage, session?.mode])
   useEffect(() => { three?.world.setSelection(selection) }, [three, selection, network])
+  useEffect(() => {
+    live.current.arrange = arrange
+    if (!three?.arranger) return
+    three.arranger.enabled = arrange.on && stage === 'world'
+    three.arranger.snap = arrange.snap
+    three.arranger.locked = arrUi.locked
+  }, [three, arrange, arrUi.locked, stage])
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y undo and redo layout moves while Arrange is on.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!live.current.arrange?.on || isTyping(e) || !(e.ctrlKey || e.metaKey) || arrRef.current.value.locked) return
+      const k = e.key.toLowerCase()
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); if (historyRef.current.canUndo) arrangeActions.undo() }
+      else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); if (historyRef.current.canRedo) arrangeActions.redo() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   // Graphics settings.
   useEffect(() => {
@@ -515,7 +556,9 @@ export default function RangeApp() {
 
   const saveSession = useCallback(async () => {
     try {
-      const data = await api.rangeExport()
+      const exported = await api.rangeExport()
+      // The layout is the user's view only; it rides along in the saved file and never reaches the backend.
+      const data = isEmptyArrangement(arrRef.current.value) ? exported : { ...exported, ui_layout: arrRef.current.value }
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -531,7 +574,12 @@ export default function RangeApp() {
 
   const loadSession = useCallback(async (file) => {
     try {
-      const data = JSON.parse(await file.text())
+      const { ui_layout: uiLayout, ...data } = JSON.parse(await file.text())
+      if (uiLayout) {
+        const key = layoutKey({ preset: data.preset, seed: data.seed })
+        try { window.localStorage.setItem(key, JSON.stringify(normalizeArrangement(uiLayout))) } catch { /* optional */ }
+        arrRef.current = { key: null, value: emptyArrangement() }
+      }
       const s = await api.rangeImport(data)
       resetLocal()
       ingest(s, [], { play: false })
@@ -607,9 +655,37 @@ export default function RangeApp() {
       setMenu({ x: event.clientX, y: event.clientY, selection: { kind: 'host', id: item.id } })
     },
     double: (item) => { if (item && (item.kind === 'host' || item.kind === 'infra')) focusOn(item.id) },
+    arrangeCommit: (move) => {
+      const base = gfx.current?.world.baseLayout
+      if (!base) return
+      const grid = live.current.arrange?.snap ? 1 : 0
+      const next = move.kind === 'zone' ? moveZone(arrRef.current.value, base, move.id, move.to, { grid }) : moveNode(arrRef.current.value, base, move.id, move.to, { grid })
+      commitArrangement(next)
+    },
     refetchNetwork: () => {
       api.rangeSession(lastSeq.current, true).then((s) => ingest(s)).catch(fail)
     },
+  }
+
+  function syncArrUi() {
+    const a = arrRef.current.value
+    setArrUi({ locked: Boolean(a.locked), canUndo: historyRef.current.canUndo, canRedo: historyRef.current.canRedo, custom: !isEmptyArrangement(a) })
+  }
+  /** Stores a new arrangement (localStorage, per pack and seed), records it for undo and rebuilds the city. */
+  function commitArrangement(next, { record = true } = {}) {
+    const value = normalizeArrangement(next)
+    arrRef.current = { ...arrRef.current, value }
+    if (record) historyRef.current.push(value)
+    try { window.localStorage.setItem(arrRef.current.key, JSON.stringify(value)) } catch { /* storage is optional */ }
+    setArrVersion((v) => v + 1)
+    syncArrUi()
+  }
+  const arrangeActions = {
+    undo: () => commitArrangement({ ...historyRef.current.undo(), locked: arrRef.current.value.locked }, { record: false }),
+    redo: () => commitArrangement({ ...historyRef.current.redo(), locked: arrRef.current.value.locked }, { record: false }),
+    tidy: () => { const base = gfx.current?.world.baseLayout; if (base) commitArrangement(autoTidy(base, arrRef.current.value)) },
+    lock: () => commitArrangement({ ...arrRef.current.value, locked: !arrRef.current.value.locked }, { record: false }),
+    reset: () => commitArrangement(emptyArrangement()),
   }
 
   const chooseTab = useCallback((id) => {
@@ -755,7 +831,7 @@ export default function RangeApp() {
   const g = three
 
   return (
-    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
+    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-arrange={arrange.on ? 'on' : 'off'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
       <TopBar session={session} network={network} presets={presets} busy={busy} running={running} onRun={() => setRunning((v) => !v)} onStep={tickOnce}
         onStart={startSession} onReset={resetSession} speed={speed} onSpeed={setSpeed} stale={stale} readOnly={readOnly} />
       {stale || readOnly ? (
@@ -767,7 +843,7 @@ export default function RangeApp() {
       <ViewRail stage={stage} onStage={chooseStage} camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))} labels={settings.labels} onLabels={(m) => { writeStored('labels', m); setSettings((s) => ({ ...s, labels: m })) }}
         fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} />
       <main className="c-centre rng-centre">
-        {!lite ? <div className="rng-stage" ref={hostRef} /> : <LiteMap network={network} session={session} selection={selection} onSelect={select} />}
+        {!lite ? <div className="rng-stage" ref={hostRef} /> : <LiteMap network={network} session={session} selection={selection} onSelect={select} arrangement={arrRef.current.value} />}
         <div className="c-map-heading rng-map-heading">
           <div>
             <span className="c-eyebrow">{stage === 'crypto' ? 'CRYPTO LAB / AES-256-GCM' : stage === 'stego' ? 'STEGO LAB / LSB-1' : `TACTICAL NETWORK VIEW / ${lite ? '2D' : '3D'}`}</span>
@@ -785,11 +861,16 @@ export default function RangeApp() {
         {session && network && stage === 'world' ? <p className="c-summary rng-summary">{sceneSummary(session, network)}</p> : null}
         {!lite && g?.world?.layout && stage === 'world' ? (
           <div className="rng-corner">
-            <CameraControls onZoom={(f) => g.rig.zoom(f)} onFit={() => g.rig.fit()} onTop={() => setCameraMode(camera === 'tactical' ? 'map' : 'tactical')} onReset={() => g.rig.reset()} top={camera === 'tactical'} />
+            <CameraControls onZoom={(f) => g.rig.zoom(f)} onFit={() => g.rig.fit()} onTop={() => setCameraMode(camera === 'tactical' ? 'map' : 'tactical')} onReset={() => g.rig.reset()} top={camera === 'tactical'} arrange={arrange.on} locked={arrUi.locked} onArrange={() => setArrange((a) => ({ ...a, on: !a.on }))} />
             <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 30)} open={mapOpen} onToggle={() => setMapOpen((v) => { writeStored('minimap', v ? 'closed' : 'open'); return !v })} />
           </div>
         ) : null}
-        {!lite && stage === 'world' && camera === 'map' && hintOpen ? <CameraHint onClose={() => { writeStored('hint-camera', 'done'); setHintOpen(false) }} /> : null}
+        {!lite && stage === 'world' && arrange.on ? (
+          <ArrangeBar snap={arrange.snap} locked={arrUi.locked} canUndo={arrUi.canUndo} canRedo={arrUi.canRedo} custom={arrUi.custom}
+            onSnap={(v) => setArrange((a) => ({ ...a, snap: v }))} onUndo={arrangeActions.undo} onRedo={arrangeActions.redo} onTidy={arrangeActions.tidy}
+            onLock={arrangeActions.lock} onReset={arrangeActions.reset} onDone={() => setArrange((a) => ({ ...a, on: false }))} />
+        ) : null}
+        {!lite && stage === 'world' && camera === 'map' && hintOpen && !arrange.on ? <CameraHint onClose={() => { writeStored('hint-camera', 'done'); setHintOpen(false) }} /> : null}
         <EventDetail event={pickedEvent} network={network} onClose={() => setPicked(null)} />
         {guideOpen ? (
           <section className="rng-guide" aria-label="Guided demo">

@@ -136,8 +136,10 @@ export async function measure(page) {
       if (w > 2 && h > 2) overlaps += 1
     }
     const map = document.querySelector('.rng-minimap-wrap, .rng-minimap')?.getBoundingClientRect()
+    const hostPts = window.__precogRange.hosts().map((id) => window.__precogRange.screenPoint(id)).filter((p) => p && p.visible !== false)
+    const coveringHosts = rects.filter((r) => hostPts.some((p) => p.x > r.left + 2 && p.x < r.right - 2 && p.y > r.top + 2 && p.y < r.bottom - 2)).length
     const colours = els.slice(0, 30).flatMap((el) => [el.querySelector('b') || el, el.querySelector('span')].filter(Boolean).map((t) => ({ fg: getComputedStyle(t).color, bg: getComputedStyle(el).backgroundColor })))
-    return { visible: rects.length, overlaps, colours, minimapShare: map ? Number(((map.width * map.height) / (stage.width * stage.height)).toFixed(3)) : 0 }
+    return { visible: rects.length, overlaps, coveringHosts, colours, minimapShare: map ? Number(((map.width * map.height) / (stage.width * stage.height)).toFixed(3)) : 0 }
   })
   const stats = await page.evaluate(() => window.__precogRange.stats())
   const labelContrasts = labels.colours.map(({ fg, bg: lb }) => contrast(rgba(fg, bg), rgba(lb, bg)))
@@ -210,7 +212,7 @@ async function main() {
           const file = `${tag}-${theme}-${size}-${state}.png`
           await page.screenshot({ path: join(out, file) })
           report.runs.push({ theme, viewport: size, state, file, ...m })
-          console.log(`${theme} ${size} ${state}: nodes ${m.nodes}, min contrast ${m.minNodeContrast}, labels ${m.labels.visible} (${m.labels.overlaps} overlapping, min text contrast ${m.labels.minContrast}), minimap ${m.labels.minimapShare}, ${m.fps} FPS, ${m.drawCalls} calls`)
+          console.log(`${theme} ${size} ${state}: nodes ${m.nodes}, min contrast ${m.minNodeContrast}, labels ${m.labels.visible} (${m.labels.overlaps} overlapping, ${m.labels.coveringHosts} over a host, min text contrast ${m.labels.minContrast}), minimap ${m.labels.minimapShare}, ${m.fps} FPS, ${m.drawCalls} calls`)
           if (checks.has('contrast') && m.labels.minContrast !== null && m.labels.minContrast < 4.5) report.failures.push(`${file}: label text contrast ${m.labels.minContrast} < 4.5`)
           if (checks.has('contrast') && m.minNodeContrast !== null && m.minNodeContrast < NODE_CONTRAST) report.failures.push(`${file}: node contrast ${m.minNodeContrast} < ${NODE_CONTRAST} (${m.nodesBelow3.join(', ')})`)
           if (checks.has('labels') && m.labels.overlaps > MAX_OVERLAPS) report.failures.push(`${file}: ${m.labels.overlaps} overlapping label pairs`)

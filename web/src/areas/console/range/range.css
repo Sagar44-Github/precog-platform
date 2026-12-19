@@ -218,6 +218,16 @@
 .rng-camctl button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--text); cursor: pointer; }
 .rng-camctl button:hover, .rng-camctl button:focus-visible { border-color: var(--text-muted); }
 .rng-camctl button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+/* Arrange mode toolbar (replaces the heading while it is open) */
+.rng-arrange { position: absolute; top: 12px; left: 216px; right: 12px; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--radius-m); background: var(--surface); }
+.rng-arrange-note { flex: 1 1 260px; margin: 0; color: var(--text-muted); font-size: 12px; }
+.rng-arrange-note b { color: var(--text); margin-right: 4px; }
+.rng-arrange-snap { display: inline-flex; align-items: center; gap: 5px; color: var(--text); font-size: 12px; }
+.rng-arrange .rng-btn { min-height: 28px; padding: 0 9px; }
+.rng-app:has(.rng-arrange) .rng-map-heading { visibility: hidden; }
+/* While arranging, a press on a host always reaches the scene (labels never take the drag). */
+.rng-app[data-arrange='on'] .rng-label { pointer-events: none; }
+.rng-camctl .rng-camctl-arrange { margin-top: 4px; }
 /* First-visit camera hint */
 .rng-hint { position: absolute; right: 12px; top: 84px; z-index: 6; width: 268px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface); color: var(--text); font-size: 12px; box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 12%, transparent); }
 .rng-hint b { display: block; margin-bottom: 4px; font-size: 13px; }

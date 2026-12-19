@@ -260,7 +260,7 @@ export function Minimap({ layout, session, camera, onJump, tickKey, open = true,
 }
 
 /** Map camera buttons, beside the minimap: zoom, fit, top-down, reset. */
-export function CameraControls({ onZoom, onFit, onTop, onReset, top }) {
+export function CameraControls({ onZoom, onFit, onTop, onReset, top, arrange, onArrange, locked }) {
   return (
     <div className="rng-camctl" role="group" aria-label="Camera controls">
       <button type="button" onClick={() => onZoom(0.7)} aria-label="Zoom in" title="Zoom in (+)"><Glyph name="plus" size={14} /></button>
@@ -268,6 +268,23 @@ export function CameraControls({ onZoom, onFit, onTop, onReset, top }) {
       <button type="button" onClick={onFit} aria-label="Fit view" title="Fit view: every district on screen (F or Home)"><Glyph name="fit" size={14} /></button>
       <button type="button" onClick={onTop} aria-label="Top-down" aria-pressed={Boolean(top)} title="Top-down: look straight down (T)"><Glyph name="topdown" size={14} /></button>
       <button type="button" onClick={onReset} aria-label="Reset camera" title="Reset camera: back to the default map view"><Glyph name="reset" size={14} /></button>
+      {onArrange ? <button type="button" className="rng-camctl-arrange" onClick={onArrange} aria-label="Arrange layout" aria-pressed={Boolean(arrange)} title={locked ? 'Arrange: the layout is locked (unlock it in the Arrange bar)' : 'Arrange: drag hosts and districts to new places'}><Glyph name="move" size={14} /></button> : null}
+    </div>
+  )
+}
+
+/** Arrange mode toolbar: snap, undo/redo, auto-tidy, lock, reset. Moving things never touches the simulation. */
+export function ArrangeBar({ snap, locked, canUndo, canRedo, custom, onSnap, onUndo, onRedo, onTidy, onLock, onReset, onDone }) {
+  return (
+    <div className="rng-arrange" role="toolbar" aria-label="Arrange layout">
+      <p className="rng-arrange-note"><b>Arrange</b> {locked ? 'The layout is locked.' : 'Drag a host or a district floor to move it. This changes the picture only, not the simulation.'}</p>
+      <label className="rng-arrange-snap"><input type="checkbox" checked={snap} disabled={locked} onChange={(e) => onSnap(e.target.checked)} /> Snap to grid</label>
+      <button type="button" className="rng-btn" onClick={onUndo} disabled={locked || !canUndo} title="Undo the last move (Ctrl+Z)">Undo</button>
+      <button type="button" className="rng-btn" onClick={onRedo} disabled={locked || !canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <button type="button" className="rng-btn" onClick={onTidy} disabled={locked} title="Push districts apart and put every host back on its district grid">Auto-tidy</button>
+      <button type="button" className="rng-btn" onClick={onLock} aria-pressed={locked} title={locked ? 'Allow moving again' : 'Stop accidental moves'}>{locked ? 'Unlock' : 'Lock layout'}</button>
+      <button type="button" className="rng-btn" onClick={onReset} disabled={locked || !custom} title="Back to the original layout">Reset layout</button>
+      <button type="button" className="rng-btn primary" onClick={onDone}>Done</button>
     </div>
   )
 }
