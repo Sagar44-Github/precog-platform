@@ -245,7 +245,7 @@
     },
     "channel_command": {
       "type": "object",
-      "description": "The attacker sends one command (ls, cat or download) through the open channel; the router sends it to the real target or, after Shadow, to the decoy.",
+      "description": "The attacker sends one simulated shell command (whoami, ls, cat or download) through the open channel; the router sends it to the real target or, after Shadow, to the decoy.",
       "additionalProperties": false,
       "required": ["seq", "offset_ms", "kind", "command"],
       "properties": {
