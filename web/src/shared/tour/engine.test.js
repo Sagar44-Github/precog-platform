@@ -1,7 +1,7 @@
 // Tour engine: progress storage, auto-start rule, popover placement, spotlight, and every tour definition.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { markActive, markDone, markSkipped, placePopover, readingMs, readProgress, resetProgress, shouldAutoStart, spotlightRect, TOUR_KEY, tourRegistry, validateTour, writeProgress } from './engine.js'
+import { markActive, markDone, markSkipped, pickSpot, placePopover, readingMs, readProgress, resetProgress, shouldAutoStart, spotlightRect, TOUR_KEY, tourRegistry, validateTour, writeProgress } from './engine.js'
 import { TOURS, TOURS_BY_ID } from './tours.js'
 
 const memory = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), map: m } }
@@ -92,4 +92,32 @@ test('the registry hands over hooks and start requests', () => {
   assert.equal(tourRegistry.hooks, null)
   off()
   assert.ok(seen.length >= 3)
+})
+
+test('the spotlight falls back in order and is never empty while a fallback is on screen', () => {
+  const step = { target: '.feed', fallback: [{ target: '.start', note: 'press Start' }, { target: '.bar', note: 'wait for it' }] }
+  const rect = { left: 1, top: 2, width: 30, height: 10 }
+  const only = (...shown) => (target) => (shown.includes(target) ? rect : null)
+  assert.deepEqual(pickSpot(step, only('.feed', '.start', '.bar')), { rect, note: null, fallback: false })
+  assert.deepEqual(pickSpot(step, only('.start', '.bar')), { rect, note: 'press Start', fallback: true })
+  assert.deepEqual(pickSpot(step, only('.bar')), { rect, note: 'wait for it', fallback: true })
+  assert.deepEqual(pickSpot(step, only()), { rect: null, note: null, fallback: false })
+  assert.deepEqual(pickSpot({ target: null }, only('.feed')), { rect: null, note: null, fallback: false })
+  assert.deepEqual(pickSpot({ target: '.feed' }, only()), { rect: null, note: null, fallback: false })
+})
+
+test('a step that can be missing must bring fallback targets with notes', () => {
+  const tour = (step) => ({ id: 't', title: 'T', steps: [{ title: 'A simulation', text: 'Calm text.', ...step }] })
+  assert.ok(validateTour(tour({ target: '.feed', missing: 'Not here yet.' })).some((p) => /fallback/.test(p)))
+  assert.ok(validateTour(tour({ target: '.feed', missing: 'Not here yet.', fallback: [{ target: '.start' }] })).some((p) => /fallback/.test(p)))
+  assert.deepEqual(validateTour(tour({ target: '.feed', missing: 'Not here yet.', fallback: [{ target: '.start', note: 'Press Start.' }] })), [])
+})
+
+test('the replay console steps fall back to the Start control, then the replay control bar', () => {
+  const steps = TOURS.flatMap((t) => t.steps).filter((s) => s.route === '/console-classic' && s.missing)
+  assert.equal(steps.length, 3)
+  for (const s of steps) {
+    assert.deepEqual(s.fallback.map((f) => f.target), ['.c-replay .c-btn-start:not(:disabled)', '.c-replay'], s.title)
+    assert.ok(s.fallback.every((f) => f.note.includes('golden-path-shadow')), s.title)
+  }
 })

@@ -112,9 +112,11 @@ Rehearse against an already running server (set `ADMIN_PASSWORD` in that shell f
   videos.
 - **range-e2e under load.** Run next to two other suites, it once missed the 20 s "load session" toast. Run on its
   own it passes 22/22. This looks like load, not a bug, but I did not prove that.
-- **Tour steps on the Replay console.** When no replay with a channel is running (the tour does not start one), the
-  packet inspector and honeytoken steps show their popover centred, with no highlighted target. The texts are
-  accurate; the highlight appears only while such a replay runs.
+- **Tour steps on the Replay console (fixed after G).** These steps used to show their popover centred with no
+  highlight unless a channel replay was running: the feed sat in a folded section below the window. The tour now
+  ignores folded content, scrolls a real target into view, and otherwise highlights the replay's Start control
+  (or the whole replay bar while another replay is busy) with a note saying to start golden-path-shadow. It does
+  not start a replay by itself, because that would reset the shared world. tours-e2e checks it in both themes.
 - **Honeytoken limit.** "Survives lossless PNG, not JPEG" was checked at JPEG quality 95 and 75 with the real code,
   not at every quality or with other lossy formats.
 - **Teammates' code.** GRAPH, DETECT and VIZ are covered as far as the suites above go. I changed DETECT in two

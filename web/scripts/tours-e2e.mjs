@@ -3,6 +3,9 @@
 // reload and a tour can be replayed from the menu; focus stays in the popover, the live region announces steps,
 // presenter mode advances by itself, reduced motion turns transitions off, the popover stays on screen when the
 // window changes size, and no console errors. One screenshot per step to web/e2e-artifacts/tours/.
+// The Replay console steps are also checked on their own fresh backends (one per theme): with no channel replay the
+// spotlight is on Start, while another replay is busy it is on the replay controls, and once golden-path-shadow runs
+// it moves to the feed by itself. Never an empty spotlight.
 // Usage: node scripts/tours-e2e.mjs   (TOURS_ONLY=welcome,red to run some tours; UX_GPU=0 for software WebGL)
 import { chromium } from 'playwright'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -10,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { base, GL_ARGS, login, startBackend, waitForBackend } from './ux-audit.mjs'
+import { CHANNEL_SCENARIO, TOURS_BY_ID } from '../src/shared/tour/tours.js'
 
 const webRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const shots = join(webRoot, 'e2e-artifacts', 'tours')
@@ -107,6 +111,116 @@ async function runToEnd(page, theme, id) {
   const p = await progress(page)
   assert(p?.done?.includes(id), `${id} not marked done: ${JSON.stringify(p)}`)
   return `${total} steps`
+}
+
+const exited = (proc) => (proc.child.exitCode !== null ? Promise.resolve() : new Promise((r) => proc.child.once('exit', r)))
+
+/**
+ * The spotlight sits on the first visible element matching `selector`: its box padded by 8 px and kept on screen
+ * (engine.spotlightRect), give or take 3 px. Both are measured on every poll, so a layout shift cannot fool it.
+ */
+async function spotOn(page, selector, what) {
+  // Self-contained, so Playwright can send it to the page: true when on target, or the numbers when asked to explain.
+  const measure = ([sel, explain]) => {
+    const el = [...document.querySelectorAll(sel)].find((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 })
+    const spot = document.querySelector('.tour-spot')?.getBoundingClientRect()
+    const r = el?.getBoundingClientRect()
+    const want = r && { left: Math.max(0, r.left - 8), top: Math.max(0, r.top - 8), right: Math.min(innerWidth, r.right + 8), bottom: Math.min(innerHeight, r.bottom + 8) }
+    const ok = Boolean(spot && want) && ['left', 'top', 'right', 'bottom'].every((k) => Math.abs(spot[k] - want[k]) <= 3)
+    if (!explain) return ok
+    const box = (b) => b && { left: Math.round(b.left), top: Math.round(b.top), right: Math.round(b.right), bottom: Math.round(b.bottom) }
+    return { spot: box(spot), want: box(want), dim: Boolean(document.querySelector('.tour-dim')) }
+  }
+  const ok = await page.waitForFunction(measure, [selector, false], { timeout: 8000 }).then(() => true, () => false)
+  if (!ok) throw new Error(`spotlight is not on ${what}: ${JSON.stringify(await page.evaluate(measure, [selector, true]))}`)
+  assert(await page.locator('.tour-dim').count() === 0, `empty spotlight (dimmed page) on ${what}`)
+}
+
+const stepTitle = async (page) => (await page.locator('#tour-step-title').innerText()).trim()
+async function goToStep(page, title) {
+  for (let i = 0; i < 6 && (await stepTitle(page)) !== title; i += 1) {
+    const [n] = await counter(page)
+    await page.locator('.tour-next').click()
+    await page.waitForFunction((k) => Number(document.querySelector('.tour-eyebrow')?.innerText.match(/STEP (\d+)/)?.[1]) !== k, n, { timeout: 10000 })
+    await settled(page)
+  }
+  assert((await stepTitle(page)) === title, `could not reach "${title}"`)
+}
+
+/** One theme, one fresh backend: the blue tour's Replay console steps in every replay state. */
+async function replayFallback(browser, theme, errors) {
+  // Live data (the sample state shows a replay that is always waiting), and a decision that times out quickly so a
+  // busy replay finishes during the check.
+  const saved = process.env.UX_DATA_MODE
+  process.env.UX_DATA_MODE = 'live'
+  process.env.REPLAY_DECISION_TIMEOUT = '2'
+  const proc = startBackend(mkdtempSync(join(tmpdir(), 'precog-tours-replay-')))
+  delete process.env.REPLAY_DECISION_TIMEOUT
+  if (saved === undefined) delete process.env.UX_DATA_MODE
+  else process.env.UX_DATA_MODE = saved
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })
+  try {
+    await waitForBackend(proc)
+    await context.addInitScript((t) => { try { localStorage.setItem('precog-color-theme', t); localStorage.setItem('precog.range.hint-camera', 'done') } catch { /* ignore */ } }, theme)
+    const page = await context.newPage()
+    page.on('pageerror', (e) => errors.push(`${theme} replay: ${e.message}`))
+    page.on('console', (m) => { if (m.type() === 'error' && !/service worker|favicon/i.test(m.text())) errors.push(`${theme} replay: ${m.text().slice(0, 200)}`) })
+    await login(page)
+    const steps = TOURS_BY_ID.blue.steps
+    const feedStep = steps.findIndex((x) => x.title === 'Channel feed')
+    // Resume the blue tour at the Channel feed step on the Replay console (the stored position resumes on its page).
+    await page.evaluate((index) => localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'], active: { id: 'blue', index } })), feedStep)
+    await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
+    await pop(page).waitFor({ timeout: 20000 })
+    await settled(page)
+    const START = '.c-replay .c-btn-start'
+    const start = page.locator(START)
+    const note = () => page.locator('.tour-note').innerText().catch(() => '')
+    const api = (path, body) => page.evaluate(async ([u, b]) => { const r = await fetch(u, { method: b ? 'POST' : 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Precog-Request': '1' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.json().catch(() => null) } }, [path, body])
+
+    // 1. No replay yet: the three channel steps put the spotlight on Start and say which scenario to start.
+    for (const title of ['Channel feed', 'Packet inspector and tamper', 'Honeytoken']) {
+      await goToStep(page, title)
+      await spotOn(page, START, `Start (${title})`)
+      const text = await note()
+      assert(text.includes(CHANNEL_SCENARIO) && /press Start/.test(text), `${title}: note "${text}"`)
+      await page.screenshot({ path: join(shots, `${theme}-replay-fallback-start-${feedStep + ['Channel feed', 'Packet inspector and tamper', 'Honeytoken'].indexOf(title)}.png`) })
+    }
+    for (let i = 0; i < 2; i += 1) { await pop(page).getByRole('button', { name: 'Back' }).click(); await settled(page) }
+    assert((await stepTitle(page)) === 'Channel feed', `Back did not return to Channel feed: ${await stepTitle(page)}`)
+
+    // 2. Another replay busy (golden-path has no channel, and Start is disabled): the whole replay control bar.
+    const busy = await api('/api/x/replay/start', { scenario_id: 'golden-path', speed: 4 })
+    assert(busy.status === 200, `start golden-path: HTTP ${busy.status}`)
+    await start.waitFor({ state: 'visible' })
+    await page.waitForFunction(() => document.querySelector('.c-replay .c-btn-start')?.disabled === true, null, { timeout: 10000 })
+    await spotOn(page, '.c-replay', 'the replay controls')
+    assert(/A replay is running/.test(await note()), `busy note: "${await note()}"`)
+    await page.screenshot({ path: join(shots, `${theme}-replay-fallback-busy.png`) })
+
+    // 3. It finishes (the decision times out): back to Start.
+    const end = Date.now() + 120000
+    while (Date.now() < end && (await api('/api/x/replay/status')).body?.state !== 'finished') await page.waitForTimeout(500)
+    assert((await api('/api/x/replay/status')).body?.state === 'finished', 'golden-path did not finish')
+    await spotOn(page, START, 'Start after the other replay finished')
+
+    // 4. Start golden-path-shadow from the page, as the note says: the spotlight moves to the feed by itself.
+    await page.getByRole('group', { name: 'Replay controls' }).getByLabel('Scenario').selectOption(CHANNEL_SCENARIO)
+    await start.click()
+    await page.locator('details[open] .c-channel-feed').waitFor({ timeout: 30000 }) // the section opens with the channel
+    await spotOn(page, 'details[open] .c-channel-feed', 'the channel feed')
+    assert(!(await page.locator('.tour-note.is-fallback').count()), `a fallback note stays: "${await note()}"`)
+    await page.screenshot({ path: join(shots, `${theme}-replay-fallback-feed.png`) })
+
+    // The Security checks step lands on the panel itself (its step opens the Metrics view).
+    await goToStep(page, 'Security checks')
+    await spotOn(page, '[aria-label="Security checks"]', 'the security checks')
+    return 'Start, replay controls, Start again, then the feed; security checks'
+  } finally {
+    await context.close()
+    proc.child.kill()
+    await exited(proc)
+  }
 }
 
 async function run() {
@@ -265,6 +379,13 @@ async function run() {
       assert(/^0s(, 0s)*$/.test(t), `transition ${t}`)
       await context.close()
     })
+    if (!only || only.has('blue')) {
+      proc.child.kill()
+      await exited(proc) // the fresh backends below use the same port
+      for (const theme of ['light', 'dark']) {
+        await check(`${theme}: the Replay console tour steps never show an empty spotlight`, () => replayFallback(browser, theme, errors))
+      }
+    }
   } finally {
     await browser.close()
     proc.child.kill()

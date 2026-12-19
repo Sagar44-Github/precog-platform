@@ -68,6 +68,21 @@ export function spotlightRect(target, viewport, pad = 8) {
   return { left, top, width: right - left, height: bottom - top }
 }
 
+/**
+ * What the spotlight shows on a step: the step's own target when it is on screen; otherwise the first of its
+ * `fallback` targets that is (each with the note that says what to do), so a step never shows an empty spotlight;
+ * otherwise nothing, with the step's `missing` note. `find(target)` returns an on-screen rectangle or null.
+ */
+export function pickSpot(step, find) {
+  const own = step?.target ? find(step.target) : null
+  if (own) return { rect: own, note: null, fallback: false }
+  for (const option of step?.fallback || []) {
+    const rect = option?.target ? find(option.target) : null
+    if (rect) return { rect, note: option.note || null, fallback: true }
+  }
+  return { rect: null, note: null, fallback: false }
+}
+
 /** Reading time for presenter mode: about three words a second, at least five seconds. */
 export function readingMs(text = '') {
   return Math.max(5000, Math.round((String(text).split(/\s+/).filter(Boolean).length / 3) * 1000))
@@ -85,6 +100,8 @@ export function validateTour(tour) {
     if (/!/.test(`${s.title}${s.text}`)) problems.push(`${at}: exclamation mark`)
     if (!['read', 'do'].includes(s.kind || 'read')) problems.push(`${at}: kind must be read or do`)
     if (s.kind === 'do' && (typeof s.waitFor !== 'function' || typeof s.doIt !== 'function')) problems.push(`${at}: a do step needs waitFor and doIt`)
+    // A target that can be absent (it has a `missing` note) needs a fallback, so the spotlight is never empty.
+    if (s.missing && !(Array.isArray(s.fallback) && s.fallback.length && s.fallback.every((f) => f?.target && f?.note))) problems.push(`${at}: a step that can be missing needs fallback targets with notes`)
   })
   return problems
 }

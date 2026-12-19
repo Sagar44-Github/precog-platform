@@ -3,14 +3,31 @@
 // page moves. Mounted once in the app shell so a tour can cross pages; progress lives in localStorage.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { markActive, markDone, markSkipped, placePopover, readingMs, readProgress, shouldAutoStart, spotlightRect, tourRegistry, writeProgress, WELCOME } from './engine.js'
+import { markActive, markDone, markSkipped, pickSpot, placePopover, readingMs, readProgress, shouldAutoStart, spotlightRect, tourRegistry, writeProgress, WELCOME } from './engine.js'
 import { TOURS_BY_ID } from './tours.js'
 import './tour.css'
 
 const resolve = (value, h) => (typeof value === 'function' ? (h ? value(h) : null) : value)
+const NO_SPOT = { rect: null, note: null, fallback: false }
 const sameRect = (a, b) => (!a && !b) || (a && b && Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1)
 
-/** The target's rectangle on screen, or null. */
+/**
+ * Hidden from the user although it has a size: inside the tour, folded away in a closed <details> (outside its
+ * summary), or under content-visibility: hidden (how Chrome folds a closed <details>).
+ */
+function hiddenFromUser(e) {
+  if (e.closest('.tour-layer')) return true
+  const closed = e.closest('details:not([open])')
+  if (closed && !closed.querySelector(':scope > summary')?.contains(e)) return true
+  return typeof e.checkVisibility === 'function' && !e.checkVisibility()
+}
+
+/** Partly outside the window: the tour scrolls such a target into view once per step and spot (never an empty spotlight). */
+function offScreen(r) {
+  return r.top < 0 || r.left < 0 || r.top + r.height > window.innerHeight || r.left + r.width > window.innerWidth
+}
+
+/** The target's rectangle on screen (with its element, for scrolling), or null. */
 function targetRect(target, h) {
   if (!target) return null
   if (typeof target === 'object') {
@@ -22,8 +39,8 @@ function targetRect(target, h) {
   if (typeof target !== 'string') return null
   for (const sel of target.split(',').map((s) => s.trim())) {
     let found = null
-    try { found = [...document.querySelectorAll(sel)].find((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && !e.closest('.tour-layer') }) } catch { found = null }
-    if (found) { const r = found.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } }
+    try { found = [...document.querySelectorAll(sel)].find((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && !hiddenFromUser(e) }) } catch { found = null }
+    if (found) { const r = found.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, el: found } }
   }
   return null
 }
@@ -36,10 +53,13 @@ export default function TourLayer() {
   const [run, setRun] = useState(() => (readProgress().active ? { ...readProgress().active, fresh: false, resumed: true } : null))
   const reached = useRef(null) // the step whose page the tour has reached; leaving it afterwards closes the tour
   const [hooks, setHooks] = useState(tourRegistry.hooks)
-  const [rect, setRect] = useState(null)
+  const [spot, setSpot] = useState(NO_SPOT)
   const [status, setStatus] = useState('idle') // do steps: waiting | working | done
   const [prepared, setPrepared] = useState(false)
   const [grace, setGrace] = useState(false) // the missing-target note waits a moment for pages to render
+  const graceRef = useRef(false)
+  graceRef.current = grace
+  const scrolled = useRef(null) // the step and spot last scrolled into view
   const popRef = useRef(null)
   const headRef = useRef(null)
   const [popSize, setPopSize] = useState({ width: 360, height: 200 })
@@ -96,7 +116,7 @@ export default function TourLayer() {
     if (run) setProgress(how === 'done' ? markDone(readProgress(), run.id) : markSkipped(readProgress(), run.id))
     setRun(null)
     setStatus('idle')
-    setRect(null)
+    setSpot(NO_SPOT)
   }, [run, hooks, setProgress])
 
   // Enter a step: go to its page, prepare the tour once, set the step up, drive the scene.
@@ -189,9 +209,16 @@ export default function TourLayer() {
   useEffect(() => {
     if (!step) return undefined
     const tick = () => {
-      let r = null
-      try { r = targetRect(resolve(step.target, needsHooks ? hooks : null), hooks) } catch { r = null }
-      setRect((old) => (sameRect(old, r) ? old : r))
+      let next = NO_SPOT
+      try { next = pickSpot(step, (target) => targetRect(resolve(target, needsHooks ? hooks : null), hooks)) } catch { next = NO_SPOT }
+      setSpot((old) => (old.fallback === next.fallback && old.note === next.note && sameRect(old.rect, next.rect) ? old : next))
+      // A fallback is shown (and scrolled to) only after the grace period, like the note that goes with it.
+      const shown = next.rect?.el && (!next.fallback || graceRef.current)
+      const key = `${run?.id}:${run?.index}:${next.fallback ? next.note : ''}`
+      if (shown && offScreen(next.rect) && scrolled.current !== key) {
+        scrolled.current = key
+        try { next.rect.el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } catch { /* the spot follows on the next tick */ }
+      }
       const el = popRef.current
       if (el) setPopSize((s) => (Math.abs(s.width - el.offsetWidth) < 1 && Math.abs(s.height - el.offsetHeight) < 1 ? s : { width: el.offsetWidth, height: el.offsetHeight }))
     }
@@ -199,7 +226,7 @@ export default function TourLayer() {
     const id = setInterval(tick, 120)
     window.addEventListener('resize', tick)
     return () => { clearInterval(id); window.removeEventListener('resize', tick) }
-  }, [step, hooks, needsHooks])
+  }, [step, hooks, needsHooks, run?.id, run?.index])
 
   // Esc skips; Tab stays inside the popover.
   useEffect(() => {
@@ -225,11 +252,15 @@ export default function TourLayer() {
 
   if (!run || !tour || !step) return null
   const viewport = { width: window.innerWidth, height: window.innerHeight }
-  const hole = spotlightRect(rect, viewport)
-  const pos = placePopover(hole, popSize, viewport)
   const waitingForPage = !onRoute || !ready || (run.fresh && !prepared)
   const isLast = run.index === tour.steps.length - 1
+  // A fallback (for example the replay's Start control) waits for the grace period, so a target that is still
+  // rendering is not preceded by a flash on the fallback.
+  const rect = spot.rect && (!spot.fallback || grace) ? spot.rect : null
+  const hole = spotlightRect(rect, viewport)
+  const pos = placePopover(hole, popSize, viewport)
   const missing = !rect && step.target && !waitingForPage && grace ? (step.missing || 'This part is not on screen right now.') : null
+  const note = rect && spot.fallback && !waitingForPage ? spot.note : missing
   const titleId = 'tour-step-title'
   return (
     <div className={`tour-layer ${progress.presenter ? 'is-presenter' : ''}`}>
@@ -239,7 +270,7 @@ export default function TourLayer() {
         <div className="tour-bar" role="progressbar" aria-label="Tour progress" aria-valuemin={1} aria-valuemax={tour.steps.length} aria-valuenow={run.index + 1}><span style={{ width: `${((run.index + 1) / tour.steps.length) * 100}%` }} /></div>
         <h2 id={titleId} ref={headRef} tabIndex={-1}>{step.title}</h2>
         <p id="tour-step-text">{waitingForPage ? 'Getting the simulation ready…' : step.text}</p>
-        {missing ? <p className="tour-note">{missing}</p> : null}
+        {note ? <p className={`tour-note${spot.fallback && rect ? ' is-fallback' : ''}`}>{note}</p> : null}
         {step.kind === 'do' && !waitingForPage ? (
           <p className={`tour-status is-${status}`} role="status">{status === 'done' ? 'Done. Moving on.' : status === 'working' ? 'Working on it…' : 'Waiting for you to do it.'}</p>
         ) : null}
