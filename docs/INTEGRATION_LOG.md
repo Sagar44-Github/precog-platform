@@ -86,3 +86,4 @@ git reset --hard backup-console-best-2026-12-19
 | Step | Commit | Tests |
 |---|---|---|
 | 1 – crypto/stego audit (`docs/crypto_stego_audit.md`), app-pass results, dialog copy 14px | `cba1cf7` | web 280 passed (docs and one CSS rule; pytest unaffected) |
+| 2 – channel trace, tamper and honeytoken endpoints; optional tap fields in the contract | `b675182` | pytest 894 passed, 1 skipped; contracts 78 OK |
