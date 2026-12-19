@@ -9,6 +9,8 @@ from graph_channel import ChannelHook
 from graph_channel.honeytoken import HoneytokenSigner
 from graph_replay import ScenarioError, check_scenario
 from graph_replay.scenario import SCENARIOS_DIR, load_scenario
+from detect_events import EventProcessor, TECHNIQUES_FILE, TechniqueTable
+from detect_events.hosts import HostMap
 
 FAST = 80.0
 SIGNER = HoneytokenSigner(b"s" * 32)
@@ -16,6 +18,10 @@ SIGNER = HoneytokenSigner(b"s" * 32)
 
 @pytest.fixture()
 def crig(rig):
+    # Exercise DETECT's real channel payload inspection and alert persistence.
+    hosts_file = SCENARIOS_DIR.parents[2] / "contracts" / "data" / "hosts.json"
+    rig.events = EventProcessor(HostMap.from_file(hosts_file), TechniqueTable.from_file(TECHNIQUES_FILE), world=rig.world)
+    rig.hooks.register("events", rig.events)
     rig.channel = ChannelHook(rig.world, rig.hooks, signer=SIGNER)
     rig.hooks.register("channel", rig.channel)
     rig.log = []
@@ -59,7 +65,9 @@ def finish(rig, first="shadow", second="cut"):
 def test_scenario_passes_validation_and_has_two_decisions(hosts):
     scenario = load_scenario(SCENARIOS_DIR / "golden-path-shadow.json", {h["host_id"] for h in hosts})
     kinds = [e["kind"] for e in scenario["events"]]
-    assert kinds[:2] == ["technique", "channel_open"] and kinds.count("channel_command") == 5 and "channel_close" in kinds
+    assert kinds[:2] == ["technique", "channel_open"] and kinds.count("channel_command") == 6 and "channel_close" in kinds
+    assert not any(event.get("technique_id") == "T1048" for event in scenario["events"])
+    assert scenario["events"][7]["command"] == "download telemetry.bin"
     assert [e["seq"] for e in scenario["events"] if e.get("pause_for_decision")] == [5, 10]
     assert [scenario["events"][index]["kind"] for index in (8, 9, 10)] == ["attempt", "channel_close", "attempt"]
 
@@ -129,21 +137,28 @@ def test_full_shadow_then_cut_replay(crig):
     assert [r["command"] for r in before[0]] == ["whoami", "ls /srv/app"] and all(r["ok"] for r in before[0])
     assert before[1]["state"] == "open" and before[1]["route"] == "real" and before[2] == "normal"
 
-    # Shadow: graph shadowed, same connection, decoy answered the three commands
+    # Shadow: graph shadowed, same connection, decoy answered the four commands
     assert middle[1]["state"] == "shadowed" and middle[1]["route"] == "decoy" and middle[2] == "shadowed"
-    decoy = [r for r in results if r["seq"] in (5, 6, 7)]
-    assert [r["command"] for r in decoy] == ["cat db_config.env", "download payroll.png", "download org-chart.png"] and all(r["ok"] for r in decoy)
+    decoy = [r for r in results if r["seq"] in (5, 6, 7, 8)]
+    assert [r["command"] for r in decoy] == ["cat db_config.env", "download payroll.png", "download org-chart.png", "download telemetry.bin"] and all(r["ok"] for r in decoy)
     assert "SIMULATED decoy configuration" in decoy[0]["text"]
+    assert decoy[3]["file"] == "telemetry.bin"
 
     # the feed records route 'decoy' for the shadowed traffic and 'real' before it
     feed = rig.world.channel_events()[0]
     commands = [e for e in feed if e["kind"] == "command"]
-    assert [e["route"] for e in commands] == ["real", "real", "decoy", "decoy", "decoy"]
-    assert [e["seq"] for e in commands] == [1, 2, 3, 4, 5]
+    assert len(commands) == 6
+    assert [e["route"] for e in commands] == ["real", "real", "decoy", "decoy", "decoy", "decoy"]
+    assert [e["seq"] for e in commands] == [1, 2, 3, 4, 5, 6]
     assert {e["session_id"] for e in commands} == {"ses-000001"}
     assert [e["kind"] for e in feed if e["kind"] in ("opened", "shadowed", "cut")] == ["opened", "shadowed", "cut"]
-    assert {e["file"] for e in feed if e["kind"] == "exfil"} == {"payroll.png", "org-chart.png"}
-    assert feed[-1]["kind"] == "cut" and "commands_after_shadow=3" in feed[-1]["text"]
+    assert {e["file"] for e in feed if e["kind"] == "exfil"} == {"payroll.png", "org-chart.png", "telemetry.bin"}
+    assert feed[-1]["kind"] == "cut" and "commands_after_shadow=4" in feed[-1]["text"]
+    telemetry = next(e for e in feed if e["kind"] == "exfil" and e["file"] == "telemetry.bin")
+    assert telemetry["entropy"] == 8.0
+    alerts = rig.world.alerts(50)
+    assert any(a["source"] == "nids_detector" and a["technique_id"] == "T1048" and "telemetry.bin" in a["explanation"] for a in alerts)
+    assert any(a["source"] == "nids_detector" and a["technique_id"] == "T1027.003" and "org-chart.png" in a["explanation"] for a in alerts)
 
     # Cut: the real host is contained, channel is cut, and the next attack attempt is blocked
     assert rig.graph.host_state("server-b") == "contained"
@@ -162,7 +177,7 @@ def test_engagement_is_written_to_the_session_record(crig, contracts):
     contracts.validate("session_record", session)
     engagement = session["engagement"]
     assert set(engagement) == {"shadow_started_at", "commands_after_shadow", "engagement_seconds", "honeytokens_taken"}
-    assert engagement["commands_after_shadow"] == 3 and engagement["honeytokens_taken"] == ["payroll.png"]
+    assert engagement["commands_after_shadow"] == 4 and engagement["honeytokens_taken"] == ["payroll.png"]
     assert engagement["shadow_started_at"] and engagement["engagement_seconds"] >= 0
     assert session["scenario_id"] == "golden-path-shadow" and session["ended_at"]
 

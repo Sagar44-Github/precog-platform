@@ -71,10 +71,17 @@ def test_decoy_stego_exfil_reaches_detect_and_audit(logged_in, ctx, world, tmp_p
         assert len(alerts) == 1
         assert alerts[0]["host"] == "server-b"
 
+        binary_reply = channel.send("download telemetry.bin")
+        assert binary_reply["file"] == "telemetry.bin" and binary_reply["data"]
+        t1048_alerts = [item for item in world.alerts() if item["technique_id"] == "T1048"]
+        assert len(t1048_alerts) == 1
+        assert t1048_alerts[0]["source"] == "nids_detector"
+        assert "Shannon entropy=8.0000 bits/byte" in t1048_alerts[0]["explanation"]
+
         verified = logged_in.get("/api/x/audit/verify")
         assert verified.status_code == 200
         assert verified.get_json()["ok"] is True
-        assert verified.get_json()["entries"] == 1
+        assert verified.get_json()["entries"] == 2
     finally:
         if channel.status()["state"] in ("open", "shadowed"):
             channel.cut("server-b")

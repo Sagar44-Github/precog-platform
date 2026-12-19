@@ -142,8 +142,17 @@ def test_shadow_then_cut_through_real_http_routes(live_stack, flask_app):
 
     final = wait_for(client, "/api/x/state", lambda value: value.get("replay", {}).get("state") == "finished")
     assert graph_states(final).get(target) == "contained"
+    alerts = client.get("/api/x/alerts?limit=50").get_json()
+    detected_techniques = {
+        (alert.get("technique_id"), alert.get("source"))
+        for alert in alerts if isinstance(alert, dict)
+    }
+    assert ("T1027.003", "nids_detector") in detected_techniques
+    assert ("T1048", "nids_detector") in detected_techniques
+    assert not any(alert.get("technique_id") == "T1048" and alert.get("source") != "nids_detector" for alert in alerts)
     feed = client.get("/api/x/channel/feed?since=0").get_json()
     assert feed["events"][-1]["kind"] == "cut"
+    assert any(event.get("kind") == "exfil" and event.get("file") == "telemetry.bin" for event in feed["events"])
     assert any("was blocked" in alert.get("explanation", "") for alert in final.get("alerts", []))
     sessions = client.get("/api/x/sessions").get_json()
     engagement = sessions[0]["engagement"]
