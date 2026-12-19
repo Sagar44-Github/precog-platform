@@ -654,3 +654,67 @@
 .rng-top .rng-session-control .c-select-scenario { width: 128px; }
 .rng-rail .rng-select[aria-label='Camera mode'] { width: 104px; }
 .rng-rail .rng-select[aria-label='Quality'] { width: 96px; }
+
+/* ---------- Focus view (Shift+F): the 3D console alone, full screen, for a projector ----------
+   RangeApp sets data-precog-focus on <html> only while it is on; the app shell's chrome is hidden, the console
+   fills the screen, and its panels float over the scene. The SIMULATION badge stays visible. */
+html[data-precog-focus='on'], html[data-precog-focus='on'] body { overflow: hidden; }
+html[data-precog-focus='on'] :is(.app-sidebar, .app-topbar, .workspace-context, .incident-notice, .mobile-bottom-nav, .mobile-nav-drawer, .mobile-nav-scrim) { display: none !important; }
+.rng-focus-only { display: none; }
+.rng-app[data-focus-view='on'] .rng-focus-only { display: inline-grid; }
+.rng-app .rng-focus-btn.is-on, .rng-app .rng-focus-only[aria-pressed='true'] { border-color: var(--ui-accent); color: var(--ui-accent); }
+
+.c-app.rng-app[data-focus-view='on'] {
+  --fv-gap: var(--sp-3); --fv-top: 60px; --fv-bottom: 64px; --rng-free-x: calc(var(--rng-dock-w) + 28px);
+  position: fixed; inset: 0; z-index: 900; display: block; height: 100dvh; min-height: 0; background: var(--bg);
+}
+.rng-app[data-focus-view='on'][data-focus-timeline='closed'] { --fv-bottom: var(--sp-3); }
+.rng-app[data-focus-view='on'] .rng-centre.c-centre { position: absolute; inset: 0; height: auto; }
+/* floating surfaces: translucent, one border, one shadow */
+.rng-app[data-focus-view='on'] :is(.rng-session-control, .rng-rail, .rng-status, .rng-inspector, .rng-timeline, .rng-banners) {
+  border: 1px solid var(--ui-border); border-radius: var(--r-md); background: color-mix(in srgb, var(--ui-surface) 88%, transparent); box-shadow: var(--ui-shadow);
+}
+/* The top bar becomes a transparent layer; its parts float: the badge top-left, the scenario controls next to it,
+   the status strip bottom-left. */
+.rng-app[data-focus-view='on'] .rng-top.c-top { position: absolute; inset: 0; z-index: 20; display: block; min-height: 0; padding: 0; border: 0; background: transparent; pointer-events: none; }
+.rng-app[data-focus-view='on'] .rng-top > * { pointer-events: auto; }
+.rng-app[data-focus-view='on'] .c-top-state { position: absolute; top: var(--fv-gap); left: var(--fv-gap); height: 40px; display: flex; align-items: center; padding: 0 var(--sp-2); border-radius: var(--r-md); background: color-mix(in srgb, var(--ui-surface) 88%, transparent); }
+.rng-app[data-focus-view='on'] .rng-session-control.c-replay { position: absolute; top: var(--fv-gap); left: 128px; height: 40px; padding: 0 var(--sp-1); overflow: visible; }
+.rng-app[data-focus-view='on'] .rng-status.c-top-actions { position: absolute; left: var(--fv-gap); bottom: var(--fv-bottom); height: 32px; margin: 0; padding: 0 var(--sp-3); }
+.rng-app[data-focus-view='on'] .rng-rail.c-rail { position: absolute; z-index: 20; top: var(--fv-gap); right: var(--fv-gap); height: 40px; min-height: 0; padding: 0 var(--sp-1); flex-wrap: nowrap; overflow: visible; }
+.rng-app[data-focus-view='on'] .rng-rail :is(.rng-ui-toggle, .rng-quality, .rng-rail-fill, .c-rail-label) { display: none; }
+.rng-app[data-focus-view='on'] .rng-rail [aria-label='Session menu'] { display: none; }
+.rng-app[data-focus-view='on'] .rng-rail .c-rail-btn { width: var(--ui-control); padding: 0; justify-content: center; }
+/* The control bar fades when idle; keyboard focus, a tour or "Always show controls" keep it. */
+.rng-app[data-focus-view='on'] :is(.rng-session-control, .rng-rail) { transition: opacity 240ms ease; }
+.rng-app[data-focus-view='on'][data-focus-controls='hidden'] :is(.rng-session-control, .rng-rail) { opacity: 0; pointer-events: none; }
+.rng-app[data-focus-view='on'][data-focus-controls='hidden'] :is(.rng-session-control, .rng-rail):has(:focus-visible),
+html[data-tour='on'] .rng-app[data-focus-view='on'] :is(.rng-session-control, .rng-rail) { opacity: 1; pointer-events: auto; }
+/* panels over the scene */
+.rng-app[data-focus-view='on'] .rng-banners { position: absolute; z-index: 21; top: var(--fv-top); left: 50%; translate: -50% 0; overflow: hidden; }
+.rng-app[data-focus-view='on'] .rng-inspector.c-right { position: absolute; z-index: 15; top: var(--fv-top); right: var(--fv-gap); bottom: var(--fv-bottom); width: min(380px, 36vw); max-height: none; }
+.rng-app[data-focus-view='on'][data-focus-inspector='closed'] .rng-inspector { display: none; }
+.rng-app[data-focus-view='on'] .rng-timeline.c-timeline { position: absolute; z-index: 15; left: var(--fv-gap); right: var(--fv-gap); bottom: var(--fv-gap); min-height: 44px; padding: var(--sp-1) var(--sp-3); }
+.rng-app[data-focus-view='on'][data-focus-timeline='closed'] .rng-timeline { display: none; }
+html[data-tour='on'] .rng-app[data-focus-view='on'][data-focus-timeline='closed'] .rng-timeline { display: flex; }
+.rng-app[data-focus-view='on'] .rng-tools { top: var(--fv-top); bottom: calc(var(--fv-bottom) + 44px); }
+.rng-app[data-focus-view='on'] .rng-tools.rng-actionbar { bottom: auto; max-height: calc(100% - var(--fv-top) - var(--fv-bottom) - 44px); }
+.rng-app[data-focus-view='on'] .c-map-heading { top: var(--fv-top); right: var(--fv-gap); }
+.rng-app[data-focus-view='on'][data-focus-inspector='open'] .c-map-heading { right: calc(min(380px, 36vw) + 2 * var(--fv-gap)); }
+.rng-app[data-focus-view='on'] .rng-summary.c-summary { display: none; }
+.rng-app[data-focus-view='on'] .rng-corner { bottom: calc(var(--fv-bottom) + 44px); right: var(--fv-gap); }
+.rng-app[data-focus-view='on'][data-focus-inspector='open'] .rng-corner { right: calc(min(380px, 36vw) + 2 * var(--fv-gap)); }
+.rng-app[data-focus-view='on'] .rng-hint { top: var(--fv-top); }
+.rng-app[data-focus-view='on'] .rng-guide { top: var(--fv-top); }
+.rng-app[data-focus-view='on'] .rng-arrange { top: var(--fv-top); }
+.rng-app[data-focus-view='on'] .rng-event-detail { bottom: calc(var(--fv-bottom) + 44px); }
+.rng-app[data-focus-view='on'] .rng-toasts { bottom: calc(var(--fv-bottom) + 44px); }
+.rng-app[data-focus-view='on'] .rng-lite { inset: var(--fv-top) var(--fv-gap) calc(var(--fv-bottom) + 44px) var(--rng-free-x); }
+/* narrower screens: the view bar takes the second row */
+@media (max-width: 1240px) {
+  .c-app.rng-app[data-focus-view='on'] { --fv-top: 108px; }
+  .rng-app[data-focus-view='on'] .rng-rail.c-rail { top: 60px; left: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rng-app[data-focus-view='on'] :is(.rng-session-control, .rng-rail) { transition: none; }
+}

@@ -179,7 +179,7 @@ export function ToolPalette({ session, network, selection, readOnly, onAction, r
   return (
     <nav className={`rng-tools ${collapsed ? 'is-collapsed' : ''}`} aria-label="Tools">
       {onCollapse ? (
-        <button type="button" className="rng-dock-toggle" onClick={onCollapse} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand tools' : 'Collapse tools'} title={collapsed ? 'Show the action names' : 'Fold the actions to icons'}>
+        <button type="button" className="rng-dock-toggle" onClick={onCollapse} aria-expanded={!collapsed} aria-label="Actions" title={collapsed ? 'Show the action names' : 'Fold the actions to icons'}>
           <Glyph name="panelLeft" />{collapsed ? null : <span>Actions</span>}
         </button>
       ) : null}
@@ -506,6 +506,7 @@ export function HelpDialog({ open, onClose }) {
               <li>1–9 attacker actions · Shift+C/S/X/Z/R/P/D/I defender actions</li>
               <li>O orbit · V fly (WASD, Q/E) · G follow attacker · T tactical · K tour</li>
               <li>Space advance a tick · F focus selection · P screenshot · L lite 2D · Esc close</li>
+              <li>Shift+F Focus view: only the 3D console, full screen (Shift+F, Esc or Exit focus view leaves)</li>
             </ul>
           </section>
         </div>

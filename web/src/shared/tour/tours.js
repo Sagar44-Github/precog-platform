@@ -54,7 +54,7 @@ export const TOURS = [
       { title: 'The map', target: '.rng-stage', scene: { focus: (h) => h.network()?.crown_jewel, pulse: (h) => h.network()?.crown_jewel }, text: 'Each block is a host, grouped into districts. The pulsing one is the crown jewel the attacker wants. Drag to pan, scroll to zoom, right-drag to rotate.' },
       { title: 'Next step', target: '.rng-actionbar, .rng-tools', text: 'The suggested action is highlighted. An action you cannot use yet says why. Switch to Advanced in the view bar for every action.' },
       { title: 'What happened', target: '.rng-timeline', text: 'Events from the simulation land here. Repeats are grouped, and the newest entry is drawn larger. Click one for details.' },
-      { title: 'Tours and help', target: '[aria-label="Help and tours"]', text: 'Open this any time for the red team, blue team and both-teams tours, a tour of the other pages, presenter mode and the shortcuts.' },
+      { title: 'Tours and help', target: '[aria-label="Help and tours"]', text: 'Open this any time for the red team, blue team and both-teams tours, a tour of the other pages, presenter mode and the shortcuts. On a projector, Shift+F (or the Focus view button beside this one) shows only the 3D console, full screen.' },
     ],
   },
   {

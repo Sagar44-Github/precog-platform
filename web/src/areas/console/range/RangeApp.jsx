@@ -1,7 +1,7 @@
 // The console: a full-screen 3D cyber range with a thin HUD. The user drives both the attacker and the
 // defender (or one side against the automated adversary). All state lives on the server
 // (/api/x/range/*); this view plays the returned events as 3D effects. Everything is a labelled SIMULATION.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { api, ApiError, NetworkError } from '../../../shared/api.js'
 import { useAuth } from '../../../shared/AuthContext.jsx'
 import { useTheme } from '../../../shared/theme-context.jsx'
@@ -31,6 +31,7 @@ import { tourRegistry } from '../../../shared/tour/engine.js'
 import '../console.css'
 import './tokens.css'
 import './range.css'
+import { FOCUS_IDLE_MS, focusReducer, initialFocus, readFocusPrefs, writeFocusPrefs } from './logic/focus.js'
 
 const TABS = [
   { id: 'host', label: 'Host', glyph: 'target' },
@@ -51,6 +52,13 @@ function readStored(key) {
 }
 function writeStored(key, value) {
   try { window.localStorage.setItem(`precog.range.${key}`, value) } catch { /* optional */ }
+}
+/** True when the element has keyboard focus (a mouse click leaves focus on a button without :focus-visible). */
+function keyboardFocus(el) {
+  try { return el.matches(':focus-visible') } catch { return true }
+}
+function focusStorage() {
+  try { return window.localStorage } catch { return null }
 }
 function isTyping(event) {
   const t = event.target
@@ -96,6 +104,8 @@ export default function RangeApp() {
   // The action dock folds to a strip of icons; the choice is kept.
   const [dockCollapsed, setDockCollapsed] = useState(() => readStored('dock') === 'collapsed')
   const toggleDock = useCallback(() => setDockCollapsed((v) => { writeStored('dock', v ? 'open' : 'collapsed'); return !v }), [])
+  // Focus view (logic/focus.js): the console alone, full screen. It never turns itself on at load.
+  const [focusView, dispatchFocus] = useReducer(focusReducer, undefined, () => initialFocus(readFocusPrefs(focusStorage())))
   const [presets, setPresets] = useState(null)
   const [session, setSession] = useState(null)
   const [network, setNetwork] = useState(null)
@@ -145,7 +155,7 @@ export default function RangeApp() {
   const queue = useRef([])
   const live = useRef({})
   const demoCancel = useRef(false)
-  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed, arrange, lite, loading }
+  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed, arrange, lite, loading, focusOn: focusView.on, toursAt }
 
   const toast = useCallback((text, kind = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -273,7 +283,9 @@ export default function RangeApp() {
       const stageBox = hostRef.current?.getBoundingClientRect()
       const tools = document.querySelector('.rng-tools')?.getBoundingClientRect()
       const left = stageBox && tools && stageBox.width > 700 ? Math.max(0, tools.right - stageBox.left) : 0
-      engine.setInsets({ left, right: 0 })
+      const side = document.querySelector('.rng-app[data-focus-view="on"] .rng-inspector')?.getBoundingClientRect()
+      const right = stageBox && side && side.width > 0 && stageBox.width > 700 ? Math.max(0, stageBox.right - side.left) : 0
+      engine.setInsets({ left, right })
     }
     const offs = [
       engine.on('autoquality', (level) => {
@@ -397,7 +409,7 @@ export default function RangeApp() {
     apply()
     window.addEventListener('resize', apply)
     return () => window.removeEventListener('resize', apply)
-  }, [three, inspector, stage, session?.mode])
+  }, [three, inspector, stage, session?.mode, focusView.on, focusView.inspector, dockCollapsed])
   useEffect(() => { three?.world.setSelection(selection) }, [three, selection, network])
   useEffect(() => {
     live.current.arrange = arrange
@@ -719,13 +731,14 @@ export default function RangeApp() {
   const chooseTab = useCallback((id) => {
     setTab(id)
     setInspector(true)
+    dispatchFocus({ type: 'inspector', value: true })
     if (id === 'crypto' || id === 'stego') setStage(id)
     else if (id === 'host' || id === 'forecast') setStage('world')
   }, [])
 
   const chooseStage = useCallback((id) => {
     setStage(id)
-    if (id === 'crypto' || id === 'stego') { setTab(id); setInspector(true) } else if (live.current.tab === 'crypto' || live.current.tab === 'stego') setTab('host')
+    if (id === 'crypto' || id === 'stego') { setTab(id); setInspector(true); dispatchFocus({ type: 'inspector', value: true }) } else if (live.current.tab === 'crypto' || live.current.tab === 'stego') setTab('host')
   }, [])
 
   const chooseUi = useCallback((value) => {
@@ -759,6 +772,62 @@ export default function RangeApp() {
     else if (what === 'guide') setGuideOpen((v) => !v)
     else if (what === 'screenshot') screenshot()
   }, [screenshot])
+
+  // ---------- Focus view ----------
+  const enterFocus = useCallback(() => {
+    dispatchFocus({ type: 'enter' })
+    const root = document.documentElement
+    if (!root.requestFullscreen || document.fullscreenElement) return
+    // Fullscreen needs a user gesture and may be refused (embedded page, policy): Focus view then fills the window.
+    try {
+      root.requestFullscreen({ navigationUI: 'hide' }).then(
+        () => dispatchFocus({ type: 'fullscreen', active: Boolean(document.fullscreenElement) }),
+        () => dispatchFocus({ type: 'fullscreen', active: false }),
+      )
+    } catch { dispatchFocus({ type: 'fullscreen', active: false }) }
+  }, [])
+  const exitFocus = useCallback(() => {
+    dispatchFocus({ type: 'exit' })
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
+  }, [])
+  const toggleFocus = useCallback(() => { if (live.current.focusOn) exitFocus(); else enterFocus() }, [enterFocus, exitFocus])
+  // Esc or F11 leave browser fullscreen without a key event reaching the page: follow fullscreenchange.
+  useEffect(() => {
+    const sync = () => dispatchFocus({ type: 'fullscreen', active: Boolean(document.fullscreenElement) })
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  // While Focus view is on, the app shell's sidebar, header and strips are hidden (range.css).
+  useEffect(() => {
+    if (!focusView.on) return undefined
+    const root = document.documentElement
+    root.setAttribute('data-precog-focus', 'on')
+    return () => root.removeAttribute('data-precog-focus')
+  }, [focusView.on])
+  // Leaving the page in Focus view also leaves browser fullscreen.
+  useEffect(() => () => { if (live.current.focusOn && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}) }, [])
+  useEffect(() => { writeFocusPrefs(focusStorage(), focusView) }, [focusView.alwaysShow, focusView.timeline]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The control bar fades after a few idle seconds and returns on any pointer or key activity. It stays while a tour
+  // runs, a menu or dialog is open, or the keyboard focus is in it; "Always show controls" turns the fading off.
+  useEffect(() => {
+    if (!focusView.on || focusView.alwaysShow) return undefined
+    let timer = 0
+    const busyNow = () => {
+      const el = document.activeElement
+      const L = live.current
+      return document.documentElement.getAttribute('data-tour') === 'on' || Boolean(L.dialog || L.menu || L.pending || L.toursAt)
+        || Boolean(el?.closest?.('.rng-session-control, .rng-rail, .rng-more-pop') && keyboardFocus(el)) || Boolean(document.querySelector('.rng-more-pop'))
+    }
+    const arm = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => { if (busyNow()) arm(); else dispatchFocus({ type: 'idle' }) }, FOCUS_IDLE_MS)
+    }
+    const wake = () => { dispatchFocus({ type: 'activity' }); arm() }
+    const kinds = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin']
+    kinds.forEach((k) => window.addEventListener(k, wake, { passive: true }))
+    arm()
+    return () => { clearTimeout(timer); kinds.forEach((k) => window.removeEventListener(k, wake)) }
+  }, [focusView.on, focusView.alwaysShow])
 
   // ---------- tours: the hooks the tour overlay drives the console with ----------
   tourFns.current = { runAction, startSession, chooseUi, chooseTab, chooseStage, focusOn, confirmPending, setCommand }
@@ -811,6 +880,7 @@ export default function RangeApp() {
       if (L.menu || L.pending) return
       if (L.dialog) { if (e.key === 'Escape') setDialog(null); return }
       if (e.key === '?') { setDialog('help'); return }
+      if (e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFocus(); return }
       const g = gfx.current
       if (/^[1-9]$/.test(e.key)) {
         const a = ATTACKER_ACTIONS.find((x) => x.key === e.key)
@@ -839,13 +909,17 @@ export default function RangeApp() {
           e.preventDefault()
           if (L.session?.status === 'active') tickOnce()
           break
-        case 'escape': setSelection(null); setPicked(null); break
+        case 'escape':
+          setSelection(null)
+          setPicked(null)
+          if (L.focusOn && !L.toursAt && document.documentElement.getAttribute('data-tour') !== 'on') exitFocus()
+          break
         default: break
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [runAction, setCameraMode, focusOn, screenshot, toggleLite, tickOnce])
+  }, [runAction, setCameraMode, focusOn, screenshot, toggleLite, tickOnce, toggleFocus, exitFocus])
 
   // ---------- guided demo ----------
   const progress = guideProgress({ session, events, tab, stage, trace, embed })
@@ -920,7 +994,7 @@ export default function RangeApp() {
   const g = three
 
   return (
-    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-ui={ui} data-arrange={arrange.on ? 'on' : 'off'} data-dock={dockCollapsed && ui === 'advanced' ? 'collapsed' : 'open'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
+    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-ui={ui} data-arrange={arrange.on ? 'on' : 'off'} data-dock={dockCollapsed && ui === 'advanced' ? 'collapsed' : 'open'} data-focus-view={focusView.on ? 'on' : 'off'} data-focus-controls={focusView.on && !focusView.controls ? 'hidden' : 'shown'} data-focus-inspector={focusView.inspector ? 'open' : 'closed'} data-focus-timeline={focusView.timeline ? 'open' : 'closed'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
       <TopBar session={session} network={network} presets={presets} busy={busy} running={running} onRun={() => setRunning((v) => !v)} onStep={tickOnce}
         onStart={startSession} onReset={resetSession} speed={speed} onSpeed={setSpeed} stale={stale} readOnly={readOnly} ui={ui} />
       {stale || readOnly ? (
@@ -930,7 +1004,20 @@ export default function RangeApp() {
         </div>
       ) : null}
       <ViewRail stage={stage} onStage={chooseStage} camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))} labels={settings.labels} onLabels={(m) => { writeStored('labels', m); setSettings((s) => ({ ...s, labels: m })) }}
-        fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} ui={ui} onUi={chooseUi} />
+        fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} ui={ui} onUi={chooseUi}
+        focus={(
+          <>
+            {focusView.on ? (
+              <>
+                <button type="button" className="c-btn c-btn-icon rng-focus-only" aria-pressed={focusView.inspector} aria-label="Inspector panel" title="Show or hide the inspector" onClick={() => dispatchFocus({ type: 'inspector' })}><Glyph name="panelRight" /></button>
+                <button type="button" className="c-btn c-btn-icon rng-focus-only" aria-pressed={focusView.timeline} aria-label="Timeline panel" title="Show or hide the timeline" onClick={() => dispatchFocus({ type: 'timeline' })}><Glyph name="panelBottom" /></button>
+                <button type="button" className="c-btn c-btn-icon rng-focus-only" aria-pressed={focusView.alwaysShow} aria-label="Always show controls" title="Keep this bar visible (no fading); useful with the keyboard" onClick={() => dispatchFocus({ type: 'alwaysShow', value: !focusView.alwaysShow })}><Glyph name="pin" /></button>
+              </>
+            ) : null}
+            <button type="button" className={`c-btn c-btn-icon rng-focus-btn ${focusView.on ? 'is-on' : ''}`} onClick={toggleFocus} aria-label={focusView.on ? 'Exit focus view' : 'Focus view'} aria-keyshortcuts="Shift+F"
+              title={focusView.on ? 'Exit focus view (Shift+F or Esc)' : 'Focus view: only the 3D console, full screen, for a projector (Shift+F)'}><Glyph name={focusView.on ? 'shrink' : 'expand'} /></button>
+          </>
+        )} />
       <main className="c-centre rng-centre">
         {!lite ? <div className="rng-stage" ref={hostRef} /> : <LiteMap network={network} session={session} selection={selection} onSelect={select} arrangement={arrRef.current.value} />}
         {ui === 'simple' && stage === 'world' ? <GoalBanner session={session} network={network} recommendation={recommendation} /> : (
