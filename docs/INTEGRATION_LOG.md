@@ -106,3 +106,34 @@ Branch made from `lead-core-work` at `a0ed916`; safety tag `backup-before-ux-pas
 | 5 – Simple (default) and Advanced interface: goal banner, short suggested-action bar, glossary terms, legend, grouped timeline, fewer controls; nothing overflows at 1366 px | `c193bca` | pytest 902 passed, 1 skipped; web 1 + 325 passed; build OK; ux-e2e 48/48; range-e2e 22/22, 0 console errors |
 | 6 – tour engine (spotlight, popover, Skip/Esc, focus trap, aria-live, reduced motion, do steps with Do it for me, scene focus/pulse/arrow, resume, presenter mode, Tours menu) and tours 0–4 | `b162cde` | pytest 902 passed, 1 skipped; web 1 + 331 passed; build OK; tours-e2e 30/30 (both themes, every tour), 0 console errors |
 | 7 – quality gate: axe in tours-e2e (4 fixes), Simple-mode fit below the goal banner, after-audit, UX_REPORT.md, rebuilt Flask bundle tested in DATA_MODE=live | `4485c1e` | pytest 902 passed, 1 skipped; web 1 + 332 passed; build + build_web_bundle OK; tours-e2e on the live bundle 32/32; ux-e2e camera 18/18 (full run 46/48 before the Reset/Fit check fix); range-e2e 22/22; browser-audit 204 checks, 0 failures, 0 axe violations |
+
+## Part 2 checkpoints (`lead-core-merge`)
+
+Start: `lead-core-work` at `7261902` (Part 1 + UX pass), restore tag `backup-before-teammate-merge-2026-12-19` at
+`7261902`. `integration-final` untouched at `460c10c`. Teammate tips: graph `3766c4a`, detect `202349f` (contains
+graph's `3766c4a`), viz `78f674b`.
+
+| Step | Commit | Tests |
+|---|---|---|
+| A1 – merge origin/graph (no conflicts) | `1ed17ff` | contracts 78 OK; web 1 + 332; pytest: only `test_pack_preserves_all_shipped_scenarios_and_label_records` failed (hard-coded old first command) |
+| A1 – pack test derives channel kinds and commands from `graph/graph_replay/scenarios/golden-path-shadow.json` | `90575f4` | pack + graph tests 224 passed |
+| A2 – merge origin/detect (no conflicts) | `202349f` merged | pytest: 3 pack-staleness failures (see decision 2) |
+| A2 – rebuild demo-6 from the merged sources | `3bcaabe` | pytest 914 passed, 1 skipped; contracts 78 OK; web 1 + 332 |
+| A3 – merge origin/viz (Pillow==11.0.0 in viz/requirements.txt; already installed) | `ef96790` | pytest 914 passed, 1 skipped; contracts 78 OK; web 1 + 332 |
+
+Step A decisions:
+
+1. No textual conflicts in any of the three merges, so no conflict rule had to pick a side. web/ (console, UX, tours,
+   Crypto Lab, Stego Lab) is unchanged by the teammates; detect/ is DETECT's version.
+2. DETECT's scenario (`whoami`, `ls /srv/app`, `cat db_config.env`, payroll.png, org-chart.png, telemetry.bin; 11
+   events) is the source. It keeps GRAPH's `db_config.env` decoy file and adds DETECT's deterministic high-entropy
+   `telemetry.bin` in `decoy.py`. DETECT did not rebuild `packs/demo-6`, so the pack still had GRAPH's scripted T1048
+   technique at seq 8 and GRAPH's own regression test (`test_demo6_pack_scenarios_match_their_graph_sources`) failed.
+   The pack was rebuilt with `tools/datasets/build_pack.py --source demo-6 --force` (all equivalence checks true).
+   `labelled_events` 17 → 16: T1048 is now raised only by the detector from the telemetry.bin payload, and T1027.003
+   from the org-chart.png LSB payload (`test_e2e_shadow_cut`, `test_graph_replay_shadow`, `test_golden_path_e2e`).
+3. Kept DETECT's `lead-core/integration/golden_path.py` change (alerts must come from the current replay) and the
+   related tests; they pass.
+4. `results/stego_report.json` is committed (DETECT `67cae85`): detection rate 1.0 at 10, 25, 50 and 100 % capacity
+   (614–6,136 payload bytes, 200 stego images each), clean-image false-positive rate 0.0 over 200 images. These are
+   synthetic 128 × 128 images (`data_origin: synthetic_offline_experiment`).
