@@ -114,8 +114,14 @@ def test_pack_preserves_all_shipped_scenarios_and_label_records():
         assert conn.execute("SELECT COUNT(*) FROM labels").fetchone()[0] == pack.manifest["counts"]["labelled_events"]
         events = conn.execute("SELECT kind, dst, extra_json FROM events WHERE extra_json LIKE '%golden-path-shadow%' ORDER BY event_id").fetchall()
         channel_rows = [row for row in events if row[0].startswith("channel_")]
-        assert [row[0] for row in channel_rows] == ["channel_open", "channel_command", "channel_command", "channel_command", "channel_command", "channel_command", "channel_close"]
+        # The expectation comes from the shipped source scenario, so a scenario change upstream is checked, not hard-coded.
+        source = json.loads((ROOT / "graph/graph_replay/scenarios/golden-path-shadow.json").read_text(encoding="utf-8"))
+        source_channel = [event for event in source["events"] if event["kind"].startswith("channel_")]
+        assert [row[0] for row in channel_rows] == [event["kind"] for event in source_channel]
         assert all(row[1] == "server-b" for row in channel_rows)
-        assert json.loads(channel_rows[1][2])["command"] == "ls /srv/share"
+        pack_commands = [json.loads(row[2])["command"] for row in channel_rows if row[0] == "channel_command"]
+        source_commands = [event["command"] for event in source_channel if event["kind"] == "channel_command"]
+        assert pack_commands == source_commands
+        assert pack_commands[0] == source_commands[0]
     finally:
         conn.close()
