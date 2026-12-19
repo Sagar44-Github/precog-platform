@@ -1,0 +1,10 @@
+{
+  "workspace": "synth-enterprise-300",
+  "browser": "Playwright Chromium with SwiftShader software WebGL",
+  "screenshots": [],
+  "viewportChecks": [],
+  "errors": [
+    "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.topology-canvas-wrap canvas') to be visible\u001b[22m\n"
+  ],
+  "probes": {}
+}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbital Observatory · Graphics Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e1a;color:#e5eefb;font:14px system-ui,sans-serif}canvas{display:block;width:100vw;height:100vh}aside,header,footer{position:fixed;background:#101a2ae8;border:1px solid #34445c;border-radius:14px;backdrop-filter:blur(12px)}header{top:20px;left:20px;padding:16px 20px}small{color:#83b9ee;letter-spacing:.16em;font-weight:700}h1{font-size:23px;margin:5px 0 0}aside{right:20px;top:20px;width:240px;padding:18px}h2{font-size:16px;margin:0 0 14px}label{display:block;margin:12px 0;color:#b7cbe4}button,select{background:#1b3049;color:#e5eefb;border:1px solid #45617e;border-radius:8px;padding:9px;cursor:pointer}select{width:100%;margin-top:6px}button{margin:4px 2px}pre{white-space:pre-wrap;font-size:11px;color:#9dd9df}footer{bottom:20px;left:20px;padding:10px 16px;color:#a9bfd6}.stats{font-variant-numeric:tabular-nums;color:#8fe1d8}@media(max-width:620px){aside{width:175px;right:8px;top:90px;padding:10px}header{top:8px;left:8px;padding:8px}footer{left:8px;bottom:8px}}
+</style>
+</head>
+<body>
+<header><small>GRAPHICS STUDIO</small><h1>Orbital Observatory</h1></header>
+<aside><h2>Scene controls</h2><label>Material<select id="material"><option value="pbr">PBR</option><option value="phong">Phong</option><option value="wire">Wireframe</option></select></label><label><input id="motion" type="checkbox" checked> Animate orbits</label><label><input id="grid" type="checkbox" checked> Ground grid</label><label>Camera</label><button id="orbit">Orbit</button><button id="top">Top</button><button id="reset">Reset</button><h2 style="margin-top:18px">Graphics inspector</h2><div class="stats" id="stats"></div><pre id="matrix"></pre></aside>
+<footer>Drag to orbit · Scroll to zoom · Select a body to inspect</footer>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x080e1a);scene.fog=new THREE.FogExp2(0x080e1a,0.012);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,0.1,300);camera.position.set(19,17,26);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);controls.minDistance=5;controls.maxDistance=75;
+scene.add(new THREE.AmbientLight(0x789acb,1.2));const sun=new THREE.DirectionalLight(0xffe1b0,3);sun.position.set(8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const fill=new THREE.PointLight(0x58baff,35,35);fill.position.set(-8,5,-6);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x111c2c,roughness:0.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-2.8;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(80,40,0x334e70,0x22354e);grid.position.y=-2.77;scene.add(grid);
+const root=new THREE.Group();scene.add(root);const bodies=[];let selected=null;
+function body(radius,color,geometry){const pivot=new THREE.Group();root.add(pivot);const mesh=new THREE.Mesh(geometry||new THREE.SphereGeometry(radius,40,28),new THREE.MeshStandardMaterial({color,metalness:0.35,roughness:0.32}));mesh.castShadow=true;mesh.receiveShadow=true;pivot.add(mesh);bodies.push(mesh);return {pivot,mesh};}
+const center=body(2.1,0xe7a95a,new THREE.IcosahedronGeometry(2.1,3));center.mesh.position.y=0.1;selected=center.mesh;
+const orbits=[];[4.4,7,9.8,12.5].forEach((radius,i)=>{const pts=Array.from({length:129},(_,j)=>new THREE.Vector3(radius*Math.cos(j*Math.PI/64),-0.7,radius*Math.sin(j*Math.PI/64)));const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x39638a,transparent:true,opacity:0.7}));scene.add(line);const b=body(0.55+i*0.13,[0x6ec9f1,0x927ee4,0x55c5ac,0xe19b78][i]);orbits.push({...b,radius,angle:i*1.7,speed:0.35/(i+1)});});
+const ring=new THREE.Mesh(new THREE.TorusGeometry(2.9,0.035,8,120),new THREE.MeshBasicMaterial({color:0x67c8ff}));ring.rotation.x=Math.PI/2;scene.add(ring);
+const baseMaterials=new Map(bodies.map(m=>[m,m.material]));let mode='pbr';
+document.querySelector('#material').onchange=e=>{mode=e.target.value;bodies.forEach(m=>{const old=m.material;if(old!==baseMaterials.get(m))old.dispose();const base=baseMaterials.get(m);m.material=mode==='pbr'?base:mode==='phong'?new THREE.MeshPhongMaterial({color:base.color,shininess:45}):new THREE.MeshBasicMaterial({color:base.color,wireframe:true});});};
+document.querySelector('#grid').onchange=e=>grid.visible=e.target.checked;
+document.querySelector('#top').onclick=()=>{camera.position.set(0.01,34,0);controls.target.set(0,0,0);};
+document.querySelector('#orbit').onclick=()=>{controls.autoRotate=!controls.autoRotate;controls.autoRotateSpeed=1;};
+document.querySelector('#reset').onclick=()=>{camera.position.set(19,17,26);controls.target.set(0,0,0);controls.autoRotate=false;};
+const ray=new THREE.Raycaster();renderer.domElement.addEventListener('pointerdown',e=>{const p=new THREE.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(p,camera);const hit=ray.intersectObjects(bodies)[0];if(hit)selected=hit.object;});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+const clock=new THREE.Clock();let frames=0,elapsed=0,fps=0;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),0.05);if(document.querySelector('#motion').checked){center.mesh.rotation.y+=dt*0.22;orbits.forEach(b=>{b.angle+=dt*b.speed;b.mesh.position.set(b.radius*Math.cos(b.angle),0,b.radius*Math.sin(b.angle));b.mesh.rotation.y+=dt*0.5;});}controls.update();renderer.render(scene,camera);frames++;elapsed+=dt;if(elapsed>0.5){fps=Math.round(frames/elapsed);frames=0;elapsed=0;selected.updateWorldMatrix(true,false);document.querySelector('#stats').textContent=`${fps} FPS · ${renderer.info.render.calls} draws · ${renderer.info.render.triangles} triangles`;document.querySelector('#matrix').textContent='Model matrix\n'+[0,1,2,3].map(r=>[0,1,2,3].map(c=>selected.matrixWorld.elements[c*4+r].toFixed(2)).join('  ')).join('\n');}}animate();
+</script>
+</body></html>

@@ -1,0 +1,43 @@
+{
+  "N": 149,
+  "top1": 0.6510067114093959,
+  "uniform_baseline": 0.5234899328859062,
+  "SE": 0.03904883993235326,
+  "ECE_10_equal_width": 0.04538314529225204,
+  "seed": 0,
+  "selected_alpha": 2.0,
+  "routes_total": 300,
+  "routes_train": 240,
+  "routes_validation": 48,
+  "routes_test": 60,
+  "validation_alpha_scores": [
+    {
+      "alpha": 0.01,
+      "top1": 0.6017699115044248,
+      "mean_log_loss": 0.7403946265676513
+    },
+    {
+      "alpha": 0.1,
+      "top1": 0.6017699115044248,
+      "mean_log_loss": 0.7402633129336164
+    },
+    {
+      "alpha": 0.5,
+      "top1": 0.6017699115044248,
+      "mean_log_loss": 0.7397143216584976
+    },
+    {
+      "alpha": 1.0,
+      "top1": 0.6017699115044248,
+      "mean_log_loss": 0.7391009136010791
+    },
+    {
+      "alpha": 2.0,
+      "top1": 0.6017699115044248,
+      "mean_log_loss": 0.7380808897288523
+    }
+  ],
+  "python": "3.11.9",
+  "numpy": "2.4.6",
+  "networkx": "3.6.1"
+}

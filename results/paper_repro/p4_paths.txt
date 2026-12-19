@@ -1,0 +1,7 @@
+seed=0 (no random sampling); Python=3.11.9; networkx=3.6.1
+host-a -> db-server | BFS_hops=2 | simple_paths=6 | edge_length_range=2-4 | Dijkstra=host-a->server-b->db-server | probability_product=0.89180000000000004
+host-a -> domain-controller | BFS_hops=2 | simple_paths=10 | edge_length_range=2-5 | Dijkstra=host-a->server-b->db-server->domain-controller | probability_product=0.66885000000000006
+host-b -> db-server | BFS_hops=2 | simple_paths=6 | edge_length_range=2-4 | Dijkstra=host-b->server-b->db-server | probability_product=0.89180000000000004
+host-b -> domain-controller | BFS_hops=2 | simple_paths=10 | edge_length_range=2-5 | Dijkstra=host-b->server-b->db-server->domain-controller | probability_product=0.66885000000000006
+sanity_checks={"both_sources_db_server": true, "both_sources_domain_controller": true, "host_a_db_dijkstra": true, "host_a_domain_dijkstra": true}
+sanity_all_match=True

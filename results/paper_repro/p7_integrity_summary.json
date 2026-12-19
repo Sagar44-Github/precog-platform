@@ -1,0 +1,33 @@
+{
+  "label": "primitive-logic harness; cryptography primitives directly; repository modules not imported",
+  "seed": 0,
+  "N": 1000,
+  "chain_length": 200,
+  "aes_gcm_tamper_rejections": {
+    "k": 1000,
+    "N": 1000
+  },
+  "ed25519_tokens_first_use_accepted": {
+    "k": 1000,
+    "N": 1000
+  },
+  "ed25519_replay_rejections": {
+    "k": 1000,
+    "N": 1000
+  },
+  "ed25519_expired_rejections": {
+    "k": 1000,
+    "N": 1000
+  },
+  "ed25519_altered_field_rejections": {
+    "k": 1000,
+    "N": 1000
+  },
+  "hash_chain_verify_exact_edited_index": {
+    "k": 1000,
+    "N": 1000
+  },
+  "python": "3.11.9",
+  "numpy": "2.4.6",
+  "cryptography": "50.0.2"
+}
