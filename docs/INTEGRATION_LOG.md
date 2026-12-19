@@ -121,6 +121,7 @@ graph's `3766c4a`), viz `78f674b`.
 | A2 – rebuild demo-6 from the merged sources | `3bcaabe` | pytest 914 passed, 1 skipped; contracts 78 OK; web 1 + 332 |
 | A3 – merge origin/viz (Pillow==11.0.0 in viz/requirements.txt; already installed) | `ef96790` | pytest 914 passed, 1 skipped; contracts 78 OK; web 1 + 332 |
 | B – real tap fields (per event kind, fingerprint from the opened event), REAL/DECOY badges, live tap fields in Crypto Lab and Stego Lab, Crypto Lab sends key material only as fingerprints, DETECT impossible-entropy guard, session-key leak test | `1ed1370` | pytest 918 passed, 1 skipped; contracts 78 OK; web 1 + 335; build OK |
+| C – containment: awaited cancel and backend cancel on automatic resets, one CONTAINMENT_CONFIRM_SECONDS for token/timer/UI with absolute `expires_at` + `server_time`, restored actions keep their remaining time, global pending lock with tooltip, Contain on a shadowed host refused (409 `shadowed`) | `82b852a` | pytest 926 passed, 1 skipped; contracts 78 OK; web 1 + 348; `scripts/containment-e2e.mjs` 17/17 twice |
 
 Step A decisions:
 
@@ -138,3 +139,28 @@ Step A decisions:
 4. `results/stego_report.json` is committed (DETECT `67cae85`): detection rate 1.0 at 10, 25, 50 and 100 % capacity
    (614–6,136 payload bytes, 200 stego images each), clean-image false-positive rate 0.0 over 200 images. These are
    synthetic 128 × 128 images (`data_origin: synthetic_offline_experiment`).
+
+Step B decisions:
+
+1. Each event kind lists only the tap fields it carries (wire frames: cipher suite, nonce, AAD, 24-byte preview,
+   length; `opened`: cipher suite and key fingerprint). A wire frame shows its session's fingerprint from the
+   `opened` event. A field genuinely absent from an event reads "not recorded on this event" (null in the API).
+2. The Crypto Lab used to send raw key material (both X25519 private keys, the shared secret, PRK, T(1) = the key,
+   the key, AES round keys and schedule words). It now sends fingerprints only; the `lab_crypto_trace` contract
+   rejects a `key` field. Honest limit (in `docs/crypto_stego_audit.md`): the AES states shown with a known plaintext
+   still determine that one trace's throwaway key; the channel's session key never goes through the lab.
+3. DETECT: a claimed entropy above log2(min(n, 256)) for an n-byte measured payload is replaced by the measured value,
+   so a short payload can never raise T1048 on an impossible entropy.
+
+Step C decisions:
+
+1. A cancel that fails because the request is already gone (404, 409 `not_pending`) closes the dialog with the
+   server's message; any other failure keeps the dialog open so the analyst can retry Cancel or still Confirm.
+2. The countdown uses the NTP midpoint of the propose request (`shared/confirm-clock.js`). Without an `expires_at`
+   the dialog says "Expiry not reported by the server" instead of inventing 60 s.
+3. A restored checkpoint keeps the remaining time recorded in the checkpoint; an older checkpoint without that record
+   falls back to the action's own `expires_at`, never to a fresh window.
+4. A cancelled request ends GRAPH's decision point (the replay carries on), so the e2e script restarts the scenario
+   for each step that needs an open forecast. This is existing GRAPH behaviour, not changed here.
+5. The Contain-on-shadowed refusal moved into the containment service, so the playbook and governance paths (which
+   call it without a mode) are covered too. Two VIZ tests that expected the old behaviour were updated.
