@@ -122,6 +122,7 @@ graph's `3766c4a`), viz `78f674b`.
 | A3 – merge origin/viz (Pillow==11.0.0 in viz/requirements.txt; already installed) | `ef96790` | pytest 914 passed, 1 skipped; contracts 78 OK; web 1 + 332 |
 | B – real tap fields (per event kind, fingerprint from the opened event), REAL/DECOY badges, live tap fields in Crypto Lab and Stego Lab, Crypto Lab sends key material only as fingerprints, DETECT impossible-entropy guard, session-key leak test | `1ed1370` | pytest 918 passed, 1 skipped; contracts 78 OK; web 1 + 335; build OK |
 | C – containment: awaited cancel and backend cancel on automatic resets, one CONTAINMENT_CONFIRM_SECONDS for token/timer/UI with absolute `expires_at` + `server_time`, restored actions keep their remaining time, global pending lock with tooltip, Contain on a shadowed host refused (409 `shadowed`) | `82b852a` | pytest 926 passed, 1 skipped; contracts 78 OK; web 1 + 348; `scripts/containment-e2e.mjs` 17/17 twice |
+| D – release bundle: npm ci, npm test, npm run build, `deploy/build_web_bundle.py` (124 files; first attempt failed transiently in the script's own build, rerun passed); `scripts/release-check.mjs` on a DATA_MODE=live backend serving the bundle | `d72cb6a` | web 1 + 348; /app/ and /api/x/health 200; served entry = bundle entry; light and dark 3D + classic consoles, canvas non-blank, 0 console errors: 16/16 |
 
 Step A decisions:
 
