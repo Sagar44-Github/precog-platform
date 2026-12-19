@@ -36,10 +36,10 @@ export function GoalBanner({ session, network, recommendation }) {
   return (
     <div className="c-map-heading rng-map-heading rng-goal">
       <div>
-        <span className="c-eyebrow">YOUR GOAL · SIMULATION</span>
+        <span className="c-eyebrow">Your goal · simulation</span>
         <h1>{goal.title}</h1>
         <p>{withTerms(goal.text)}</p>
-        {recommendation ? <p className="rng-goal-next"><Glyph name="arrow" size={12} /> {withTerms(recommendation.why)}</p> : null}
+        {recommendation ? <p className="rng-goal-next"><Glyph name="arrow" size={16} /> {withTerms(recommendation.why)}</p> : null}
       </div>
     </div>
   )
@@ -49,12 +49,12 @@ export function GoalBanner({ session, network, recommendation }) {
 export function ActionBar({ actions, busy, onRun, onAdvanced, children }) {
   return (
     <nav className="rng-tools rng-actionbar" aria-label="Suggested actions">
-      <h3 className="rng-actionbar-title">NEXT STEP</h3>
+      <h3 className="rng-actionbar-title">Next step</h3>
       {actions.length ? actions.map((a) => (
         <div key={a.id} className={`rng-next ${a.recommended ? 'is-recommended' : ''}`}>
           <button type="button" className={`rng-tool side-${a.side} ${a.recommended ? 'is-recommended' : ''}`} disabled={busy || !a.enabled}
             onClick={() => onRun(a)} aria-describedby={`rng-next-${a.id}`} title={a.enabled ? a.text : a.reason}>
-            <Glyph name={a.glyph} size={15} /><span>{a.label}</span>
+            <Glyph name={a.glyph} size={16} /><span>{a.label}</span>
           </button>
           <small id={`rng-next-${a.id}`} className={a.enabled ? '' : 'is-why-not'}>{a.recommended ? <b>Suggested next step. </b> : null}{a.enabled ? (a.recommended ? '' : a.text) : a.reason}</small>
         </div>

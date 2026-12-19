@@ -1,0 +1,65 @@
+/* The live console's visual system: one token set, built on the shared theme tokens (shared/theme.css) so light
+   and dark follow the app theme. Every rule in range.css uses these names; tokens.test.js keeps it that way.
+   Scoped to the console, so the replay console and the other pages keep their own look. */
+.rng-app, .landing-city {
+  /* Neutrals: three surface levels, three text levels, one border and one strong border. */
+  --ui-sunken: var(--surface-sunken);
+  --ui-surface: var(--surface);
+  --ui-raised: var(--surface-raised);
+  --ui-text: var(--text);
+  --ui-text-2: var(--text-muted);
+  --ui-text-3: var(--disabled);
+  --ui-border: var(--border);
+  --ui-border-strong: var(--border-strong);
+  --ui-hover: var(--interactive-hover);
+  --ui-scrim: color-mix(in srgb, var(--surface) 90%, transparent);
+
+  /* One accent, for interactive elements only. */
+  --ui-accent: var(--accent);
+  --ui-accent-ink: var(--accent-ink);
+  --ui-accent-wash: color-mix(in srgb, var(--accent) 12%, transparent);
+
+  /* The three meanings, used only for them: red = what happened, violet = what Precog predicts,
+     teal = what the defender did. The -text versions keep small text at 4.5:1 on the panels. */
+  --ui-red: var(--state-compromised);
+  --ui-violet: var(--forecast);
+  --ui-teal: var(--state-contained);
+  --ui-red-text: var(--text-red);
+  --ui-violet-text: var(--forecast-text);
+  --ui-teal-text: color-mix(in srgb, var(--state-contained) 62%, var(--text));
+  /* Needed for two more states: amber = detected or stale, blue = shadowed (redirected to a decoy). */
+  --ui-amber: var(--severity-medium);
+  --ui-amber-text: color-mix(in srgb, var(--severity-medium) 62%, var(--text));
+  --ui-blue: var(--state-shadowed);
+
+  /* Type: one UI font, one mono font for numbers and ids; five sizes, two weights. */
+  --ui-font: var(--font-ui);
+  --ui-mono: var(--font-mono);
+  --fs-1: 11px; /* tiny captions, key hints */
+  --fs-2: 12px; /* dense UI: controls, tables, timeline */
+  --fs-3: 13px; /* body text and panels */
+  --fs-4: 15px; /* panel titles */
+  --fs-5: 18px; /* the view title, dialog titles */
+  --fw-1: 400;
+  --fw-2: 600;
+  --lh-tight: 1.25;
+  --lh-body: 1.45;
+
+  /* Space on a 4 px grid. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* Shape: two radii, one soft elevation, one focus ring, two icon sizes, one control height. */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --ui-shadow: 0 4px 16px var(--shadow-panel);
+  --ui-focus: 2px solid var(--accent);
+  --icon-1: 16px;
+  --icon-2: 20px;
+  --ui-control: 32px;
+  --ui-dur: var(--duration-fast);
+}

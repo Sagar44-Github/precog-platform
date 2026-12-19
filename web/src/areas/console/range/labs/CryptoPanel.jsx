@@ -122,7 +122,7 @@ export default function CryptoPanel({ stage, onToast, active, onTrace, command }
       {trace ? (
         <>
           <section className="rng-section">
-            <h3>Pipeline <span className="rng-badge ok"><Glyph name="check" size={12} /> verified against library</span></h3>
+            <h3>Pipeline <span className="rng-badge ok"><Glyph name="check" size={16} /> verified against library</span></h3>
             <ol className="rng-stages">
               {stageMs.map((s) => (
                 <li key={s.id}><span>{s.label}</span><i style={{ inlineSize: `${Math.max(4, (s.ms / maxMs) * 100)}%` }} /><b>{fmt(s.ms, 3)} ms</b></li>

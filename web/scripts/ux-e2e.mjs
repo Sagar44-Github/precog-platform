@@ -334,7 +334,7 @@ async function simpleSection(page, theme) {
   await check('simple: Simple is the default, with the goal, a short action bar and the minimap folded', async () => {
     assert((await page.locator('.rng-app').getAttribute('data-ui')) === 'simple', 'not simple by default')
     const goal = await page.locator('.rng-goal').innerText()
-    assert(/YOUR GOAL/.test(goal) && /simulation/i.test(goal), 'goal banner missing or does not say simulation')
+    assert(/your goal/i.test(goal) && /simulation/i.test(goal), 'goal banner missing or does not say simulation')
     assert(!/!/.test(goal), 'goal uses an exclamation mark')
     const n = await page.locator('.rng-actionbar .rng-next').count()
     assert(n >= 1 && n <= 4, `${n} actions in the bar`)

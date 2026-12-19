@@ -29,6 +29,7 @@ import { Glyph } from './hud/bits.jsx'
 import ToursMenu from '../../../shared/tour/ToursMenu.jsx'
 import { tourRegistry } from '../../../shared/tour/engine.js'
 import '../console.css'
+import './tokens.css'
 import './range.css'
 
 const TABS = [
@@ -929,14 +930,14 @@ export default function RangeApp() {
         {ui === 'simple' && stage === 'world' ? <GoalBanner session={session} network={network} recommendation={recommendation} /> : (
         <div className="c-map-heading rng-map-heading">
           <div>
-            <span className="c-eyebrow">{stage === 'crypto' ? 'CRYPTO LAB / AES-256-GCM' : stage === 'stego' ? 'STEGO LAB / LSB-1' : `TACTICAL NETWORK VIEW / ${lite ? '2D' : '3D'}`}</span>
+            <span className="c-eyebrow">{stage === 'crypto' ? 'Crypto Lab · AES-256-GCM' : stage === 'stego' ? 'Stego Lab · LSB-1' : `Network view · ${lite ? '2D' : '3D'}`}</span>
             <h1>{stage === 'crypto' ? 'Cipher engine' : stage === 'stego' ? 'Image volume' : 'Attack surface'}</h1>
           </div>
           {network && session ? (
             <div className="c-map-totals">
-              <span><b>{String(network.hosts.length).padStart(2, '0')}</b> ASSETS</span>
-              <span><b>{String(network.zones.length).padStart(2, '0')}</b> ZONES</span>
-              <span><b>{String(events.filter((e) => e.action !== 'tick').length).padStart(2, '0')}</b> EVENTS</span>
+              <span><b>{network.hosts.length}</b> hosts</span>
+              <span><b>{network.zones.length}</b> zones</span>
+              <span><b>{events.filter((e) => e.action !== 'tick').length}</b> events</span>
             </div>
           ) : null}
         </div>
@@ -968,7 +969,7 @@ export default function RangeApp() {
             <ol>
               {progress.states.map((s, i) => (
                 <li key={s.id} className={`${s.complete ? 'is-done' : ''} ${i === progress.current ? 'is-current' : ''}`}>
-                  <span className="mark" aria-hidden="true">{s.complete ? <Glyph name="check" size={12} /> : i + 1}</span>
+                  <span className="mark" aria-hidden="true">{s.complete ? <Glyph name="check" size={16} /> : i + 1}</span>
                   <div>
                     <b>{s.title}</b>
                     {i === progress.current ? <p>{s.text}</p> : null}
@@ -987,7 +988,7 @@ export default function RangeApp() {
         ) : null}
         {over ? (
           <div className={`rng-gameover status-${session.status}`} role="status">
-            <span className="c-eyebrow">SESSION OVER / TICK {session.tick}</span>
+            <span className="c-eyebrow">Session over · tick {session.tick}</span>
             <h2>{session.status === 'defender_won' ? 'Defender wins' : session.status === 'attacker_won' ? 'Attacker wins' : 'Session over'}</h2>
             <p>{session.outcome}</p>
             <p className="rng-muted">Score: attacker {session.score.attacker} · defender {session.score.defender} · precision@1 {session.metrics?.precision_at_1 === null || session.metrics?.precision_at_1 === undefined ? '—' : `${Math.round(session.metrics.precision_at_1 * 100)}%`}</p>
@@ -1005,7 +1006,7 @@ export default function RangeApp() {
         <div className="rng-tabs" role="tablist" aria-label="Inspector tabs">
           {TABS.filter((t) => ui === 'advanced' || SIMPLE_TABS.includes(t.id) || t.id === stage).map((t) => (
             <button key={t.id} type="button" role="tab" id={`rng-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`rng-tabpanel-${t.id}`} className={tab === t.id ? 'is-on' : ''} onClick={() => chooseTab(t.id)}>
-              <Glyph name={t.glyph} size={13} /><span>{t.label}</span>
+              <Glyph name={t.glyph} size={16} /><span>{t.label}</span>
             </button>
           ))}
         </div>
