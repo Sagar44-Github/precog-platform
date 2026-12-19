@@ -124,6 +124,7 @@ graph's `3766c4a`), viz `78f674b`.
 | C – containment: awaited cancel and backend cancel on automatic resets, one CONTAINMENT_CONFIRM_SECONDS for token/timer/UI with absolute `expires_at` + `server_time`, restored actions keep their remaining time, global pending lock with tooltip, Contain on a shadowed host refused (409 `shadowed`) | `82b852a` | pytest 926 passed, 1 skipped; contracts 78 OK; web 1 + 348; `scripts/containment-e2e.mjs` 17/17 twice |
 | D – release bundle: npm ci, npm test, npm run build, `deploy/build_web_bundle.py` (124 files; first attempt failed transiently in the script's own build, rerun passed); `scripts/release-check.mjs` on a DATA_MODE=live backend serving the bundle | `d72cb6a` | web 1 + 348; /app/ and /api/x/health 200; served entry = bundle entry; light and dark 3D + classic consoles, canvas non-blank, 0 console errors: 16/16 |
 | E – headless e2e: `scripts/demo-e2e.mjs` (7-step Shadow/Cut demo on a fresh DATA_MODE=live server, replay rejection, results export, stale banners), `scripts/actions-e2e.mjs` (all 17 range actions), Decrypt and Extract added to range-e2e, tour texts updated; live engagement numbers in `/api/x/session`; DETECT audit under `config.data_dir`; golden_path.py run matching by channel session; `scripts/golden-rehearsal.mjs` | `416c35c` | pytest 928 passed, 1 skipped; contracts 78 OK; web 1 + 348; demo 83/83, actions 43/43, range 22/22, tours 32/32, ux 48/48 (dark and light, 0 console errors); golden_path.py on a fresh live server with temporary db/data/audit: 5 of 5 consecutive runs PASS, twice |
+| F – performance on demo-6 / office-40 / enterprise-120 / datacenter-150 (`scripts/perf-presets.mjs`) and bundle size in `docs/graphics_techniques.md` §9; 5-minute demo script with exact clicks and values; endpoint list (MASTER_PROJECT_DOCUMENT §11.1) and contracts README; the two honest limits | `08bc9d3` | pytest 931 passed, 1 skipped (adds `test_honeytoken_limits.py`); contracts 78 OK; web 1 + 348; Medium 60 FPS (vsync cap) on all presets, High 57.8 → 52.1 FPS from 6 to 150 hosts, draw calls 74–117 (Medium) |
 
 Step A decisions:
 
@@ -188,3 +189,15 @@ Step E decisions:
 6. Reviewed: demo steps 1–7 in both themes, the action run (2D and 3D), the updated tour steps (Crypto Lab, packet
    inspector, Security checks now opening the Metrics view). A full range-e2e run alongside two other suites once
    missed the 20 s load toast; run on its own it passes 22/22.
+
+Step F decisions:
+
+1. Measured on this laptop's integrated GPU (Intel Iris Xe, ANGLE Direct3D 11) in headless Chromium, 1440 × 900 at
+   device pixel ratio 1, auto-downgrade off. `requestAnimationFrame` runs at 60 Hz, so Medium's 60.0 FPS is the cap,
+   not its limit; the headroom above 60 FPS is not measured.
+2. The two limits for the paper, stated in `docs/crypto_stego_demo_script.md` and `docs/crypto_stego_audit.md` §6:
+   (1) the tap's session key is assumed recovered from the compromised host; nothing breaks X25519 or AES-GCM;
+   (2) the honeytoken survives a lossless PNG re-save but not JPEG recompression (checked with the real
+   `honeytoken.py` at JPEG quality 95 and 75 in `test_honeytoken_limits.py`).
+3. The session key fingerprint changes every run (a fresh X25519 exchange), so the demo script gives its form
+   (16 hex characters, the same in the handshake and the wire frame), not a value.
