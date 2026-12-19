@@ -9,6 +9,13 @@ Nothing in here is used to protect data. It exists so the Crypto Lab can show th
 """
 from __future__ import annotations
 
+import hashlib as _hashlib
+
+
+def fingerprint(data) -> str:
+    """First 8 bytes of SHA-256, as 16 hex characters: how a key or key-derived value is shown (never raw)."""
+    return _hashlib.sha256(bytes(data)).digest()[:8].hex()
+
 # ---------- the AES S-box, computed (not pasted) from the GF(2^8) inverse and the affine map ----------
 
 
@@ -157,7 +164,7 @@ def encrypt_block(round_keys: list[bytes], block: bytes, trace: bool = False):
     rounds = []
     s = add_round_key(s, round_keys[0])
     if trace:
-        rounds.append({"round": 0, "stages": [{"op": "AddRoundKey", "state": hexs(s), "round_key": hexs(round_keys[0])}],
+        rounds.append({"round": 0, "stages": [{"op": "AddRoundKey", "state": hexs(s), "round_key_fingerprint": fingerprint(round_keys[0])}],
                        "input": hexs(block)})
     for r in range(1, nr + 1):
         stages = []
@@ -173,7 +180,7 @@ def encrypt_block(round_keys: list[bytes], block: bytes, trace: bool = False):
                 stages.append({"op": "MixColumns", "state": hexs(s)})
         s = add_round_key(s, round_keys[r])
         if trace:
-            stages.append({"op": "AddRoundKey", "state": hexs(s), "round_key": hexs(round_keys[r])})
+            stages.append({"op": "AddRoundKey", "state": hexs(s), "round_key_fingerprint": fingerprint(round_keys[r])})
             rounds.append({"round": r, "stages": stages})
     return bytes(s), rounds
 
@@ -184,7 +191,7 @@ def decrypt_block(round_keys: list[bytes], block: bytes, trace: bool = False):
     s = add_round_key(list(block), round_keys[nr])
     rounds = []
     if trace:
-        rounds.append({"round": nr, "stages": [{"op": "AddRoundKey", "state": hexs(s), "round_key": hexs(round_keys[nr])}],
+        rounds.append({"round": nr, "stages": [{"op": "AddRoundKey", "state": hexs(s), "round_key_fingerprint": fingerprint(round_keys[nr])}],
                        "input": hexs(block)})
     for r in range(nr - 1, -1, -1):
         stages = []
@@ -196,7 +203,7 @@ def decrypt_block(round_keys: list[bytes], block: bytes, trace: bool = False):
             stages.append({"op": "InvSubBytes", "state": hexs(s)})
         s = add_round_key(s, round_keys[r])
         if trace:
-            stages.append({"op": "AddRoundKey", "state": hexs(s), "round_key": hexs(round_keys[r])})
+            stages.append({"op": "AddRoundKey", "state": hexs(s), "round_key_fingerprint": fingerprint(round_keys[r])})
         if r != 0:
             s = inv_mix_columns(s)
             if trace:
@@ -269,8 +276,10 @@ def gcm_encrypt(key: bytes, nonce: bytes, plaintext: bytes, aad: bytes, trace_bl
     ek_j0, _ = encrypt_block(round_keys, j0)
     tag = (int.from_bytes(ek_j0, "big") ^ s).to_bytes(16, "big")
     return bytes(ciphertext), tag, {
-        "round_keys": [rk.hex() for rk in round_keys],
-        "key_schedule": schedule,
+        # Round keys and schedule words are the key itself (AES-256: round keys 0 and 1 are its 32 bytes), so only
+        # their fingerprints and the schedule's structure leave this module.
+        "round_key_fingerprints": [fingerprint(rk) for rk in round_keys],
+        "key_schedule": [{k: v for k, v in step.items() if k in ("i", "source", "rcon")} for step in schedule],
         "h": h_block.hex(),
         "h_rounds": h_rounds,
         "j0": j0.hex(),

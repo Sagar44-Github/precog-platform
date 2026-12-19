@@ -1,6 +1,7 @@
 // Crypto Lab HUD panel. Talks to /api/x/lab/crypto/* and drives the 3D CryptoStage.
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../../../shared/api.js'
+import { LiveChannelCard } from './LiveChannel.jsx'
 import { ChartCanvas, copyText, download, fmt, Glyph, hexGroups, Tex } from '../hud/bits.jsx'
 import { traceSteps } from './CryptoStage.js'
 import { benchmarkCsv, equationsLatex } from '../logic/exporters.js'
@@ -105,6 +106,7 @@ export default function CryptoPanel({ stage, onToast, active, onTrace, command }
         <h2><Glyph name="lock" /> Crypto Lab</h2>
         <p>Real X25519 → HKDF-SHA256 → AES-256-GCM from <code>graph_channel/crypto.py</code>. Every round below was computed on the server and checked against the library.</p>
       </header>
+      {active ? <LiveChannelCard /> : null}
       <div className="rng-form">
         <label>Message<textarea value={plaintext} maxLength={4096} rows={2} onChange={(e) => setPlaintext(e.target.value)} /></label>
         <div className="rng-row">
@@ -148,7 +150,7 @@ export default function CryptoPanel({ stage, onToast, active, onTrace, command }
                 <tbody>{matrix.map((row, r) => <tr key={r}>{row.map((v, c) => <td key={c} style={{ '--v': v / 255 }}>{v.toString(16).padStart(2, '0')}</td>)}</tr>)}</tbody>
               </table>
             ) : null}
-            {current?.roundKey ? <p className="rng-muted">Round key: <code>{hexGroups(current.roundKey)}</code></p> : null}
+            {current?.roundKey ? <p className="rng-muted">Round key K<sub>{current.round}</sub> fingerprint: <code>{current.roundKey}</code> (round keys are the session key itself, so only fingerprints are shown)</p> : null}
           </section>
           <section className="rng-section">
             <h3>Equations <button type="button" className="rng-link" onClick={async () => onToast?.(await copyText(equationsLatex(trace.equations)) ? 'LaTeX copied.' : 'Copy failed: clipboard blocked.', 'ok')}>Copy as LaTeX</button></h3>

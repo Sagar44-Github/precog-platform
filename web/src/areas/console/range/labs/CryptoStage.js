@@ -17,7 +17,7 @@ export function traceSteps(trace) {
   if (!block?.rounds) return []
   const steps = []
   for (const round of block.rounds) {
-    for (const stage of round.stages || []) steps.push({ round: round.round, op: stage.op, matrix: stage.matrix, state: stage.state, roundKey: stage.round_key || null, roundKeyMatrix: stage.round_key_matrix || null })
+    for (const stage of round.stages || []) steps.push({ round: round.round, op: stage.op, matrix: stage.matrix, state: stage.state, roundKey: stage.round_key_fingerprint || null })
   }
   return steps
 }
@@ -166,12 +166,12 @@ export class CryptoStage {
     }
     this.cubes.instanceMatrix.needsUpdate = true
     this.cubes.instanceColor.needsUpdate = true
+    // The round key is shown as a uniform block: its bytes are the session key's, which never leave the server.
     this.keyCubes.visible = Boolean(keyMatrix)
     if (keyMatrix) {
       for (let i = 0; i < 16; i += 1) {
         const [x, y, z] = this.cellPos[i]
-        const v = keyMatrix[Math.floor(i / 4)][i % 4]
-        m.compose(new THREE.Vector3(anchorX + x, y, z + 1.4), q, new THREE.Vector3(0.7, 0.15 + (v / 255) * 1.2, 0.7))
+        m.compose(new THREE.Vector3(anchorX + x, y, z + 1.4), q, new THREE.Vector3(0.7, 0.5, 0.7))
         this.keyCubes.setMatrixAt(i, m)
       }
       this.keyCubes.instanceMatrix.needsUpdate = true
@@ -185,10 +185,10 @@ export class CryptoStage {
     for (let i = 0; i < 60; i += 1) {
       m.makeTranslation(-14.6 + i * 0.5, 0.25, 5.2)
       this.words.setMatrixAt(i, m)
-      const word = words[i]?.word || '00000000'
-      const v = parseInt(word.slice(0, 2), 16) / 255
+      // Colour shows only where a word comes from (the key itself or the schedule), never its value.
+      const fromKey = words[i]?.source === 'key'
       const hot = highlight.includes(i)
-      this.words.setColorAt(i, hot ? c.encrypted.clone().multiplyScalar(2.2) : c.hostBody.clone().lerp(c.encrypted, 0.25 + v * 0.4))
+      this.words.setColorAt(i, hot ? c.encrypted.clone().multiplyScalar(2.2) : c.hostBody.clone().lerp(c.encrypted, fromKey ? 0.55 : 0.3))
     }
     this.words.instanceMatrix.needsUpdate = true
     this.words.instanceColor.needsUpdate = true
@@ -236,7 +236,7 @@ export class CryptoStage {
     })
     const anchor = this.rings[step.round].position.x
     const from = prev ? prev.matrix.flat() : step.matrix.flat()
-    this.anim = { from, to: step.matrix.flat(), anchorFrom: prev ? this.rings[prev.round].position.x : anchor, anchorTo: anchor, t: 0, op: step.op, keyMatrix: step.roundKeyMatrix }
+    this.anim = { from, to: step.matrix.flat(), anchorFrom: prev ? this.rings[prev.round].position.x : anchor, anchorTo: anchor, t: 0, op: step.op, keyMatrix: step.op === 'AddRoundKey' }
     const wordStart = step.round * 4
     this._layoutWords(step.op === 'AddRoundKey' ? [wordStart, wordStart + 1, wordStart + 2, wordStart + 3] : [])
     this._setLabel(`<b>Round ${step.round} · ${step.op}</b><span>${escape(step.state)}</span>`)

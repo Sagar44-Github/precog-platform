@@ -38,7 +38,7 @@ def test_encrypt_runs_the_real_channel_and_verifies_the_trace(logged_in):
     assert [s["id"] for s in data["stages"]] == ["keygen", "exchange", "hkdf", "nonce", "aes_gcm"]
     assert data["stages"][1]["values"]["both_sides_equal"] is True
     assert data["stages"][2]["values"]["verified_against_library"] is True
-    assert data["aes"]["rounds"] == 14 and len(data["aes"]["round_keys"]) == 15
+    assert data["aes"]["rounds"] == 14 and len(data["aes"]["round_key_fingerprints"]) == 15
     first = data["aes"]["blocks"][0]
     assert [r["round"] for r in first["rounds"]] == list(range(15))
     assert [s["op"] for s in first["rounds"][1]["stages"]] == ["SubBytes", "ShiftRows", "MixColumns", "AddRoundKey"]
@@ -54,8 +54,8 @@ def test_seeded_encryption_is_deterministic(logged_in):
     a = _encrypt(logged_in, seed="repeatable")
     b = _encrypt(logged_in, seed="repeatable")
     c = _encrypt(logged_in, seed="different")
-    assert a["ciphertext"] == b["ciphertext"] and a["tag"] == b["tag"] and a["key"] == b["key"]
-    assert a["key"] != c["key"]
+    assert a["ciphertext"] == b["ciphertext"] and a["tag"] == b["tag"] and a["key_fingerprint"] == b["key_fingerprint"]
+    assert a["key_fingerprint"] != c["key_fingerprint"]
 
 
 @pytest.mark.parametrize("body,status", [
@@ -139,3 +139,33 @@ def test_encrypt_performance_sanity(logged_in):
     start = time.perf_counter()
     _encrypt(logged_in, plaintext="A" * 4096)
     assert time.perf_counter() - start < 5.0
+
+
+def test_no_raw_key_or_key_material_leaves_the_lab(logged_in):
+    """Private keys, the shared secret, the HKDF PRK, the session key and its round keys appear only as fingerprints."""
+    import hashlib
+    import json
+
+    from addons.lab import aes_trace, crypto_lab
+    from graph_channel import crypto
+
+    seed = "leak-check"
+    data = _encrypt(logged_in, seed=seed)
+    a_priv, a_pub = crypto_lab._keypair(seed, "attacker", 0)
+    b_priv, b_pub = crypto_lab._keypair(seed, "target", 0)
+    key = crypto.derive_session_key(a_priv, b_pub, data["session_id"])
+    assert data["key_fingerprint"] == hashlib.sha256(key).digest()[:8].hex()
+    from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+    shared = X25519PrivateKey.from_private_bytes(a_priv).exchange(X25519PublicKey.from_public_bytes(b_pub))
+    _, hkdf = aes_trace.hkdf_sha256_trace(shared, data["session_id"].encode(), crypto.HKDF_INFO, crypto.KEY_LEN)
+    secrets = {"key": key.hex(), "key_first_8_bytes": key[:8].hex(), "attacker_private": a_priv.hex(),
+               "target_private": b_priv.hex(), "shared_secret": shared.hex(), "prk": hkdf["prk"]}
+    secrets.update({"round_key_%d" % i: rk.hex() for i, rk in enumerate(aes_trace.expand_key(key))})
+    replies = [data]
+    trace_id = data["trace_id"]
+    replies.append(logged_in.post("/api/x/lab/crypto/decrypt", json={"trace_id": trace_id}).get_json())
+    replies.append(logged_in.post("/api/x/lab/crypto/tamper", json={"trace_id": trace_id, "bits": [3], "target": "ciphertext"}).get_json())
+    replies.append(logged_in.post("/api/x/lab/crypto/rotate", json={"trace_id": trace_id}).get_json())
+    text = json.dumps(replies).lower()
+    leaked = [name for name, value in secrets.items() if value.lower() in text]
+    assert not leaked, "raw key material in Crypto Lab replies: %s" % leaked

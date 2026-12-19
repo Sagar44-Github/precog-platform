@@ -236,7 +236,7 @@ test('box select keeps visible points inside the rectangle', () => {
 // ---------- crypto / stego ----------
 test('AES trace steps flatten rounds in order', () => {
   const trace = { aes: { blocks: [{ rounds: [
-    { round: 0, stages: [{ op: 'AddRoundKey', matrix: [[1]], state: '01', round_key: 'aa', round_key_matrix: [[2]] }] },
+    { round: 0, stages: [{ op: 'AddRoundKey', matrix: [[1]], state: '01', round_key_fingerprint: 'aa' }] },
     { round: 1, stages: [{ op: 'SubBytes', matrix: [[3]], state: '03' }, { op: 'ShiftRows', matrix: [[4]], state: '04' }] },
   ] }] } }
   const steps = traceSteps(trace)

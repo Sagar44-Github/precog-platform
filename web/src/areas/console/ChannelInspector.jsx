@@ -5,7 +5,8 @@ import { Tex } from './range/hud/bits.jsx'
 // Looks inside the deception channel's real cryptography (simulation only). Every value comes from the server:
 // /api/x/channel/trace, /tamper and /honeytoken/trace. Keys are shown only as fingerprints.
 
-export const NOT_AVAILABLE = 'data not available yet'
+// A field this event does not carry (for example a frame recorded before the tap added it): shown as such, never invented.
+export const NOT_RECORDED = 'not recorded on this event'
 export const FORENSIC_NOTE = 'Session key recovered from compromised host (monitoring tap active)'
 const TAP_LABELS = {
   cipher_suite: 'Cipher suite', key_fingerprint: 'Key fingerprint', nonce_hex: 'Nonce', aad: 'AAD',
@@ -13,7 +14,7 @@ const TAP_LABELS = {
 }
 
 export function shown(value) {
-  return value === null || value === undefined || value === '' ? NOT_AVAILABLE : String(value)
+  return value === null || value === undefined || value === '' ? NOT_RECORDED : String(value)
 }
 
 export function routeBadge(route) {
@@ -34,7 +35,7 @@ export function emitPacket(event) {
 }
 
 function fixed(value, digits = 2) {
-  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : NOT_AVAILABLE
+  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : NOT_RECORDED
 }
 
 function Row({ label, children, mono = true }) {
@@ -57,7 +58,6 @@ export function HandshakePanel({ event, trace }) {
         <Row label="Session">{shown(event?.session_id)}</Row>
       </dl>
       <p className="c-insp-note">{FORENSIC_NOTE}</p>
-      {!event?.cipher_suite && !wire && <p className="c-muted">Cipher suite and key fingerprint: {NOT_AVAILABLE} (waiting for the tap fields). Inspect a command to read them from the captured wire frame.</p>}
     </section>
   )
 }
@@ -171,7 +171,10 @@ export function PacketInspector({ event, client = api }) {
           ) : <p className="c-muted">{trace.wire_note}</p>}
           <details className="c-insp-tap">
             <summary>Tap event fields</summary>
-            <dl>{Object.keys(TAP_LABELS).map((name) => <Row key={name} label={TAP_LABELS[name]}>{shown(trace.tap?.[name])}</Row>)}</dl>
+            <dl>
+              {(trace.tap_fields || Object.keys(TAP_LABELS)).map((name) => <Row key={name} label={TAP_LABELS[name] || name}>{shown(trace.tap?.[name])}</Row>)}
+              <Row label="Route" mono={false}><span className={`c-route-badge ${routeBadge(trace.tap?.route || event.route).className}`}>{routeBadge(trace.tap?.route || event.route).label}</span></Row>
+            </dl>
             {trace.tap_note && <p className="c-muted">{trace.tap_note}</p>}
           </details>
           {trace.steps?.length > 0 && (

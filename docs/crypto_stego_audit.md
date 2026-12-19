@@ -7,6 +7,19 @@ work; where the code differs from the team's summary, the difference is called o
 Display rule used everywhere in the UI and API: raw keys are never sent or shown. A key is identified only by its
 fingerprint, the first 8 bytes of SHA-256(key), written as 16 hex characters.
 
+Checked again in Part 2 step B (`lead-core-merge`):
+- Channel events from `graph/graph_channel/tap.py` carry `cipher_suite`, `nonce_hex`, `aad`, `cipher_preview` (first 24
+  bytes), `ciphertext_length` (and the older `ciphertext_len`), `key_fingerprint` on the `opened` event, and `route` as
+  lowercase `real` / `decoy`. The UI shows the route as REAL / DECOY badges.
+- `test_the_session_key_never_leaves_the_server` runs the whole Shadow/Cut flow and finds neither the session key nor
+  the honeytoken signing key (hex, base64 or bytes) in any channel event, API response, audit line or log record.
+- Correction: the Crypto Lab used to send its lab key, both X25519 private keys, the shared secret, the HKDF PRK and
+  T(1), the AES round keys and the key-schedule words. It now sends only their fingerprints
+  (`test_no_raw_key_or_key_material_leaves_the_lab`; the `lab_crypto_trace` contract rejects a `key` field). Honest
+  limit: the lab still shows the AES state after every step, and the state after the first AddRoundKey is
+  plaintext XOR round key 0, so a lab trace's own throwaway key can be worked out from its known plaintext. That key is
+  generated for the one trace and protects nothing else; the channel's session key never goes through the lab.
+
 ## 1. Deception channel (GRAPH, `graph/graph_channel/`)
 
 ### 1.1 Key exchange and derivation (`crypto.py`)

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, ApiError } from '../../../../shared/api.js'
 import { ChartCanvas, download, fmt, Glyph, Tex } from '../hud/bits.jsx'
 import { sweepCsv } from '../logic/exporters.js'
+import { LiveChannelCard } from './LiveChannel.jsx'
 
 export default function StegoPanel({ stage, onToast, active, onEmbed, command }) {
   const [cover, setCover] = useState('city')
@@ -77,6 +78,7 @@ export default function StegoPanel({ stage, onToast, active, onEmbed, command })
         <h2><Glyph name="image" /> Stego Lab</h2>
         <p>Real LSB-1 embedding (<code>graph_channel/lsb.py</code>) and the DETECT chi-square steganalysis (<code>detect_events/stego.py</code>). Sealed mode encrypts the payload with AES-256-GCM first.</p>
       </header>
+      {active ? <LiveChannelCard images /> : null}
       <div className="rng-form">
         <div className="rng-row">
           <label>Cover<select value={cover} onChange={(e) => setCover(e.target.value)} disabled={Boolean(file)}><option value="city">city (detail)</option><option value="terrain">terrain</option><option value="gradient">gradient (smooth)</option><option value="noise">noise</option></select></label>

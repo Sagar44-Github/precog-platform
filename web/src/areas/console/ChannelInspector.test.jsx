@@ -1,20 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { DiffHeatmap, FORENSIC_NOTE, HandshakePanel, HoneytokenResult, NOT_AVAILABLE, PacketInspector, packetPath, routeBadge, shown } from './ChannelInspector.jsx'
+import { DiffHeatmap, FORENSIC_NOTE, HandshakePanel, HoneytokenResult, NOT_RECORDED, PacketInspector, packetPath, routeBadge, shown } from './ChannelInspector.jsx'
 import { findPacketLink } from '../../shared/network3d/Scene3D.jsx'
 import { ChannelFeed } from './panels.jsx'
 
 const opened = { event_id: 'ch-000001', ts: '2026-12-01T09:30:00Z', session_id: 'ses-1', host: 'server-b', direction: 'attacker_to_target', route: 'real', seq: 0, kind: 'opened', text: 'Channel opened', ciphertext_len: 0, entropy: null, file: null }
 const command = { ...opened, event_id: 'ch-000002', seq: 1, kind: 'command', text: 'ls', ciphertext_len: 52 }
 
-test('missing tap fields read "data not available yet", never a made-up value', () => {
-  assert.equal(shown(null), NOT_AVAILABLE)
-  assert.equal(shown(undefined), NOT_AVAILABLE)
+test('a field an event does not carry reads "not recorded on this event", never a made-up value', () => {
+  assert.equal(shown(null), NOT_RECORDED)
+  assert.equal(shown(undefined), NOT_RECORDED)
   assert.equal(shown('a1b2'), 'a1b2')
   const out = renderToStaticMarkup(<HandshakePanel event={opened} />)
   assert.match(out, /Cipher suite/)
-  assert.match(out, new RegExp(NOT_AVAILABLE))
+  assert.match(out, new RegExp(NOT_RECORDED))
+  assert.doesNotMatch(out, /not available yet|waiting for the tap/)
   assert.ok(out.includes(FORENSIC_NOTE))
 })
 

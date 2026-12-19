@@ -241,3 +241,68 @@ def test_signed_confirm_requires_a_single_use_token(live_stack, flask_app):
     replay = api_post(client, "/api/x/containment/confirm", body)
     assert replay.status_code == 401
     assert replay.get_json()["error"]["message"] == "This confirmation was already used."
+
+
+def test_the_session_key_never_leaves_the_server(live_stack, flask_app, caplog):
+    """Run the whole Shadow/Cut flow and look for the channel's session key (and the honeytoken signing key) in every
+    channel event, API response, audit line and log record. Only the fingerprint, SHA-256(key)[:8], may appear."""
+    import base64
+    import hashlib
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    client = login(flask_app.test_client())
+    state, target = start_shadow_scenario(client)
+    hooks = live_stack["hooks"]
+    channel_hook = hooks.get("channel")
+    key = channel_hook.router().session_key()
+    assert key and len(key) == 32
+    signer = getattr(channel_hook, "_signer", None)
+    secrets = {"session key": key}
+    if signer is not None:
+        secrets["honeytoken signing key"] = signer._key
+    replies = [state]
+
+    forecast_id = state["forecast"]["forecast_id"]
+    shadow = api_post(client, "/api/x/containment/propose", {
+        "target_host": target, "forecast_id": forecast_id, "requested_by": "mobile", "mode": "shadow"}).get_json()
+    replies.append(shadow)
+    replies.append(api_post(client, "/api/x/containment/confirm", {
+        "action_id": shadow["action_id"], "confirm_token": shadow["confirm_token"]}).get_json())
+    wait_for(client, "/api/x/state", lambda value: (
+        value.get("replay", {}).get("state") == "waiting_for_decision" and value.get("replay", {}).get("position", 0) >= 8))
+
+    # While the session is live its wire frames are held: trace every event, tamper one frame, trace the PNG honeytokens.
+    feed = client.get("/api/x/channel/feed?since=0").get_json()
+    replies.append(feed)
+    for event in feed["events"]:
+        replies.append(client.get("/api/x/channel/trace/" + event["event_id"]).get_json())
+    wire = next(event for event in feed["events"] if event["kind"] == "command")
+    replies.append(api_post(client, "/api/x/channel/tamper", {"event_id": wire["event_id"]}).get_json())
+    for event in feed["events"]:
+        if event["kind"] == "exfil" and str(event.get("file", "")).endswith(".png"):
+            replies.append(api_post(client, "/api/x/channel/honeytoken/trace", {"event_id": event["event_id"]}).get_json())
+
+    cut = api_post(client, "/api/x/containment/propose", {
+        "target_host": target, "forecast_id": forecast_id, "requested_by": "mobile", "mode": "cut"}).get_json()
+    replies.append(cut)
+    replies.append(api_post(client, "/api/x/containment/confirm", {
+        "action_id": cut["action_id"], "confirm_token": cut["confirm_token"]}).get_json())
+    replies.append(wait_for(client, "/api/x/state", lambda value: value.get("replay", {}).get("state") == "finished"))
+    for path in ("/api/x/channel/feed?since=0", "/api/x/channel/status", "/api/x/alerts?limit=200", "/api/x/audit",
+                 "/api/x/audit/verify", "/api/x/sessions", "/api/x/results"):
+        reply = client.get(path)
+        replies.append(reply.get_data(as_text=True))
+
+    haystacks = {
+        "API responses": json.dumps(replies, default=str),
+        "channel events": json.dumps(live_stack["world"].channel_events(0)[0], default=str),
+        "audit file": Path(hooks.get("events").audit.path).read_text(encoding="utf-8"),
+        "log records": "\n".join(record.getMessage() for record in caplog.records),
+    }
+    fp = hashlib.sha256(key).digest()[:8].hex()
+    assert fp in haystacks["channel events"], "the opened event should carry the key fingerprint"
+    for name, secret in secrets.items():
+        forms = {secret.hex(), secret.hex().upper(), base64.b64encode(secret).decode(), repr(secret)}
+        for where, text in haystacks.items():
+            assert not any(form in text for form in forms), "%s found in %s" % (name, where)

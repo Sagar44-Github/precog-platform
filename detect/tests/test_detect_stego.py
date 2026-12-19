@@ -357,3 +357,11 @@ def test_process_channel_event_t1048_non_ascii_text_uses_utf8_byte_length(proces
     assert alert is not None
     assert "%d-byte payload" % len(text_bytes) in alert["explanation"]
     assert f"Shannon entropy={shannon_entropy(text_bytes):.4f} bits/byte" in alert["explanation"]
+
+
+def test_process_channel_event_short_payload_cannot_claim_impossible_entropy(processor, world):
+    # 40 bytes can show at most log2(40) = 5.32 bits/byte, so a claimed 7.9 is impossible and must not alert.
+    short_payload = random.Random(29).randbytes(40)
+    record = _channel_event(event_id="ch-000031", kind="exfil", file="short.bin", entropy=7.9)
+    assert processor.process_channel_event(record, payload=short_payload) is None
+    assert world.alerts() == []

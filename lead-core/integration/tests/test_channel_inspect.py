@@ -41,15 +41,33 @@ def test_trace_shows_real_nonce_aad_and_fingerprint_never_the_key(logged_in, wor
     assert [step["step"] for step in trace["steps"]][0] == "Key exchange"
 
 
-def test_trace_returns_null_for_tap_fields_not_provided_yet(logged_in, world, live_channel):
+def test_trace_reports_the_real_tap_fields_for_each_event_kind(logged_in, world, live_channel):
     live_channel.send("ls")
+    key = live_channel.router().session_key()
+    fp = hashlib.sha256(key).digest()[:8].hex()
     command = events_of(world, "command")[-1]
     trace = logged_in.get("/api/x/channel/trace/" + command["event_id"]).get_json()
-    for name in channel_inspect.TAP_FIELDS:
-        if name not in command:
-            assert trace["tap"][name] is None
-            assert name in trace["tap_missing"]
-    assert trace["tap_note"] is None or "not available yet" in trace["tap_note"]
+    tap = trace["tap"]
+    assert trace["tap_fields"] == list(channel_inspect.TAP_FIELDS) and trace["tap_missing"] == [] and trace["tap_note"] is None
+    from graph_channel import tap as tap_module
+    assert tap["cipher_suite"] == tap_module.CIPHER_SUITE == trace["wire"]["cipher_suite"]
+    assert tap["nonce_hex"] == trace["wire"]["nonce_hex"] and tap["aad"] == trace["wire"]["aad"]
+    assert tap["cipher_preview"] == trace["wire"]["ciphertext_preview_hex"][:48]   # first 24 bytes
+    assert tap["ciphertext_length"] == command["ciphertext_len"] == trace["wire"]["ciphertext_length"]
+    assert tap["key_fingerprint"] == fp   # read from the session's opened event
+    assert tap["route"] == "real"
+    opened = events_of(world, "opened")[-1]
+    trace = logged_in.get("/api/x/channel/trace/" + opened["event_id"]).get_json()
+    assert trace["tap_fields"] == ["cipher_suite", "key_fingerprint"] and trace["tap"]["key_fingerprint"] == fp
+    assert trace["tap_missing"] == [] and trace["tap_note"] is None
+    assert key.hex() not in str(trace)
+
+
+def test_trace_marks_a_field_missing_from_an_event_as_null_never_invented(world):
+    event = {"event_id": "ch-x", "kind": "command", "session_id": "ses-none", "route": "real", "ciphertext_len": 40}
+    tap, expected, missing = channel_inspect.tap_view(world, event)
+    assert tap["ciphertext_length"] == 40 and tap["nonce_hex"] is None and tap["key_fingerprint"] is None
+    assert missing == ["cipher_suite", "key_fingerprint", "nonce_hex", "aad", "cipher_preview"]
 
 
 def test_short_payload_gets_length_and_note_not_entropy():

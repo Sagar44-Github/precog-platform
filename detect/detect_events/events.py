@@ -294,10 +294,11 @@ class EventProcessor:
             classification_entropy = valid_raw_entropy
             display_entropy = None
             payload_size = None
+            measured_bytes = None   # size of the real payload bytes or file, when they are at hand
             explicit_empty_payload = isinstance(payload, (bytes, bytearray, memoryview)) and len(payload) == 0
             if payload is not None:
                 if isinstance(payload, (bytes, bytearray, memoryview)):
-                    payload_size = len(payload)
+                    payload_size = measured_bytes = len(payload)
                     display_entropy = shannon_entropy(payload) if payload_size > 0 else 0.0
                     if payload_size == 0:
                         # An explicit empty payload is authoritative and cannot alert from metadata.
@@ -308,7 +309,7 @@ class EventProcessor:
                 try:
                     file_path = Path(file_name)
                     if file_path.is_file():
-                        payload_size = file_path.stat().st_size
+                        payload_size = measured_bytes = file_path.stat().st_size
                         display_entropy = shannon_entropy(file_path)
                         if classification_entropy is None:
                             classification_entropy = display_entropy
@@ -325,6 +326,14 @@ class EventProcessor:
                 display_entropy = shannon_entropy(text_bytes)
                 if classification_entropy is None:
                     classification_entropy = display_entropy
+
+            # n bytes can never exceed log2(n) bits/byte (8 at most). A claimed entropy above that ceiling for the real
+            # payload is impossible metadata, so the measured value (or the ceiling) classifies instead. The reply text
+            # is not the payload, so its length is no ceiling for the tap's entropy.
+            if classification_entropy is not None and measured_bytes:
+                ceiling = math.log2(min(measured_bytes, 256)) if measured_bytes > 1 else 0.0
+                if classification_entropy > ceiling + 1e-9:
+                    classification_entropy = display_entropy if display_entropy is not None else ceiling
 
             if classification_entropy is not None and classification_entropy >= self.high_entropy_threshold:
                 ref_parts = []

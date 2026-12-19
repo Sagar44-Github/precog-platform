@@ -6,7 +6,8 @@ Three read-only views, all computed from the real code and the real captured byt
 - honeytoken_trace: pull the signed session id out of a PNG's pixels and verify its HMAC.
 
 Raw keys never leave this module: a key is shown only as its fingerprint, the first 8 bytes of SHA-256(key).
-Fields that GRAPH's tap.py does not provide yet come back as null, never as a made-up value.
+Tap fields come from GRAPH's tap.py exactly as recorded; a field missing from an event comes back as null, never as a
+made-up value.
 """
 from __future__ import annotations
 
@@ -17,14 +18,19 @@ import math
 
 from .errors import ApiError
 
-# Display-safe fields GRAPH adds to channel events in tap.py. Null until tap.py provides them.
+# Display-safe fields GRAPH's tap.py adds to channel events. Wire frames (command, reply, exfil) carry the frame
+# fields; the "opened" event carries the cipher suite and the session key's fingerprint. A wire frame's key fingerprint
+# is read from its session's "opened" event. "shadowed" and "cut" are system events with no tap fields.
 TAP_FIELDS = ("cipher_suite", "key_fingerprint", "nonce_hex", "aad", "cipher_preview", "ciphertext_length")
+WIRE_KINDS = ("command", "reply", "exfil")
+FIELDS_BY_KIND = {"opened": ("cipher_suite", "key_fingerprint")}
+FIELDS_BY_KIND.update({kind: TAP_FIELDS for kind in WIRE_KINDS})
 CIPHER_SUITE = "X25519 + HKDF-SHA256 + AES-256-GCM"
 ENTROPY_MIN_BYTES = 1024
 PREVIEW_BYTES = 64
 TAG_BYTES = 16
 MAX_DIFF_BYTES = 4096
-NOT_AVAILABLE = "data not available yet (waiting for GRAPH's tap.py fields)"
+NOT_RECORDED = "Not recorded on this event: %s."
 TAMPER_RESULTS = []   # {"event_id", "rejected", "in_tag"} for the results export (this process only)
 
 
@@ -82,14 +88,34 @@ def _plaintext_view(plaintext):
     return message
 
 
+def _opened_event(world, session_id):
+    for event in world.channel_events(0)[0]:
+        if event["kind"] == "opened" and event["session_id"] == session_id:
+            return event
+    return None
+
+
+def tap_view(world, event):
+    """The tap fields that belong to this kind of event, exactly as tap.py recorded them (null when absent)."""
+    expected = FIELDS_BY_KIND.get(event["kind"], ())
+    tap = {name: event.get(name) for name in expected}
+    if "ciphertext_length" in tap and tap["ciphertext_length"] is None:
+        tap["ciphertext_length"] = event.get("ciphertext_len")   # the older field name, same value
+    if "key_fingerprint" in tap and tap["key_fingerprint"] is None and event["kind"] in WIRE_KINDS:
+        opened = _opened_event(world, event["session_id"])
+        tap["key_fingerprint"] = opened.get("key_fingerprint") if opened else None
+    missing = [name for name in expected if tap[name] is None]
+    tap["route"] = event["route"]
+    return tap, list(expected), missing
+
+
 def packet_trace(world, hook, event_id):
     event = _find_event(world, event_id)
-    tap = {name: event.get(name) for name in TAP_FIELDS}
-    tap["route"] = event["route"]
+    tap, expected, missing = tap_view(world, event)
     result = {"event_id": event_id, "kind": event["kind"], "session_id": event["session_id"],
               "direction": event["direction"], "seq": event["seq"], "route": event["route"], "text": event["text"],
-              "tap": tap, "tap_missing": [name for name in TAP_FIELDS if tap[name] is None],
-              "tap_note": NOT_AVAILABLE if any(tap[name] is None for name in TAP_FIELDS) else None,
+              "tap": tap, "tap_fields": expected, "tap_missing": missing,
+              "tap_note": NOT_RECORDED % ", ".join(missing) if missing else None,
               "wire": None, "steps": [], "simulation": True}
     if event["kind"] in ("opened", "shadowed", "cut"):
         result["wire_note"] = "A system event: nothing was sent on the wire."
@@ -106,7 +132,7 @@ def packet_trace(world, hook, event_id):
         event["direction"], event["seq"], ciphertext, enforce_order=False)
     result["wire"] = {
         "source": "captured wire frame (this session)",
-        "cipher_suite": CIPHER_SUITE,
+        "cipher_suite": event.get("cipher_suite") or CIPHER_SUITE,   # as tap.py recorded it
         "key_fingerprint": fingerprint(key),
         "nonce_hex": nonce.hex(),
         "aad": aad.decode("utf-8"),

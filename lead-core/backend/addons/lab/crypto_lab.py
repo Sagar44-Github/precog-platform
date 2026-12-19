@@ -76,8 +76,8 @@ def _matrix(hex_block):
     return aes_trace.state_matrix(data) if len(data) == 16 else None
 
 
-def _equations(first_block, key_hex, nonce_hex, aad_text, tag_hex, h_hex, rounds, shared_hex=""):
-    """LaTeX equations, symbolic and with the session's real values substituted."""
+def _equations(first_block, key_fp, nonce_hex, aad_text, tag_hex, h_hex, rounds, shared_fp=""):
+    """LaTeX equations, symbolic and with the session's real values substituted. Keys appear only as fingerprints."""
     p0 = first_block.get("plaintext", "") if first_block else ""
     c0 = first_block.get("ciphertext", "") if first_block else ""
     ks0 = first_block.get("keystream", "") if first_block else ""
@@ -86,10 +86,10 @@ def _equations(first_block, key_hex, nonce_hex, aad_text, tag_hex, h_hex, rounds
     return [
         {"id": "x25519", "title": "Key agreement (X25519)",
          "symbolic": r"S = \mathrm{X25519}(a,\,B) = \mathrm{X25519}(b,\,A),\quad A = a\cdot G,\; B = b\cdot G",
-         "numeric": r"S = \mathtt{%s}\ (256\ \text{bits, equal on both sides})" % short(shared_hex, 16)},
+         "numeric": r"\mathrm{fp}(S) = \mathrm{SHA256}(S)_{0..7} = \mathtt{%s}\ (\text{equal on both sides})" % shared_fp},
         {"id": "hkdf", "title": "Key derivation (HKDF-SHA256)",
          "symbolic": r"PRK = \mathrm{HMAC}_{salt}(S),\quad K = T(1) = \mathrm{HMAC}_{PRK}(info \,\|\, \mathtt{0x01})",
-         "numeric": r"K = \mathtt{%s}\ (256\ \text{bits})" % short(key_hex, 16)},
+         "numeric": r"\mathrm{fp}(K) = \mathrm{SHA256}(K)_{0..7} = \mathtt{%s}\ (K\text{ is 256 bits, never shown})" % key_fp},
         {"id": "nonce", "title": "Nonce construction",
          "symbolic": r"N = d_{32} \,\|\, seq_{64},\quad AAD = sid \,\|\, dir \,\|\, seq",
          "numeric": r"N = \mathtt{%s},\quad AAD = \text{``%s''}" % (nonce_hex, aad_text.replace("_", r"\_"))},
@@ -161,14 +161,15 @@ class CryptoLab:
         b_priv, b_pub = _keypair(seed, "target", 0)
         stages.append({"id": "keygen", "label": "X25519 key pairs", "ms": _ms(t),
                        "values": {"attacker_public": a_pub.hex(), "target_public": b_pub.hex(),
-                                  "attacker_private": a_priv.hex(), "target_private": b_priv.hex()}})
+                                  "attacker_private_fingerprint": _fingerprint(a_priv),
+                                  "target_private_fingerprint": _fingerprint(b_priv)}})
 
         t = time.perf_counter()
         from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
         shared_a = X25519PrivateKey.from_private_bytes(a_priv).exchange(X25519PublicKey.from_public_bytes(b_pub))
         shared_b = X25519PrivateKey.from_private_bytes(b_priv).exchange(X25519PublicKey.from_public_bytes(a_pub))
         stages.append({"id": "exchange", "label": "Shared secret (both sides)", "ms": _ms(t),
-                       "values": {"shared_secret": shared_a.hex(), "both_sides_equal": shared_a == shared_b}})
+                       "values": {"shared_secret_fingerprint": _fingerprint(shared_a), "both_sides_equal": shared_a == shared_b}})
 
         t = time.perf_counter()
         key = crypto.derive_session_key(a_priv, b_pub, session_id)          # the channel's real derivation
@@ -178,8 +179,9 @@ class CryptoLab:
         if traced_key != key or key != key_peer:
             raise ApiError("trace_mismatch", "HKDF trace did not reproduce the channel key.", 500)
         stages.append({"id": "hkdf", "label": "HKDF-SHA256 session key", "ms": hkdf_ms,
-                       "values": {"salt": session_id, "info": crypto.HKDF_INFO.decode(), "prk": hkdf_trace["prk"],
-                                  "t1": hkdf_trace["blocks"][0]["t"], "key": key.hex(), "key_fingerprint": _fingerprint(key),
+                       "values": {"salt": session_id, "info": crypto.HKDF_INFO.decode(),
+                                  "prk_fingerprint": _fingerprint(bytes.fromhex(hkdf_trace["prk"])),
+                                  "key_fingerprint": _fingerprint(key),
                                   "verified_against_library": True}})
 
         box = crypto.ChannelCrypto(key, session_id)
@@ -203,8 +205,6 @@ class CryptoLab:
             for rnd in block.get("rounds", []):
                 for stage in rnd["stages"]:
                     stage["matrix"] = _matrix(stage["state"])
-                    if "round_key" in stage:
-                        stage["round_key_matrix"] = _matrix(stage["round_key"])
         stages.append({"id": "aes_gcm", "label": "AES-256-GCM (library)", "ms": gcm_ms,
                        "values": {"ciphertext": ciphertext.hex(), "tag": tag.hex(), "rounds": gcm["rounds"],
                                   "trace_ms": trace_ms, "verified_against_library": verified}})
@@ -228,16 +228,17 @@ class CryptoLab:
             "source": "graph/graph_channel/crypto.py (ChannelCrypto, derive_session_key)",
             "session_id": session_id, "direction": direction, "seq": seq, "plaintext_bytes": len(data),
             "plaintext_hex": data.hex(), "ciphertext": ciphertext.hex(), "tag": tag.hex(), "nonce": nonce.hex(),
-            "aad": aad.decode("utf-8"), "key": key.hex(), "key_fingerprint": _fingerprint(key),
+            "aad": aad.decode("utf-8"), "key_fingerprint": _fingerprint(key),
             "verified_against_library": verified, "stages": stages,
-            "aes": {"rounds": gcm["rounds"], "round_keys": gcm["round_keys"], "key_schedule": gcm["key_schedule"],
+            "aes": {"rounds": gcm["rounds"], "round_key_fingerprints": gcm["round_key_fingerprints"],
+                    "key_schedule": gcm["key_schedule"],
                     "h": gcm["h"], "j0": gcm["j0"], "ek_j0": gcm["ek_j0"], "s": gcm["s"],
                     "blocks": gcm["blocks"], "traced_blocks": min(TRACE_BLOCKS, len(gcm["blocks"])),
                     "total_blocks": len(gcm["blocks"]), "ghash": gcm["ghash"]},
             "entropy": {"plaintext": shannon_entropy(data), "ciphertext": entropy, "histogram16": histogram},
             "timing_ms": {s["id"]: s["ms"] for s in stages} | {"trace": trace_ms},
-            "equations": _equations(gcm["blocks"][0] if gcm["blocks"] else None, key.hex(), nonce.hex(),
-                                    aad.decode("utf-8"), tag.hex(), gcm["h"], gcm["rounds"], shared_a.hex()),
+            "equations": _equations(gcm["blocks"][0] if gcm["blocks"] else None, _fingerprint(key), nonce.hex(),
+                                    aad.decode("utf-8"), tag.hex(), gcm["h"], gcm["rounds"], _fingerprint(shared_a)),
         }
 
     # ---------- decrypt ----------

@@ -41,34 +41,8 @@
                   ]
                 ],
                 "op": "AddRoundKey",
-                "round_key": "a00c6b09f50e5ad04cc5335a73fbc24e",
-                "round_key_matrix": [
-                  [
-                    160,
-                    245,
-                    76,
-                    115
-                  ],
-                  [
-                    12,
-                    14,
-                    197,
-                    251
-                  ],
-                  [
-                    107,
-                    90,
-                    51,
-                    194
-                  ],
-                  [
-                    9,
-                    208,
-                    90,
-                    78
-                  ]
-                ],
-                "state": "a00c6b08f50e5ad04cc5335b73fbc24c"
+                "state": "a00c6b08f50e5ad04cc5335b73fbc24c",
+                "round_key_fingerprint": "e85454e516fcfd25"
               }
             ]
           },
@@ -193,34 +167,8 @@
                   ]
                 ],
                 "op": "AddRoundKey",
-                "round_key": "10354367aec80a79c70a8975857607af",
-                "round_key_matrix": [
-                  [
-                    16,
-                    174,
-                    199,
-                    133
-                  ],
-                  [
-                    53,
-                    200,
-                    10,
-                    118
-                  ],
-                  [
-                    67,
-                    10,
-                    137,
-                    7
-                  ],
-                  [
-                    103,
-                    121,
-                    117,
-                    175
-                  ]
-                ],
-                "state": "c7efee669d2650ab8bccc19e1efe5a17"
+                "state": "c7efee669d2650ab8bccc19e1efe5a17",
+                "round_key_fingerprint": "085a88a86164a756"
               }
             ]
           }
@@ -265,34 +213,8 @@
                   ]
                 ],
                 "op": "AddRoundKey",
-                "round_key": "a00c6b09f50e5ad04cc5335a73fbc24e",
-                "round_key_matrix": [
-                  [
-                    160,
-                    245,
-                    76,
-                    115
-                  ],
-                  [
-                    12,
-                    14,
-                    197,
-                    251
-                  ],
-                  [
-                    107,
-                    90,
-                    51,
-                    194
-                  ],
-                  [
-                    9,
-                    208,
-                    90,
-                    78
-                  ]
-                ],
-                "state": "a00c6b08f50e5ad04cc5335b73fbc24d"
+                "state": "a00c6b08f50e5ad04cc5335b73fbc24d",
+                "round_key_fingerprint": "e85454e516fcfd25"
               }
             ]
           },
@@ -417,34 +339,8 @@
                   ]
                 ],
                 "op": "AddRoundKey",
-                "round_key": "10354367aec80a79c70a8975857607af",
-                "round_key_matrix": [
-                  [
-                    16,
-                    174,
-                    199,
-                    133
-                  ],
-                  [
-                    53,
-                    200,
-                    10,
-                    118
-                  ],
-                  [
-                    67,
-                    10,
-                    137,
-                    7
-                  ],
-                  [
-                    103,
-                    121,
-                    117,
-                    175
-                  ]
-                ],
-                "state": "0d25abe99d2650ab8bccc19e1efe5a17"
+                "state": "0d25abe99d2650ab8bccc19e1efe5a17",
+                "round_key_fingerprint": "085a88a86164a756"
               }
             ]
           }
@@ -471,24 +367,22 @@
     "key_schedule": [
       {
         "i": 0,
-        "source": "key",
-        "word": "a00c6b09"
+        "source": "key"
       },
       {
         "i": 1,
-        "source": "key",
-        "word": "f50e5ad0"
+        "source": "key"
       }
-    ],
-    "round_keys": [
-      "a00c6b09f50e5ad04cc5335a73fbc24e",
-      "10354367aec80a79c70a8975857607af",
-      "99c9129e6cc7484e20027b1453f9b95a"
     ],
     "rounds": 14,
     "s": "de18b7ee2a6d86e87f24651b37c788b6",
     "total_blocks": 2,
-    "traced_blocks": 2
+    "traced_blocks": 2,
+    "round_key_fingerprints": [
+      "e85454e516fcfd25",
+      "085a88a86164a756",
+      "006f202c131cc8fc"
+    ]
   },
   "algorithm": "X25519 + HKDF-SHA256 + AES-256-GCM",
   "ciphertext": "0ccdfb02c85a45a85a6666d986ffe3de1cac",
@@ -518,13 +412,13 @@
   "equations": [
     {
       "id": "x25519",
-      "numeric": "S = \\mathtt{b84dec55b9ab41c9\\ldots}\\ (256\\ \\text{bits, equal on both sides})",
+      "numeric": "\\mathrm{fp}(S) = \\mathrm{SHA256}(S)_{0..7} = \\mathtt{7c50474a4ecabe36}\\ (\\text{equal on both sides})",
       "symbolic": "S = \\mathrm{X25519}(a,\\,B) = \\mathrm{X25519}(b,\\,A),\\quad A = a\\cdot G,\\; B = b\\cdot G",
       "title": "Key agreement (X25519)"
     },
     {
       "id": "hkdf",
-      "numeric": "K = \\mathtt{a00c6b09f50e5ad0\\ldots}\\ (256\\ \\text{bits})",
+      "numeric": "\\mathrm{fp}(K) = \\mathrm{SHA256}(K)_{0..7} = \\mathtt{4dd496b9bd720b9c}\\ (K\\text{ is 256 bits, never shown})",
       "symbolic": "PRK = \\mathrm{HMAC}_{salt}(S),\\quad K = T(1) = \\mathrm{HMAC}_{PRK}(info \\,\\|\\, \\mathtt{0x01})",
       "title": "Key derivation (HKDF-SHA256)"
     },
@@ -559,7 +453,6 @@
       "title": "Authentication (GHASH)"
     }
   ],
-  "key": "a00c6b09f50e5ad04cc5335a73fbc24e10354367aec80a79c70a8975857607af",
   "key_fingerprint": "4dd496b9bd720b9c",
   "nonce": "000000010000000000000001",
   "plaintext_bytes": 18,
@@ -574,10 +467,10 @@
       "label": "X25519 key pairs",
       "ms": 0.2243,
       "values": {
-        "attacker_private": "6df509bc263bff02461598f860f32681fe4eb98eed59de6a13e823976153a0f7",
         "attacker_public": "094af580a655db8569dbe3aba177ca01858dd19d95462a969bdb2a5d031fc264",
-        "target_private": "25ba68e697561986e47b8ca9467098cf6601f80936125a5475c4113d9464daed",
-        "target_public": "9d7b492c3287667824495b8170132e9bbc34ded5227c6711301528e217bd3b1c"
+        "target_public": "9d7b492c3287667824495b8170132e9bbc34ded5227c6711301528e217bd3b1c",
+        "attacker_private_fingerprint": "b5d58b3bef2505ca",
+        "target_private_fingerprint": "554115a27744a027"
       }
     },
     {
@@ -586,7 +479,7 @@
       "ms": 0.1717,
       "values": {
         "both_sides_equal": true,
-        "shared_secret": "b84dec55b9ab41c98849b22893362039742a6b4481779981a5e1705b765d735a"
+        "shared_secret_fingerprint": "7c50474a4ecabe36"
       }
     },
     {
@@ -595,12 +488,10 @@
       "ms": 0.1864,
       "values": {
         "info": "precog-channel-v1",
-        "key": "a00c6b09f50e5ad04cc5335a73fbc24e10354367aec80a79c70a8975857607af",
         "key_fingerprint": "4dd496b9bd720b9c",
-        "prk": "f83d9c4908fea74f738b8d7bd755e9f83ef43238d734a2847b1b5423ae61f3b5",
         "salt": "lab-2a97516c35",
-        "t1": "a00c6b09f50e5ad04cc5335a73fbc24e10354367aec80a79c70a8975857607af",
-        "verified_against_library": true
+        "verified_against_library": true,
+        "prk_fingerprint": "de23830e7d94324f"
       }
     },
     {
