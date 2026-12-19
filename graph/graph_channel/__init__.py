@@ -16,6 +16,7 @@ on 127.0.0.1; no real network or file is touched.
 
 Needs: cryptography (X25519/HKDF/AES-GCM) and Pillow (PNG LSB). See graph/requirements.txt.
 """
+import collections
 import logging
 import threading
 
@@ -29,6 +30,8 @@ from .target import RealTarget
 from .telemetry import Telemetry
 
 log = logging.getLogger("precog.channel")
+MAX_FRAMES = 512
+MAX_FILE_BYTES = 4 * 1024 * 1024
 
 __all__ = ["register", "ChannelHook", "ChannelClosed", "lsb", "crypto", "honeytoken"]
 
@@ -41,6 +44,9 @@ class ChannelHook:
         self._router = self._client = self._tap = None
         self._session_id = self._host = None
         self._state = "none"
+        # LEAD-CORE inspection: the last wire frames and the files the attacker downloaded, exactly as sent.
+        self._frames = collections.OrderedDict()   # (direction, seq) -> {"route", "ciphertext"}
+        self._files = {}                           # file name -> bytes
 
     # ---------- helpers ----------
     def _graph(self):
@@ -57,6 +63,9 @@ class ChannelHook:
             raise HookError("wrong_host", "The open channel is to %s, not %s." % (self._host, host), 409)
 
     def _on_frame(self, direction, route, seq, ciphertext):
+        self._frames[(direction, seq)] = {"route": route, "ciphertext": bytes(ciphertext)}
+        while len(self._frames) > MAX_FRAMES:
+            self._frames.popitem(last=False)
         try:
             self._tap.observe(direction, route, seq, ciphertext)
         except Exception:  # an observer must never break the channel
@@ -66,6 +75,8 @@ class ChannelHook:
         self._telemetry.record_command(route)
         if reply.is_file:
             self._telemetry.record_taken(reply.file_name, reply.honeytoken)
+            if len(reply.file_data) <= MAX_FILE_BYTES:
+                self._files[reply.file_name] = bytes(reply.file_data)
 
     # ---------- the hook interface ----------
     def open_session(self, host="server-b", session_id=None):
@@ -77,6 +88,8 @@ class ChannelHook:
                 self._client.close()
                 self._client = None
             self._telemetry.reset()
+            self._frames.clear()
+            self._files.clear()
             self._session_id = session_id or "ses-channel"
             self._host = host
             events = self.hooks.get("events")
@@ -149,6 +162,15 @@ class ChannelHook:
     def router(self):
         return self._router
 
+    def wire_frame(self, direction, seq):
+        """The encrypted frame captured for (direction, seq) on the current session, or None."""
+        frame = self._frames.get((direction, seq))
+        return dict(frame) if frame else None
+
+    def taken_file(self, name):
+        """The bytes of a file the attacker downloaded on the current session, or None."""
+        return self._files.get(name)
+
     def close(self):
         """End the channel from the attacker's side without containing the host (used when a replay ends without a Cut).
         Does nothing when there is no open channel or it was already cut."""
@@ -175,6 +197,8 @@ class ChannelHook:
             self._session_id = self._host = None
             self._state = "none"
             self._telemetry.reset()
+            self._frames.clear()
+            self._files.clear()
 
 
 def register(ctx):

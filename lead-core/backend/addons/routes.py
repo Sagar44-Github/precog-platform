@@ -15,9 +15,10 @@ from urllib.parse import urlsplit
 from datetime import datetime, timezone
 import html
 import json
+import math
 import re
 
-from . import auth
+from . import auth, channel_inspect
 from .contracts import ContractError
 from .dataset_packs import PackError
 from .uploads import UploadError
@@ -691,6 +692,46 @@ def channel_status():
         result["telemetry"] = channel_hook.telemetry()
     return jsonify(result)
 
+
+
+# ---------- look inside the channel's real cryptography (read-only, keys shown only as fingerprints) ----------
+def _finite(value):
+    """JSON has no infinity: an identical image has PSNR = infinity, sent as null."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_finite(v) for v in value]
+    return value
+
+
+@bp.get("/channel/trace/<event_id>")
+@auth.json_login_required
+def channel_trace(event_id):
+    ctx = _ctx()
+    return jsonify(_finite(channel_inspect.packet_trace(ctx["world"], ctx["hooks"].get("channel"), event_id)))
+
+
+@bp.post("/channel/tamper")
+@auth.role_required("analyst")
+def channel_tamper():
+    ctx = _ctx()
+    data = _body()
+    event_id = _text(data, "event_id")
+    return jsonify(channel_inspect.tamper(ctx["world"], ctx["hooks"].get("channel"), event_id, data.get("bit")))
+
+
+@bp.post("/channel/honeytoken/trace")
+@auth.role_required("analyst")
+def channel_honeytoken_trace():
+    ctx = _ctx()
+    data = _body()
+    hook = ctx["hooks"].get("channel")
+    png, name = channel_inspect.exfil_png(ctx["world"], hook, data.get("event_id"), data.get("file"))
+    from graph_channel import honeytoken
+    signer = getattr(hook, "_signer", None) or honeytoken.default_signer()
+    return jsonify(_finite(channel_inspect.honeytoken_trace(png, name, signer)))
 
 # ---------- governed response playbooks (all actions remain simulated) ----------
 @bp.get("/containment/playbooks")

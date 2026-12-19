@@ -32,7 +32,9 @@
       "type": "string",
       "enum": [
         "real",
-        "decoy"
+        "decoy",
+        "REAL",
+        "DECOY"
       ]
     },
     "seq": {
@@ -70,6 +72,52 @@
         "string",
         "null"
       ]
+    },
+    "cipher_suite": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional (GRAPH tap.py). The channel cipher suite, e.g. X25519 + HKDF-SHA256 + AES-256-GCM."
+    },
+    "key_fingerprint": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "Optional, opened events only. First 8 bytes of SHA-256(session key) as hex. Never the key."
+    },
+    "nonce_hex": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{24}$",
+      "description": "Optional. The 96-bit AES-GCM nonce: direction id (4 bytes) || seq (8 bytes)."
+    },
+    "aad": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional. The associated data, session_id|direction|seq."
+    },
+    "cipher_preview": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]*$",
+      "description": "Optional. The first bytes of the ciphertext as hex."
+    },
+    "ciphertext_length": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Optional. Ciphertext length in bytes including the 16-byte tag."
     }
   },
   "required": [

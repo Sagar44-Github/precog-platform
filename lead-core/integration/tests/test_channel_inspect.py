@@ -1,0 +1,112 @@
+"""Step trace, tamper test and honeytoken trace on the real deception channel (loopback only)."""
+import hashlib
+
+import pytest
+
+from addons import channel_inspect
+
+
+@pytest.fixture()
+def live_channel(ctx, tmp_path):
+    channel = ctx["hooks"].require("channel")
+    events = ctx["hooks"].require("events")
+    original_audit_path = events.audit.path
+    events.audit.path = tmp_path / "audit.jsonl"
+    channel.open_session("server-b", "ses-inspect")
+    try:
+        yield channel
+    finally:
+        if channel.status()["state"] in ("open", "shadowed"):
+            channel.cut("server-b")
+        events.audit.clear()
+        events.audit.path = original_audit_path
+
+
+def events_of(world, kind):
+    return [event for event in world.channel_events(0)[0] if event["kind"] == kind and event["session_id"] == "ses-inspect"]
+
+
+def test_trace_shows_real_nonce_aad_and_fingerprint_never_the_key(logged_in, world, live_channel):
+    live_channel.send("ls")
+    command = events_of(world, "command")[-1]
+    trace = logged_in.get("/api/x/channel/trace/" + command["event_id"]).get_json()
+    wire = trace["wire"]
+    key = live_channel.router().session_key()
+    assert wire["key_fingerprint"] == hashlib.sha256(key).digest()[:8].hex()
+    assert key.hex() not in str(trace)
+    assert wire["nonce_hex"] == (1).to_bytes(4, "big").hex() + command["seq"].to_bytes(8, "big").hex()
+    assert wire["aad"] == "ses-inspect|attacker_to_target|%d" % command["seq"]
+    assert wire["plaintext"] == {"type": "command", "text": "ls"}
+    assert wire["ciphertext_length"] == command["ciphertext_len"]
+    assert [step["step"] for step in trace["steps"]][0] == "Key exchange"
+
+
+def test_trace_returns_null_for_tap_fields_not_provided_yet(logged_in, world, live_channel):
+    live_channel.send("ls")
+    command = events_of(world, "command")[-1]
+    trace = logged_in.get("/api/x/channel/trace/" + command["event_id"]).get_json()
+    for name in channel_inspect.TAP_FIELDS:
+        if name not in command:
+            assert trace["tap"][name] is None
+            assert name in trace["tap_missing"]
+    assert trace["tap_note"] is None or "not available yet" in trace["tap_note"]
+
+
+def test_short_payload_gets_length_and_note_not_entropy():
+    short = channel_inspect.entropy_view(b"x" * 40)
+    assert short["bits_per_byte"] is None and short["length"] == 40
+    assert short["max_bits_per_byte"] == pytest.approx(5.3219, abs=1e-3)
+    assert "7.8" in short["note"]
+    long = channel_inspect.entropy_view(bytes(range(256)) * 4)
+    assert long["bits_per_byte"] == 8.0 and long["note"] is None
+
+
+def test_tamper_flips_one_bit_and_gcm_rejects_it(logged_in, world, live_channel):
+    live_channel.send("cat /etc/hostname")
+    command = events_of(world, "command")[-1]
+    result = logged_in.post("/api/x/channel/tamper", json={"event_id": command["event_id"], "bit": 10}).get_json()
+    assert result["original_accepted"] is True
+    assert result["tampered_rejected"] is True
+    assert result["error"].startswith("AuthenticationError")
+    assert result["bits_changed"] == 1
+    assert result["diff_map"][1] == 1 and sum(result["diff_map"]) == 1
+    bad = logged_in.post("/api/x/channel/tamper", json={"event_id": command["event_id"], "bit": 10 ** 9})
+    assert bad.status_code == 400
+
+
+def test_tamper_without_a_captured_frame_is_409(logged_in, world):
+    world.add_channel_event({"event_id": "ch-000901", "ts": "2026-12-01T09:30:00Z", "session_id": "ses-old",
+                             "host": "server-b", "direction": "attacker_to_target", "route": "real", "seq": 1,
+                             "kind": "command", "text": "ls", "ciphertext_len": 40, "entropy": None, "file": None})
+    reply = logged_in.post("/api/x/channel/tamper", json={"event_id": "ch-000901"})
+    assert reply.status_code == 409
+    trace = logged_in.get("/api/x/channel/trace/ch-000901").get_json()
+    assert trace["wire"] is None and trace["wire_note"]
+
+
+def test_honeytoken_trace_recovers_session_and_verifies_hmac(logged_in, world, live_channel):
+    live_channel.shadow("server-b")
+    live_channel.send("download payroll.png")
+    exfil = events_of(world, "exfil")[-1]
+    result = logged_in.post("/api/x/channel/honeytoken/trace", json={"event_id": exfil["event_id"]}).get_json()
+    assert result["found"] is True
+    assert result["session_id"] == "ses-inspect"
+    assert result["hmac_valid"] is True
+    metrics = result["metrics"]
+    assert metrics["mse"] > 0 and metrics["psnr_db"] > 40 and metrics["ssim"] > 0.9
+    assert "p_value" in metrics["chi_square_stego"]
+
+
+def test_honeytoken_trace_rejects_a_changed_tag(ctx):
+    from graph_channel import honeytoken, lsb
+    signer = honeytoken.HoneytokenSigner(b"k" * 32)
+    tag = bytearray(signer.make_tag("ses-inspect"))
+    tag[-1] ^= 1
+    png = lsb.embed(honeytoken.cover_image("payroll.png"), bytes(tag))
+    result = channel_inspect.honeytoken_trace(png, "payroll.png", signer)
+    assert result["found"] is True and result["hmac_valid"] is False and result["reason"]
+
+
+def test_inspect_routes_require_login(client):
+    assert client.get("/api/x/channel/trace/ch-000001").status_code == 401
+    assert client.post("/api/x/channel/tamper", json={"event_id": "ch-000001"}).status_code == 401
