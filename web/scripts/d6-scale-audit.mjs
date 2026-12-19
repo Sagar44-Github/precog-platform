@@ -196,6 +196,7 @@ try {
   }
 
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => { try { localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'] })) } catch { /* ignore */ } })
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function getContextWithoutWebGL(type, ...args) {

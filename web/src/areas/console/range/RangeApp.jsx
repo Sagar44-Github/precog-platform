@@ -26,6 +26,8 @@ import LiteMap from './hud/LiteMap.jsx'
 import { ActionBar, GoalBanner, Legend } from './hud/simple.jsx'
 import { contextActions, recommendAction } from './logic/simple.js'
 import { Glyph } from './hud/bits.jsx'
+import ToursMenu from '../../../shared/tour/ToursMenu.jsx'
+import { tourRegistry } from '../../../shared/tour/engine.js'
 import '../console.css'
 import './range.css'
 
@@ -102,6 +104,9 @@ export default function RangeApp() {
   // Arrange mode: the arrangement lives in a ref (read by the build effect); arrVersion triggers a rebuild,
   // arrUi carries what the toolbar shows. Stored per pack and seed (world/arrange.js layoutKey).
   const [arrange, setArrange] = useState({ on: false, snap: false })
+  const [toursAt, setToursAt] = useState(null) // the help and tours menu, placed under its button
+  const tourFns = useRef({})
+  const tourFx = useRef({ timers: [] })
   const arrRef = useRef({ key: null, value: emptyArrangement() })
   const historyRef = useRef(createHistory())
   const [arrVersion, setArrVersion] = useState(0)
@@ -134,7 +139,7 @@ export default function RangeApp() {
   const queue = useRef([])
   const live = useRef({})
   const demoCancel = useRef(false)
-  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed, arrange }
+  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed, arrange, lite, loading }
 
   const toast = useCallback((text, kind = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -503,7 +508,9 @@ export default function RangeApp() {
         }
         const res = await api.rangeAction(meta.side, actionId, check.target, check.source ? { source: check.source } : {})
         if (res.needs_confirmation) {
-          setPending({ ...res, receivedAt: Date.now() })
+          const p = { ...res, receivedAt: Date.now() }
+          live.current.pending = p
+          setPending(p)
           break
         }
         ingest(res.state, res.events)
@@ -734,9 +741,53 @@ export default function RangeApp() {
   const onMenu = useCallback((what) => {
     if (what === 'session') setDialog('session')
     else if (what === 'help') setDialog('help')
+    else if (what === 'tours') setToursAt((v) => { if (v) return null; const r = document.querySelector('[aria-label="Help and tours"]')?.getBoundingClientRect(); return r ? { position: 'fixed', top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) } : { position: 'fixed', top: 80, right: 12 } })
     else if (what === 'guide') setGuideOpen((v) => !v)
     else if (what === 'screenshot') screenshot()
   }, [screenshot])
+
+  // ---------- tours: the hooks the tour overlay drives the console with ----------
+  tourFns.current = { runAction, startSession, chooseUi, chooseTab, chooseStage, focusOn, confirmPending, setCommand }
+  useEffect(() => {
+    const fx = tourFx.current
+    const world = () => gfx.current?.world
+    const repeat = (fn, ms) => { fn(); if (!reducedMotion) fx.timers.push(setInterval(fn, ms)) }
+    const hooks = {
+      // Loaded: no session yet (the tour starts its own sandbox), or a session whose map is built.
+      ready: () => !live.current.loading && (!live.current.session || Boolean(live.current.lite || world()?.layout)),
+      session: () => live.current.session,
+      network: () => live.current.network,
+      events: () => live.current.events || [],
+      lastSeq: () => { const ev = live.current.events || []; return ev.length ? ev[ev.length - 1].seq : 0 },
+      // The deterministic sandbox every tour starts from: the six-host pack, both sides, a fixed seed.
+      sandbox: () => tourFns.current.startSession('demo-6', 'sandbox', 1337),
+      act: async (id, target, { confirm = false } = {}) => {
+        const sel = target == null ? null : typeof target === 'string' ? { kind: 'host', id: target } : target
+        if (sel) setSelection(sel)
+        live.current.pending = null
+        const ev = await tourFns.current.runAction(id, sel)
+        if (confirm && live.current.pending) await tourFns.current.confirmPending()
+        await sleep(250)
+        return ev
+      },
+      ui: (mode) => tourFns.current.chooseUi(mode),
+      tab: (id) => tourFns.current.chooseTab(id),
+      stage: (id) => tourFns.current.chooseStage(id),
+      select: (id) => setSelection(id ? { kind: 'host', id } : null),
+      command: (id) => tourFns.current.setCommand({ id, n: Date.now() }),
+      focus: (id) => tourFns.current.focusOn(id),
+      pulse: (id) => repeat(() => { const w = world(); const p = w?.nodePosition(id, 0.3); if (p) w.effects.rings(p, { color: 'predicted', count: 2 }) }, 1600),
+      arrow: (a, b) => repeat(() => {
+        const w = world()
+        if (!w?.layout?.nodes[a] || !w.layout.nodes[b]) return
+        w.effects.trail(w.pointsFor({ path: [a, b], links: (live.current.network?.links || []).map((l) => l.id) }), { color: 'predicted', speed: 0.7 })
+      }, 2000),
+      clearScene: () => { fx.timers.forEach(clearInterval); fx.timers = [] },
+      screenPoint: (id) => window.__precogRange?.screenPoint(id) || null,
+    }
+    tourRegistry.setHooks(hooks)
+    return () => { hooks.clearScene(); tourRegistry.clearHooks(hooks) }
+  }, [reducedMotion])
 
   // ---------- keyboard ----------
   useEffect(() => {
@@ -980,6 +1031,7 @@ export default function RangeApp() {
       <SessionDialog open={dialog === 'session'} presets={presets} current={session} onStart={startSession} onClose={() => setDialog(null)}
         onSave={saveSession} onLoad={loadSession} onReset={resetSession} canClose={Boolean(session)} />
       <HelpDialog open={dialog === 'help'} onClose={() => setDialog(null)} />
+      <ToursMenu open={Boolean(toursAt)} style={toursAt || undefined} onClose={() => setToursAt(null)} onHelp={() => setDialog('help')} />
       <div className="sr-only" aria-live="polite">{announce}</div>
     </div>
   )

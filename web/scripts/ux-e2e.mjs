@@ -407,7 +407,7 @@ export async function run() {
     await waitForBackend(proc)
     for (const theme of ['dark', 'light']) {
       const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })
-      await context.addInitScript((t) => { try { localStorage.setItem('precog-color-theme', t) } catch { /* ignore */ } }, theme)
+      await context.addInitScript((t) => { try { localStorage.setItem('precog-color-theme', t); localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'] })) } catch { /* ignore */ } }, theme)
       const page = await context.newPage()
       page.on('pageerror', (e) => errors.push(`${theme}: ${e.message}`))
       page.on('console', (m) => { if (m.type() === 'error' && !/service worker|favicon/i.test(m.text())) errors.push(`${theme}: ${m.text().slice(0, 200)}`) })

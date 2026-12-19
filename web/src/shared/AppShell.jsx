@@ -8,6 +8,7 @@ import { ThemeToggle, useTheme } from './theme-context.jsx'
 import ThemeLogo from './ThemeLogo.jsx'
 import { api, apiGet } from './api.js'
 import GuidedTour from './GuidedTour.jsx'
+import TourLayer from './tour/TourLayer.jsx'
 import './app-shell.css'
 
 export function CommandPalette({ open, onClose }) {
@@ -467,6 +468,7 @@ export default function AppShell({ children }) {
         {workspaceMessage && <p className="workspace-switch-message" role="status">{workspaceMessage}</p>}
         <div className="app-shell-content">{children}</div>
         <GuidedTour />
+        <TourLayer />
       </div>
       <nav className="mobile-bottom-nav" aria-label="Primary mobile navigation">
         <NavLink to="/console" end className={({ isActive }) => `mobile-bottom-link${isActive ? ' is-active' : ''}`}><Icon name="activity" /><span>Console</span></NavLink>

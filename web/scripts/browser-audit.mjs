@@ -270,6 +270,8 @@ async function runMode(browser, mode, port, dbDir, errors) {
     health = await waitForBackend(base, processInfo)
     if (health.data_mode !== mode) throw new Error(`Expected ${mode} mode; health reported ${health.data_mode}`)
     context = await browser.newContext({ serviceWorkers: 'block' })
+    // The first-visit tour is covered by tours-e2e; here it would sit over the pages being audited.
+    await context.addInitScript(() => { try { localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'] })) } catch { /* ignore */ } })
     const page = await context.newPage()
     capturePageErrors(page, mode, errors)
 

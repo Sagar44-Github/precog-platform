@@ -1,0 +1,60 @@
+/* Tour overlay: tokens only, so it follows the light and dark themes. */
+.tour-layer { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.tour-spot {
+  position: fixed; border-radius: var(--radius-m); outline: 2px solid var(--accent); outline-offset: 0;
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--text) 32%, transparent);
+  transition: left 180ms ease, top 180ms ease, width 180ms ease, height 180ms ease;
+}
+.tour-dim { position: fixed; inset: 0; background: color-mix(in srgb, var(--text) 26%, transparent); }
+.tour-pop {
+  position: fixed; width: min(360px, calc(100vw - 24px)); padding: 14px 16px 12px; pointer-events: auto;
+  border: 1px solid var(--border-strong); border-top: 3px solid var(--accent); border-radius: var(--radius-m);
+  background: var(--surface-raised); color: var(--text); font-family: var(--font-ui);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 22%, transparent);
+  transition: top 180ms ease, left 180ms ease;
+}
+.tour-eyebrow { margin: 0 0 6px; color: var(--text-muted); font: 600 10px var(--font-mono); letter-spacing: 0.1em; }
+.tour-bar { height: 3px; margin-bottom: 10px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.tour-bar span { display: block; height: 100%; background: var(--accent); transition: width 180ms ease; }
+.tour-pop h2 { margin: 0 0 6px; font-size: 16px; letter-spacing: -0.01em; outline: none; }
+.tour-pop h2:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.tour-pop p { margin: 0 0 8px; color: var(--text); font-size: 13px; line-height: 1.5; }
+.tour-pop .tour-note { color: var(--text-muted); font-style: italic; font-size: 12px; }
+.tour-status { padding: 5px 8px; border-left: 3px solid var(--border-strong); background: var(--surface); font-size: 12px; }
+.tour-pop .tour-status.is-done { border-left-color: var(--accent); }
+.tour-actions { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.tour-fill { flex: 1; }
+.tour-actions button {
+  min-height: 32px; padding: 0 11px; border: 1px solid var(--border); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text); font: 600 12px var(--font-ui); cursor: pointer;
+}
+.tour-actions button:disabled { opacity: 0.45; cursor: default; }
+.tour-actions button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.tour-actions .tour-next { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.tour-actions .tour-skip { border-color: transparent; background: transparent; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; }
+.tour-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Presenter mode: larger text for a projector. */
+.tour-layer.is-presenter .tour-pop { width: min(460px, calc(100vw - 24px)); }
+.tour-layer.is-presenter .tour-pop h2 { font-size: 21px; }
+.tour-layer.is-presenter .tour-pop p { font-size: 16px; }
+/* While a tour runs, first-visit notes stay out of the way. */
+html[data-tour='on'] .rng-hint { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot, .tour-pop, .tour-bar span { transition: none; }
+}
+
+/* Help and tours menu */
+.tour-menu {
+  position: absolute; z-index: 30; width: 320px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-m);
+  background: var(--surface-raised); color: var(--text); font-family: var(--font-ui); box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.tour-menu h2 { margin: 0 0 2px; font-size: 14px; }
+.tour-menu > p { margin: 0 0 8px; color: var(--text-muted); font-size: 12px; }
+.tour-menu ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.tour-menu li { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 6px; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+.tour-menu li b { font-size: 13px; }
+.tour-menu li small { display: block; color: var(--text-muted); font-size: 11px; line-height: 1.3; }
+.tour-menu .tour-check { color: var(--accent); font-weight: 700; text-align: center; }
+.tour-menu button { min-height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--text); font: 600 12px var(--font-ui); cursor: pointer; }
+.tour-menu button:focus-visible, .tour-menu input:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.tour-menu .tour-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; }

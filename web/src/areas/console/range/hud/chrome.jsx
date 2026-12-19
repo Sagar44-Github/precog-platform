@@ -128,7 +128,7 @@ export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality,
         <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('session')} aria-label="Session menu" title="New session, save, load, reset"><Glyph name="layers" size={14} /></button>
         {advanced ? <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('screenshot')} aria-label="Screenshot" title="Save a PNG of the 3D view (P)" disabled={lite}><Glyph name="camera" size={14} /></button> : null}
         <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('guide')} aria-label="Guided demo" title="Guided demo"><Glyph name="guide" size={14} /></button>
-        <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('help')} aria-label="Help and shortcuts" title="Help and shortcuts (?)"><Glyph name="help" size={14} /></button>
+        <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('tours')} aria-label="Help and tours" aria-haspopup="dialog" title="Tours, presenter mode and shortcuts (? opens the shortcuts)"><Glyph name="help" size={14} /></button>
       </div>
     </nav>
   )
