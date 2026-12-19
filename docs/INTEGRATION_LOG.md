@@ -120,6 +120,7 @@ graph's `3766c4a`), viz `78f674b`.
 | A2 – merge origin/detect (no conflicts) | `202349f` merged | pytest: 3 pack-staleness failures (see decision 2) |
 | A2 – rebuild demo-6 from the merged sources | `3bcaabe` | pytest 914 passed, 1 skipped; contracts 78 OK; web 1 + 332 |
 | A3 – merge origin/viz (Pillow==11.0.0 in viz/requirements.txt; already installed) | `ef96790` | pytest 914 passed, 1 skipped; contracts 78 OK; web 1 + 332 |
+| B – real tap fields (per event kind, fingerprint from the opened event), REAL/DECOY badges, live tap fields in Crypto Lab and Stego Lab, Crypto Lab sends key material only as fingerprints, DETECT impossible-entropy guard, session-key leak test | `1ed1370` | pytest 918 passed, 1 skipped; contracts 78 OK; web 1 + 335; build OK |
 
 Step A decisions:
 
