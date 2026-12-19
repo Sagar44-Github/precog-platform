@@ -91,3 +91,10 @@ git reset --hard backup-console-best-2026-12-19
 | 4 – Security checks panel (replay 401, audit tamper on a temporary copy) | `16e42a6` | pytest 899 passed, 1 skipped; web 1 + 290 passed; build OK |
 | 5 – results export rows, feed/state test, api helper test, restart message by role, Pillow pin | `69af59e` | pytest 902 passed, 1 skipped; contracts 78 OK; web 1 + 291 passed |
 | 6 – LAB_API endpoint list, contracts README, `docs/PART1_REPORT.md`, rebuilt `web_dist` | `46b4373` | pytest 902 passed, 1 skipped; contracts 78 OK; web 1 + 291 passed; build OK |
+
+## UX pass checkpoints (`lead-core-ux`)
+
+Branch made from `lead-core-work` at `a0ed916`; safety tag `backup-before-ux-pass-2026-12-19`.
+
+| Step | Commit | Tests |
+|---|---|---|

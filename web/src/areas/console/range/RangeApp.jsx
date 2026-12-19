@@ -264,6 +264,8 @@ export default function RangeApp() {
       },
       hosts: () => Object.keys(world.layout?.nodes || {}),
       stage: () => ({ crypto: crypto.group.visible, stego: stego.group.visible, cryptoStep: crypto.index }),
+      // Headless diagnostics only (docs/ux/ROOT_CAUSES.md experiments): the live engine and world objects.
+      internals: () => ({ engine, world, rig, THREE_REVISION: engine.renderer?.info ? 'ok' : null }),
     }
     gfx.current = g
     setThree(g)
