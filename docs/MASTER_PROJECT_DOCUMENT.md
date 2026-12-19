@@ -23123,6 +23123,25 @@ The full state is small at demo scale (6 hosts), so sending the whole state on a
 | POST | `/api/x/replay/restart` | Restart | Replay status |
 | POST | `/api/x/push/register` | Register a phone's push token | Small status object |
 
+Part 2 (`lead-core-merge`, 2026-12-19) changes and the routes added since this table was first written:
+
+| Method | Path | Purpose | Response contract |
+|---|---|---|---|
+| POST | `/api/x/containment/propose` | Propose `mode` `shadow`, `cut` or `contain` (target host, forecast id). Contain on a shadowed host is refused with 409 `shadowed` (use Cut) | Containment action with `confirm_token`, absolute `expires_at`, `server_time` |
+| POST | `/api/x/containment/confirm` | Confirm once with the signed token before `expires_at`; a used or expired token is refused (401) | Containment action plus `server_time` |
+| POST | `/api/x/containment/cancel` | Cancel a pending action; an action already gone answers 404 or 409 `not_pending` | Containment action plus `server_time` |
+| GET | `/api/x/session` | Current session; while a shadowed engagement runs it includes the channel's live `engagement` numbers | Session record |
+| GET | `/api/x/channel/feed?since=N` | Channel events after id N (ids restart at `ch-000001` when a replay starts) | `{events: [channel_event], last_id}` |
+| GET | `/api/x/channel/status` | Channel state, route and engagement telemetry | Channel status |
+| GET | `/api/x/channel/trace/{event_id}` | Wire frame (nonce, AAD, ciphertext, tag, length, key fingerprint) and tap-decrypted plaintext of one event; fields the tap did not record are `null` | Channel trace |
+| POST | `/api/x/channel/tamper` | Flip one bit of a copy of a frame and show the GCM tag rejecting it | Tamper result |
+| POST | `/api/x/channel/honeytoken/trace` | Recover and verify the HMAC honeytoken in an exfiltrated PNG | Honeytoken trace |
+| GET | `/api/x/audit`, `/api/x/audit/verify` | Audit page; verify the hash chain | Audit page; `{ok, entries, broken_index}` |
+| POST | `/api/x/security/replay-check` | Send a used confirmation again (must be refused; no state changes) | Security check result |
+| POST | `/api/x/security/audit-tamper-check` | Edit a temporary copy of the audit log and verify it (must break); the real log is untouched | Security check result |
+| GET/POST | `/api/x/containment/governance…`, `/api/x/containment/playbooks…` | Response governance and playbooks (`docs/RESPONSE_GOVERNANCE.md`) | Approval records, playbooks |
+| GET/POST | `/api/x/lab/crypto/…`, `/api/x/lab/stego/…`, `/api/x/range/…` | Crypto Lab, Stego Lab and the 3D cyber range (`docs/LAB_API.md`) | `lab_*`, `range_*`, `results_table` |
+
 All add-on endpoints except `health` and `login` return a JSON **401** error when not logged in, which the clients can handle cleanly.
 
 ### 11.2 NIDS's Own Endpoints (unchanged)

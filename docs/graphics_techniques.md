@@ -139,6 +139,39 @@ Post-processing can be switched off in the Graphics tab to compare.
 preset (3 s cooldown) and tells the user. It never raises the level on its own. The rule is a pure function
 (`stepAutoQuality`) with unit tests.
 
+### Measured (Part 2 step F, 2026-12-19)
+
+`node web/scripts/perf-presets.mjs` (after `npm run build`): one fresh backend, each preset created through the
+range API (Sandbox, seed 1337), `/app/console?quality=…&autoquality=0` at 1440 × 900, device pixel ratio 1, dark theme.
+After 4 s to settle it reads the engine's own counters (`window.__precogRange.stats()`: the last 120 frames and
+three.js `renderer.info`) four times over 6 s; FPS and the average frame time are the mean of those reads, p95 is the
+worst read. Renderer: headless Chromium on Intel(R) Iris(R) Xe Graphics (ANGLE, Direct3D 11), not software rendering.
+Raw output: `web/e2e-artifacts/perf/perf.json` and a screenshot per row.
+
+| Preset | Hosts | Links | Quality | FPS (avg) | Frame time avg / p95 (ms) | Draw calls | Triangles |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| demo-6 | 6 | 14 | Medium | 60.0 | 16.67 / 16.80 | 74 | 20,124 |
+| demo-6 | 6 | 14 | High | 57.8 | 17.29 / 33.30 | 221 | 73,255 |
+| office-40 | 40 | 49 | Medium | 60.0 | 16.67 / 16.80 | 105 | 63,110 |
+| office-40 | 40 | 49 | High | 57.7 | 17.33 / 33.30 | 325 | 226,959 |
+| enterprise-120 | 120 | 129 | Medium | 60.0 | 16.67 / 16.80 | 117 | 168,708 |
+| enterprise-120 | 120 | 129 | High | 52.8 | 18.99 / 33.40 | 365 | 604,223 |
+| datacenter-150 | 150 | 159 | Medium | 60.0 | 16.67 / 16.80 | 114 | 212,928 |
+| datacenter-150 | 150 | 159 | High | 52.1 | 19.24 / 33.40 | 355 | 756,423 |
+
+- Chromium drives `requestAnimationFrame` at the display's 60 Hz, so 60.0 FPS / 16.67 ms means "at least 60 FPS":
+  Medium is capped by vsync on all four presets and its real headroom is not measured here.
+- Draw calls barely grow with the network (Medium: 74 → 117 from 6 to 120 hosts) because hosts, links and particles
+  are instanced; the triangle count grows with the host count instead. High adds shadows, SSAO and reflections
+  (about 3 × the draw calls) and falls to about 52 FPS on 120–150 hosts on this integrated GPU, which is why the
+  demo script recommends Medium on integrated graphics. A p95 of about 33 ms on High means some frames miss one
+  vsync; auto-downgrade was off for the measurement, so nothing was lowered.
+
+Bundle (`web/dist`, Vite production build): 54 JS/CSS files, JS 2,842 KiB (827 KiB gzip), CSS
+289 KiB (62 KiB gzip), 4,334 KiB on disk with images and fonts. The first load (the entry
+script and stylesheet named in `index.html`) is 293 KiB (87 KiB gzip); three.js and the 3D
+scenes are lazy chunks loaded with the console. Largest chunks: `Scene3D` 806 KiB (234 KiB gzip), `three.module` 593 KiB (150 KiB gzip), `console` 268 KiB (81 KiB gzip), `index` 243 KiB (77 KiB gzip).
+
 ## 10. Interaction
 
 Ray-cast picking (instanced meshes report `instanceId`). Hosts win over the link lines and district floors

@@ -21,6 +21,7 @@
     "e2e:demo": "node scripts/demo-e2e.mjs",
     "e2e:actions": "node scripts/actions-e2e.mjs",
     "e2e:rehearsal": "node scripts/golden-rehearsal.mjs",
+    "perf:presets": "node scripts/perf-presets.mjs",
     "release:check": "node scripts/release-check.mjs"
   },
   "dependencies": {

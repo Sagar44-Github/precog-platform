@@ -27,12 +27,12 @@ Each role builds and tests against these files, so nobody waits for anybody.
 | `security_event` | A detection explained in plain English | DETECT | everyone |
 | `graph_snapshot` | The live attack graph | GRAPH | web apps, Precog |
 | `forecast` | Precog's Top-3 next targets | LEAD-CORE (Precog) | web apps |
-| `containment_action` | A proposed or executed containment | VIZ | web apps |
+| `containment_action` | A proposed or executed containment. `mode` is `shadow`, `cut` or `contain`; a pending action carries an absolute `expires_at` (one `CONTAINMENT_CONFIRM_SECONDS`, default 60, for the token, the timer and the UI) and replies add `server_time` so clients can count down without trusting their own clock | VIZ | web apps |
 | `reeval_result` | What happened after containing | VIZ | web apps |
 | `audit_entry` | One audit-log line | DETECT, VIZ, LEAD-CORE | log file |
 | `replay_status` | Where the replay is | GRAPH | web apps |
 | `session_metrics` | Live accuracy numbers | LEAD-CORE | web apps, charts |
-| `session_record` | One whole session | LEAD-CORE | history screen |
+| `session_record` | One whole session. `engagement` (`shadow_started_at`, `commands_after_shadow`, `engagement_seconds`, `honeytokens_taken`) is saved when the replay finishes; `GET /api/x/session` also reports the channel's live numbers while a shadowed engagement runs | LEAD-CORE | history screen |
 | `detection_report` | Offline CICIDS2017 results | DETECT | web apps |
 | `world_state` | What a polling client receives | LEAD-CORE | web apps |
 | `channel_event` | One event on a real or decoy encrypted channel. Optional display-safe fields from tap.py: `cipher_suite`, `key_fingerprint` (opened events; first 8 bytes of SHA-256(key), never the key), `nonce_hex`, `aad`, `cipher_preview`, `ciphertext_length`; `route` also accepts `REAL`/`DECOY` | GRAPH | DETECT, web apps |
@@ -57,7 +57,7 @@ Phase 2 of `console-best` adds the lab and cyber-range contracts (endpoint list:
 
 | Contract | What it describes |
 |---|---|
-| `lab_crypto_trace` | One real X25519 + HKDF + AES-256-GCM encryption with a full round-by-round trace verified against the library |
+| `lab_crypto_trace` | One real X25519 + HKDF + AES-256-GCM encryption with a full round-by-round trace verified against the library. Key material appears only as 16-hex fingerprints (`round_key_fingerprints`, `round_key_fingerprint`); the schema rejects a `key` field |
 | `lab_stego_embed` | One real LSB-1 embed with PNGs, capacity, MSE/PSNR/SSIM, bit-planes, histograms and chi-square detection |
 | `range_session` | Cyber-range world state: hosts, links, Precog forecast, scores, hash-chained events, network |
 | `range_action_result` | Result of one attacker/defender action, or a confirmation request |

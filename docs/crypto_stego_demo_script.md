@@ -1,58 +1,67 @@
-# Crypto and Stego demo script (3D cyber range)
+# Crypto, stego and Shadow/Cut demo script (5 minutes)
 
-A 6–8 minute walkthrough for a viva or a review. Everything shown is a labelled **SIMULATION**: nothing
-leaves the machine. Every number on screen is computed by the backend from real code. Nothing is typed into
-the page or replayed from a recording.
+A guided 5-minute demo for a viva or a review, with the exact clicks and the values you should see. Everything shown
+is a labelled **SIMULATION**: the "attacker" is a scripted replay and nothing leaves the machine. Every number on
+screen comes from the backend's real code (X25519 + HKDF-SHA256 + AES-256-GCM in `graph/graph_channel/crypto.py`,
+LSB-1 in `graph/graph_channel/lsb.py`, the DETECT detector in `detect/detect_events/`, the hash-chained audit log).
+The same path runs headless in `web/scripts/demo-e2e.mjs` (83/83 checks, both themes), and the values below are
+the ones that run recorded.
 
-- Crypto: `graph/graph_channel/crypto.py` (X25519, HKDF-SHA256, AES-256-GCM), traced by
-  `lead-core/backend/addons/lab/aes_trace.py`, checked against the `cryptography` library.
-- Stego: `graph/graph_channel/lsb.py` (LSB-1 with a `PCL1` header). Detection uses
-  `detect/detect_events/stego.py` (pairs-of-values chi-square).
-- API: `docs/LAB_API.md`. Contracts: `contracts/schemas/lab_*.schema.json`.
-
-## 0. Setup (before the audience arrives)
+## 0. Setup (2 minutes, before the audience arrives)
 
 ```powershell
 cd web; npm run build; cd ..
-.venv\Scripts\python.exe lead-core\backend\run_app.py
+$env:DATA_MODE = 'live'; .venv\Scripts\python.exe lead-core\backend\run_app.py
 ```
 
-Open `http://127.0.0.1:5000/app/console`, sign in, and pick **Demo network (6 hosts)** in **Sandbox** mode.
-Switch the console view bar from **Simple** to **Advanced**: the demo uses the full tool strip and the Crypto and
-Stego tabs. (Simple is the default for first-time users: a goal banner, a few suggested actions, fewer controls.)
-Use the **High** quality preset on a laptop GPU (Medium on integrated graphics).
+Open `http://127.0.0.1:5000/app/console-classic` (**Replay console** in the sidebar) and sign in as `admin`. A fresh
+server makes the values below exact (session `ses-000001`, 13 audit entries at the end). On a reused server the
+session number and the entry count are higher; everything else is the same. If the welcome tour opens, press
+**Esc**. Close other tabs that poll the same server.
 
-- **First visit.** The 30-second Welcome tour starts by itself. Press **Skip tour** or **Esc** before the
-  audience arrives. To show it again, or to reset for the next audience: **(?)** → **Reset tour progress**.
-- **Hands-free opening (optional).** **(?)** → tick **Presenter mode** → **Start** the **Red team** tour. It plays
-  all nine attacker actions in a fixed-seed sandbox and ends in the Crypto Lab and the Stego Lab, every step
-  labelled as a simulation, with larger text for a projector. **Esc** stops it at any step; **Back** goes back.
-- **Camera.** Drag pans, right-drag (or Alt+drag) rotates, the wheel zooms towards the cursor, WASD/arrows pan.
-  **Fit view**, **Top-down** and **Reset camera** sit in the bottom-right corner, with the minimap toggle.
-- **Layout.** If the map is cluttered, **Arrange layout** (bottom-right) lets you drag hosts and districts; it
-  changes only the picture, never the simulation, and **Reset layout** puts everything back.
+## The 5 minutes
 
-## 1. The city (30 s)
+| Time | Step | Click | What you should see |
+| --- | --- | --- | --- |
+| 0:00 | 1. Start and handshake | Replay control: **Scenario** → `golden-path-shadow`, **Speed** → `2×`, **Start ▶**. In the right panel open **Channel feed**. | Feed head "Live · real host route" with a **REAL** badge. **Channel handshake**: cipher suite `X25519-HKDF-SHA256-AES-256-GCM`, key fingerprint = 16 hex characters (first 8 bytes of SHA-256 of the session key; it changes every run), session `ses-000001`. Feed items: Channel opened, then `whoami` and `ls /srv/app`, each with **REAL**. |
+| 0:40 | 2. A real packet | On the `whoami` item: **Inspect encrypted packet**. | **Wire frame** (REAL): Nonce `000000010000000000000001` (direction 1 ‖ sequence 1), AAD, ciphertext preview, GCM tag, length, the same key fingerprint as the handshake. **Tap-decrypted plaintext**: `{"text": "whoami", "type": "command"}`. The word `whoami` does not appear anywhere in the wire frame. Optional: **Tamper one bit** → "Rejected: …" (the GCM tag check fails). |
+| 1:20 | 3. Shadow | The replay stops at "Waiting for your decision". **Next likely targets**: Web Server B about 45 %, File Server about 39 %, Workstation B about 16 %. Click **Shadow Web Server B** → dialog → **Confirm shadow** (within the 60 s countdown). | Toast "Shadow redirection active". On the map Web Server B becomes a **wireframe cube** (shadowed). The feed adds "Shadowed to decoy"; its head turns to "Live · redirected to decoy" with **DECOY**. Session id still `ses-000001`, still one "Channel opened": the attacker never reconnects. |
+| 2:00 | 4. Three decoy commands | Watch the feed and the **Deception engagement** panel. | `cat db_config.env`, `download payroll.png`, `download org-chart.png`, `download telemetry.bin`, each with **◈ DECOY**. Timer "Attacker engaged for 00:0x", counting up every second, **LIVE**. "Commands after shadow" climbs to **4**, "Honeytokens taken" to **1 (payroll.png)**. |
+| 2:40 | 5. Stego exfil and honeytoken | On the `payroll.png` exfil item: **Honeytoken trace**. Then the rail: **Events**. | Honeytoken trace: the HMAC-signed token recovered from the exfiltrated PNG, "✓ valid", **Recovered session `ses-000001`**: the stolen file names the session it was served to. Events: a **T1027.003** alert (LSB steganography in `org-chart.png`, source `nids_detector`) and **T1048** (high-entropy `telemetry.bin`). Back to **Network**. |
+| 3:20 | 6. Cut | At the second decision: **Cut channel on Web Server B** → **Confirm cut**. | Toast "Channel cut and contained". Feed ends with "Channel cut". Web Server B becomes a **solid cube** (contained). The next attempt from Workstation A is reported as **blocked**. **Latest forecast outcome**: **Hit · Decoy** (the predicted move happened and landed on the decoy). Engagement panel: **CHANNEL CUT**, 4 commands, 1 honeytoken. |
+| 4:00 | 7. Audit green, then red | Rail: **Metrics** → **Audit integrity** → **Verify**. Then **Security checks** → **Tamper a copy of the audit log**, then **Replay a used confirmation**. | "✓ Audit chain verified · 13 entries intact." Tamper: "✗ Temporary copy, line 6 edited: chain broken at entry 6 of 13." and "✓ Real audit log: intact (13 entries)." Replay: "✓ First use of token …: accepted (HTTP 200)", "✓ Same token again: HTTP 401 bad_signature: This confirmation was already used.", "No containment state changed." **Verify** again: still green, 13 entries. |
+| 4:40 | Close | Sidebar **Live console** → **Results** tab → **CSV**. | A CSV of every measured number, each row naming the code that produced it. "Every step was a scripted simulation; every number came from the real code." |
 
-> "This is a digital twin of a small office network, generated from a seed. Each district is a network zone.
-> Red is what happened, violet is what Precog predicts, teal is what the defender did."
+Spare time, or questions about the cryptography: the appendix below shows the Crypto Lab and the Stego Lab
+(Encrypt & trace → **verified against library**; **Decrypt** → "Tag verified, then decrypted: `exfil: payroll.csv
+— beacon 7`"; **Flip & send** → "Rejected"; Stego **Embed** → **Extract** → "Extracted · matches the original";
+**Wrong key** → "Rejected at authenticate (wrong passphrase)").
 
-- Right-click **Workstation A** (click without dragging; a right-drag rotates) → the action ring → **Initial access**. A red light trail runs in from the
-  internet globe. If the break-in works, a breach crystal and heat haze appear over the host.
-- Precog's violet cones fan out from the foothold with % labels. Those labels are the model's
-  probabilities, and the Forecast tab lists the same numbers.
+## Two honest limits (say them; they are also in the paper)
 
-## 2. Encrypted command-and-control (1 min)
+1. **The session key is assumed recovered from the compromised host.** The tap can show the decrypted plaintext only
+   because the simulation gives it the channel's session key, as if an analyst had pulled it from the compromised
+   workstation's memory. Nothing here breaks AES-256-GCM or X25519; without the key the tap would see only the wire
+   frame (nonce, AAD, ciphertext, tag). The key itself is never shown, logged or sent: only its fingerprint.
+2. **The honeytoken survives lossless PNG copies, not lossy JPEG recompression.** It is carried in the
+   least-significant bits of the image. A byte-exact copy or a lossless re-save keeps it, so the trace still proves
+   the theft. JPEG recompression rewrites those bits, and the token is lost.
 
-- With the attacker's host selected, press **8** (Encrypted C2). Gold lock-shaped particles fly to the
-  internet. That packet is a real AES-256-GCM ciphertext. The timeline entry carries its size and nonce.
-- Press **Shift+I** (Inspect traffic) on the same host, then **8** again. The inspector flips one bit in
-  transit: the packet dissolves into red shards and the receiver rejects it, because the GCM tag no longer
-  verifies.
+## If something goes wrong
 
-> "We did not program 'tampered packets fail'. The receiver runs the real decrypt, and it throws `InvalidTag`."
+- A decision dialog expired (countdown at 0): the request is cancelled and the replay carries on without that
+  decision. Use **Restart replay ↺** and do the step again.
+- "Connection lost: showing old data" banner: the server stopped answering. It clears by itself when the server is
+  back; the decisions already confirmed are kept.
+- A second decision is refused with "one pending request at a time": confirm or cancel the open dialog first.
 
-## 3. Crypto Lab (2–3 min)
+## Appendix A: the Labs in depth (3D cyber range, optional)
+
+Open **Live console**, pick **Demo network (6 hosts)** in **Sandbox**, switch **Simple** → **Advanced**, then the
+**Crypto Lab** or **Stego Lab** in the view bar. Use the **Medium** quality preset on integrated graphics and **High** on a
+discrete GPU (measured frame rates: `docs/graphics_techniques.md` §9).
+
+### A.1 Crypto Lab in depth
 
 Click **Crypto Lab** in the console view bar. The camera flies up to the cipher engine.
 
@@ -81,7 +90,7 @@ Click **Crypto Lab** in the console view bar. The camera flies up to the cipher 
 7. **Benchmark.** 40 runs per size from 16 B to 64 KiB give the mean ± standard deviation and the
    throughput, exportable as CSV or JSON. Ciphertext entropy approaches 8 bits/byte as messages grow.
 
-## 4. Stego Lab (2 min)
+### A.2 Stego Lab in depth
 
 Click **Stego Lab**.
 
@@ -99,7 +108,7 @@ Click **Stego Lab**.
    header and the bytes, but AES-GCM authentication fails, and the particles shatter.
 6. **Over capacity.** The server refuses, and the panel shows the bits needed against the bits available.
 
-## 5. Results (30 s)
+### A.3 Results
 
 Open the **Results** tab. Every measured number from this session is there: crypto timings and avalanche,
 stego metrics, DETECT verdicts, Precog precision@1, ECE and the game score. Each row names the code that
@@ -116,3 +125,7 @@ produced it. Export as **CSV**, **JSON** or **LaTeX** for the report.
   shows where. At low use it is statistically close to the cover.
 - **"Is this attacking anything?"** No. The network, hosts, weaknesses (`DEMO-xxxx` identifiers) and traffic
   are generated. The SIMULATION badge stays on screen the whole time.
+- **"Can the tap decrypt any traffic?"** Only this channel's, and only because the simulation hands it the session
+  key (limit 1 above). The key is shown only as a 16-hex fingerprint.
+- **"Does the honeytoken survive if they convert the image?"** A lossless copy, yes. JPEG recompression, no
+  (limit 2 above).

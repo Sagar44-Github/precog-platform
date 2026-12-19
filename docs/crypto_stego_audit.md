@@ -62,8 +62,9 @@ direction word.
 - A frame that fails authentication is counted in `Tap.failures` and not recorded.
 - `entropy`: Shannon entropy (bits/byte) of the decrypted **text** for commands and replies, and of the
   **file bytes** for exfil events. It is not the entropy of the ciphertext.
-- Not present yet (GRAPH is adding them): `cipher_suite`, `key_fingerprint` (opened events), `nonce_hex`, `aad`,
-  `cipher_preview`, `ciphertext_length`. The `opened` event is a text-only system event today.
+- Since the Part 2 merge also: `cipher_suite` (`X25519-HKDF-SHA256-AES-256-GCM`), `nonce_hex`, `aad`, `cipher_preview`
+  (first 24 bytes) and `ciphertext_length` on wire frames, and `key_fingerprint` on the `opened` event (see the
+  step B note at the top).
 - For exfil events the decoded file bytes are passed to DETECT's `process_channel_event` handler.
 
 ### 1.5 Shadow, cut and telemetry (`__init__.py`, `telemetry.py`)
@@ -124,7 +125,19 @@ Correction: the summary says "a Pillow LSB stego image with an HMAC honeytoken".
   library.
 - `lab/stego_lab.py` uses `graph_channel.lsb` and `detect_events.stego`; MSE, PSNR and SSIM are computed there.
 
-## 6. What is not in the code
+## 6. Limits for the paper (Part 2 step F)
+
+1. **The session key is assumed recovered from the compromised host.** The tap decrypts the channel because the
+   router hands it the session key (`key_provider`), standing in for an analyst who pulled the key from the
+   compromised workstation's memory. The demo does not break X25519 or AES-256-GCM: without that key the tap would
+   see only the wire frame (nonce, AAD, ciphertext, tag, length). The key is never shown, logged or sent; only its
+   fingerprint is (`test_the_session_key_never_leaves_the_server`).
+2. **The honeytoken survives lossless PNG, not lossy JPEG recompression.** The tag sits in the least-significant
+   bits of `payroll.png` (`lsb.embed`). A byte-exact copy or a lossless PNG re-save keeps every bit, so
+   `honeytoken.trace` still returns the session id. JPEG recompression quantises the pixel values and rewrites those
+   bits, so the tag (and its HMAC) no longer verifies and `trace` returns `None`.
+
+## 7. What is not in the code
 - No RSA, no TLS, no certificate handling, no password hashing in the channel.
 - No key ever leaves the server: the channel key lives in the router and tap, the confirmation key in the signer,
   the honeytoken key in the signer object.
