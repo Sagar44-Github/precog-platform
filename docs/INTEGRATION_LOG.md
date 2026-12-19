@@ -98,3 +98,4 @@ Branch made from `lead-core-work` at `a0ed916`; safety tag `backup-before-ux-pas
 
 | Step | Commit | Tests |
 |---|---|---|
+| 0 – baseline screenshots, metrics, `docs/ux/ROOT_CAUSES.md` | `406ca37` | pytest 902 passed, 1 skipped; web 1 + 291 passed; build OK |
