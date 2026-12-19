@@ -123,6 +123,7 @@ graph's `3766c4a`), viz `78f674b`.
 | B – real tap fields (per event kind, fingerprint from the opened event), REAL/DECOY badges, live tap fields in Crypto Lab and Stego Lab, Crypto Lab sends key material only as fingerprints, DETECT impossible-entropy guard, session-key leak test | `1ed1370` | pytest 918 passed, 1 skipped; contracts 78 OK; web 1 + 335; build OK |
 | C – containment: awaited cancel and backend cancel on automatic resets, one CONTAINMENT_CONFIRM_SECONDS for token/timer/UI with absolute `expires_at` + `server_time`, restored actions keep their remaining time, global pending lock with tooltip, Contain on a shadowed host refused (409 `shadowed`) | `82b852a` | pytest 926 passed, 1 skipped; contracts 78 OK; web 1 + 348; `scripts/containment-e2e.mjs` 17/17 twice |
 | D – release bundle: npm ci, npm test, npm run build, `deploy/build_web_bundle.py` (124 files; first attempt failed transiently in the script's own build, rerun passed); `scripts/release-check.mjs` on a DATA_MODE=live backend serving the bundle | `d72cb6a` | web 1 + 348; /app/ and /api/x/health 200; served entry = bundle entry; light and dark 3D + classic consoles, canvas non-blank, 0 console errors: 16/16 |
+| E – headless e2e: `scripts/demo-e2e.mjs` (7-step Shadow/Cut demo on a fresh DATA_MODE=live server, replay rejection, results export, stale banners), `scripts/actions-e2e.mjs` (all 17 range actions), Decrypt and Extract added to range-e2e, tour texts updated; live engagement numbers in `/api/x/session`; DETECT audit under `config.data_dir`; golden_path.py run matching by channel session; `scripts/golden-rehearsal.mjs` | `416c35c` | pytest 928 passed, 1 skipped; contracts 78 OK; web 1 + 348; demo 83/83, actions 43/43, range 22/22, tours 32/32, ux 48/48 (dark and light, 0 console errors); golden_path.py on a fresh live server with temporary db/data/audit: 5 of 5 consecutive runs PASS, twice |
 
 Step A decisions:
 
@@ -165,3 +166,25 @@ Step C decisions:
    for each step that needs an open forecast. This is existing GRAPH behaviour, not changed here.
 5. The Contain-on-shadowed refusal moved into the containment service, so the playbook and governance paths (which
    call it without a mode) are covered too. Two VIZ tests that expected the old behaviour were updated.
+
+Step E decisions:
+
+1. The engagement timer showed "Attacker engaged for 00:00" with no command count during the engagement: GRAPH copies
+   the channel telemetry into the session only when the replay finishes. `GET /api/x/session` now adds the channel's
+   own live numbers (`shadow_started_at`, `commands_after_shadow`, `engagement_seconds`, `honeytokens_taken`) while a
+   shadowed engagement is still running and the session has none; nothing is invented when there is no channel.
+2. DETECT wrote its audit log to the fixed path `lead-core/backend/data/audit/audit.jsonl`, ignoring `PRECOG_DATA_DIR`.
+   The test suite (whose conftest points that variable at a temporary folder) therefore wrote to, and one test
+   deleted, the real audit file. It now uses `config.data_dir`, whose default is the same ignored folder, so a normal
+   server is unchanged and test servers keep their audit log in their own folder.
+3. Every replay start resets the world (channel feed and alerts cleared, channel event IDs restart at `ch-000001`).
+   `golden_path.py` took a cursor from the previous run's feed, so runs 2–5 of `--repeat 5` failed the two persisted
+   detector alert checks (run 1 passed). It now takes the current run's events by channel session; the alert must
+   still come from `nids_detector` and name one of those events.
+4. The 2D plan is used to pick targets for the action run because labels and forecast percentages can cover a
+   neighbouring host in the 3D view; the click goes to the element itself and the selection is checked first.
+5. `range-e2e.mjs` deleted all of `web/e2e-artifacts/` at start; it now clears only its own screenshots, video and
+   report. Artifacts (gitignored): `web/e2e-artifacts/{demo,actions,tours,ux,screenshots,video,rehearsal}/`.
+6. Reviewed: demo steps 1–7 in both themes, the action run (2D and 3D), the updated tour steps (Crypto Lab, packet
+   inspector, Security checks now opening the Metrics view). A full range-e2e run alongside two other suites once
+   missed the 20 s load toast; run on its own it passes 22/22.
