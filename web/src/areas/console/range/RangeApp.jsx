@@ -224,6 +224,7 @@ export default function RangeApp() {
       onContext: (item, event) => handlers.current.context?.(item, event),
       onDouble: (item) => handlers.current.double?.(item),
       setNavigation: (on) => { rig.controls.enabled = on && rig.mode === 'orbit' },
+      near: () => (live.current.stage === 'world' ? world.screenPoints() : []),
     })
     g.refreshTargets = () => g.picker.setTargets([...world.pickTargets(), ribbon.beads])
     // The tool strip covers the left edge of the network view: centre the projection in the rest of it.
@@ -251,7 +252,7 @@ export default function RangeApp() {
     }, 500)
     // Read-only hook for the headless end-to-end tests (frame stats and host screen positions).
     window.__precogRange = {
-      stats: () => ({ ...engine.stats, quality: engine.quality.level, camera: rig.mode, debugView: engine.debugView }),
+      stats: () => ({ ...engine.stats, quality: engine.quality.level, camera: rig.mode, debugView: engine.debugView, renderer: engine.rendererName || '', software: !!engine.softwareRenderer }),
       // Page coordinates (the canvas is no longer at the page origin inside the app shell).
       screenPoint: (id) => {
         const p = world.nodePosition(id, 0.5)

@@ -4,7 +4,7 @@
     {
       "name": "390x844",
       "horizontalOverflow": false,
-      "firstContentfulPaintMs": 836,
+      "firstContentfulPaintMs": 784,
       "cumulativeLayoutShift": 0,
       "steps": [
         {
@@ -12,8 +12,8 @@
           "canvas": {
             "width": 390,
             "height": 790,
-            "sampledColors": 634,
-            "litSamples": 3377,
+            "sampledColors": 649,
+            "litSamples": 3412,
             "nonBlank": true
           },
           "screenshot": "390x844-step-01.png"
@@ -23,8 +23,8 @@
           "canvas": {
             "width": 390,
             "height": 790,
-            "sampledColors": 643,
-            "litSamples": 3466,
+            "sampledColors": 701,
+            "litSamples": 3561,
             "nonBlank": true
           },
           "screenshot": "390x844-step-02.png"
@@ -34,8 +34,8 @@
           "canvas": {
             "width": 390,
             "height": 790,
-            "sampledColors": 647,
-            "litSamples": 3469,
+            "sampledColors": 691,
+            "litSamples": 3535,
             "nonBlank": true
           },
           "screenshot": "390x844-step-03.png"
@@ -45,8 +45,8 @@
           "canvas": {
             "width": 390,
             "height": 790,
-            "sampledColors": 765,
-            "litSamples": 3722,
+            "sampledColors": 797,
+            "litSamples": 3756,
             "nonBlank": true
           },
           "screenshot": "390x844-step-04.png"
@@ -56,14 +56,14 @@
           "canvas": {
             "width": 390,
             "height": 790,
-            "sampledColors": 806,
-            "litSamples": 3784,
+            "sampledColors": 845,
+            "litSamples": 3831,
             "nonBlank": true
           },
           "screenshot": "390x844-step-05.png"
         }
       ],
-      "geometryCount": "52",
+      "geometryCount": "51",
       "textureCount": "6",
       "quality": "low",
       "endGeometryCount": "52",
@@ -72,7 +72,7 @@
     {
       "name": "820x1180",
       "horizontalOverflow": false,
-      "firstContentfulPaintMs": 1128,
+      "firstContentfulPaintMs": 920,
       "cumulativeLayoutShift": 0,
       "steps": [
         {
@@ -80,8 +80,8 @@
           "canvas": {
             "width": 820,
             "height": 1112,
-            "sampledColors": 1176,
-            "litSamples": 7223,
+            "sampledColors": 998,
+            "litSamples": 7153,
             "nonBlank": true
           },
           "screenshot": "820x1180-step-01.png"
@@ -91,8 +91,8 @@
           "canvas": {
             "width": 820,
             "height": 1112,
-            "sampledColors": 1190,
-            "litSamples": 7232,
+            "sampledColors": 1223,
+            "litSamples": 7418,
             "nonBlank": true
           },
           "screenshot": "820x1180-step-02.png"
@@ -102,8 +102,8 @@
           "canvas": {
             "width": 820,
             "height": 1112,
-            "sampledColors": 1184,
-            "litSamples": 7090,
+            "sampledColors": 1223,
+            "litSamples": 7386,
             "nonBlank": true
           },
           "screenshot": "820x1180-step-03.png"
@@ -113,8 +113,8 @@
           "canvas": {
             "width": 820,
             "height": 1112,
-            "sampledColors": 1374,
-            "litSamples": 7505,
+            "sampledColors": 1376,
+            "litSamples": 7722,
             "nonBlank": true
           },
           "screenshot": "820x1180-step-04.png"
@@ -124,8 +124,8 @@
           "canvas": {
             "width": 820,
             "height": 1112,
-            "sampledColors": 1410,
-            "litSamples": 7638,
+            "sampledColors": 1432,
+            "litSamples": 7876,
             "nonBlank": true
           },
           "screenshot": "820x1180-step-05.png"
@@ -134,13 +134,13 @@
       "geometryCount": "52",
       "textureCount": "6",
       "quality": "low",
-      "endGeometryCount": "53",
+      "endGeometryCount": "52",
       "endTextureCount": "6"
     },
     {
       "name": "1440x900",
       "horizontalOverflow": false,
-      "firstContentfulPaintMs": 660,
+      "firstContentfulPaintMs": 556,
       "cumulativeLayoutShift": 0,
       "steps": [
         {
@@ -148,8 +148,8 @@
           "canvas": {
             "width": 1440,
             "height": 832,
-            "sampledColors": 1040,
-            "litSamples": 7953,
+            "sampledColors": 1360,
+            "litSamples": 8616,
             "nonBlank": true
           },
           "screenshot": "1440x900-step-01.png"
@@ -159,8 +159,8 @@
           "canvas": {
             "width": 1440,
             "height": 832,
-            "sampledColors": 1371,
-            "litSamples": 8436,
+            "sampledColors": 1406,
+            "litSamples": 8784,
             "nonBlank": true
           },
           "screenshot": "1440x900-step-02.png"
@@ -170,8 +170,8 @@
           "canvas": {
             "width": 1440,
             "height": 832,
-            "sampledColors": 1385,
-            "litSamples": 8369,
+            "sampledColors": 1418,
+            "litSamples": 8635,
             "nonBlank": true
           },
           "screenshot": "1440x900-step-03.png"
@@ -181,8 +181,8 @@
           "canvas": {
             "width": 1440,
             "height": 832,
-            "sampledColors": 1586,
-            "litSamples": 8908,
+            "sampledColors": 1600,
+            "litSamples": 9165,
             "nonBlank": true
           },
           "screenshot": "1440x900-step-04.png"
@@ -192,14 +192,14 @@
           "canvas": {
             "width": 1440,
             "height": 832,
-            "sampledColors": 1667,
-            "litSamples": 8979,
+            "sampledColors": 1717,
+            "litSamples": 9241,
             "nonBlank": true
           },
           "screenshot": "1440x900-step-05.png"
         }
       ],
-      "geometryCount": "52",
+      "geometryCount": "53",
       "textureCount": "6",
       "quality": "low",
       "endGeometryCount": "52",
@@ -209,7 +209,7 @@
   "interactions": {
     "skipLinkFocused": true,
     "pointerHostSelection": "SIMULATION · USER / DMZ / INTERNAL\nWorkstation A · 192.168.1.11",
-    "orbitSceneChange": 0.048238164355640656,
+    "orbitSceneChange": 0.057657268151076246,
     "hostSelection": "SIMULATION · USER / DMZ / INTERNAL\nFile Server · 192.168.1.30",
     "containmentSimulation": true,
     "liteFallback": true,
@@ -220,18 +220,18 @@
   "errors": [],
   "performance": {
     "pre3dFiles": [
-      "index-BD0SQ38H.js",
-      "LandingPage-BrHVWHw-.js"
+      "index-CQYwOUSF.js",
+      "LandingPage-B-AT9Kvt.js"
     ],
-    "pre3dGzipBytes": 78628,
+    "pre3dGzipBytes": 78627,
     "pre3dGzipKB": 76.8,
     "lazy3dFiles": [
-      "LandingCity-VxFbQxtJ.js",
-      "range-DL_KtWjJ.js",
+      "LandingCity-7UN22n-l.js",
+      "range-Cuzl1SEH.js",
       "three.module-CE9CJWOL.js",
       "RenderPass-BtNUmeu_.js"
     ],
-    "lazy3dGzipBytes": 210560,
-    "lazy3dGzipKB": 205.6
+    "lazy3dGzipBytes": 210761,
+    "lazy3dGzipKB": 205.8
   }
 }

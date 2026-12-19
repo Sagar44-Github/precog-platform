@@ -66,7 +66,7 @@ export function TopBar({ session, network, presets, busy, running, onRun, onStep
         <select aria-label="Speed" value={speed} onChange={(e) => onSpeed(Number(e.target.value))}>
           {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
         </select>
-        <span className={waiting ? 'c-replay-word c-waiting' : 'c-replay-word'}><i aria-hidden="true" />{statusWord(session, running, busy)}</span>
+        <span className={waiting ? 'c-replay-word c-waiting' : 'c-replay-word'} title={statusWord(session, running, busy)}><i aria-hidden="true" />{statusWord(session, running, busy)}</span>
         {readOnly ? <span className="c-replay-word">Viewer access · read only</span> : null}
       </div>
       <div className="c-top-actions">

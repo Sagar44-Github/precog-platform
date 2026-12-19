@@ -6,6 +6,8 @@
 //   RANGE_E2E_ONLY=boot,crypto node scripts/range-e2e.mjs    run selected steps
 //   RANGE_E2E_PERF=1 node scripts/range-e2e.mjs               also measure office-40 / enterprise-120 / datacenter-150
 //   RANGE_E2E_VIDEO=1 node scripts/range-e2e.mjs              also record a video (slow under software WebGL)
+//   RANGE_E2E_GPU=1 node scripts/range-e2e.mjs                render on the GPU (headless) instead of SwiftShader
+//   RANGE_E2E_PERF_QUALITY=high,ultra                          quality presets the perf runs measure (default low,medium)
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import { randomBytes } from 'node:crypto'
@@ -27,7 +29,7 @@ const perf = process.env.RANGE_E2E_PERF === '1'
 const viewport = { width: 1440, height: 900 }
 const MIN_FPS = Number(process.env.RANGE_E2E_MIN_FPS || 4)
 
-const report = { started: new Date().toISOString(), browser: 'Playwright Chromium headless, SwiftShader software WebGL', viewport, steps: [], consoleErrors: [], pageErrors: [], httpErrors: [], perf: [] }
+const report = { started: new Date().toISOString(), browser: process.env.RANGE_E2E_GPU === '1' ? 'Playwright Chromium headless, GPU (ANGLE D3D11)' : 'Playwright Chromium headless, SwiftShader software WebGL', viewport, steps: [], consoleErrors: [], pageErrors: [], httpErrors: [], perf: [] }
 
 function python() {
   return process.env.PYTHON || join(repoRoot, '.venv', 'Scripts', 'python.exe')
@@ -121,8 +123,14 @@ async function sampleFps(page, ms = 4000) {
 }
 
 async function clickHost(page, id, button = 'left') {
-  const p = await page.evaluate((hostId) => window.__precogRange.screenPoint(hostId), id)
+  const p = await page.evaluate((hostId) => {
+    const q = window.__precogRange.screenPoint(hostId)
+    // Only click what is really under the pointer: the 3D canvas, not a panel or the sidebar over it.
+    if (q) q.hit = document.elementFromPoint(q.x, q.y)?.closest('canvas, .rng-labels') ? 'canvas' : (document.elementFromPoint(q.x, q.y)?.className || 'nothing')
+    return q
+  }, id)
   if (!p || !p.visible) throw new Error(`host ${id} is not on screen`)
+  if (p.hit !== 'canvas') throw new Error(`host ${id} is covered by ${String(p.hit).slice(0, 60)}`)
   await page.mouse.click(p.x, p.y, { button })
   return p
 }
@@ -162,7 +170,10 @@ async function main() {
   mkdirSync(videos, { recursive: true })
   const dir = mkdtempSync(join(tmpdir(), 'precog-range-e2e-'))
   const proc = startBackend(dir)
-  const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
+  // RANGE_E2E_GPU=1 renders on the machine's GPU (ANGLE/D3D11) instead of SwiftShader; still headless.
+  const gpu = process.env.RANGE_E2E_GPU === '1'
+  const glArgs = gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']
+  const browser = await chromium.launch({ headless: true, args: glArgs })
   let context
   try {
     const health = await waitForBackend(proc)
@@ -208,6 +219,7 @@ async function main() {
       await clickHost(page, 'host-a')
       await page.locator('[data-panel="host"] h2').waitFor({ timeout: 5000 })
       const title = await page.locator('[data-panel="host"] h2').innerText()
+      if (!/Workstation A/i.test(title)) throw new Error(`clicking host-a selected "${title}"`)
       const screenshot = await shot(page, '02-host-selected')
       await assertFits(page, 'host selected')
       return { title, screenshot }
@@ -402,7 +414,7 @@ async function main() {
       const afterReset = await lastEvent(page)
       await page.getByRole('button', { name: 'Session menu' }).click()
       await page.locator('.rng-dialog input[type="file"]').setInputFiles(saved)
-      await page.waitForTimeout(2500)
+      await page.locator('.rng-toast', { hasText: /matches the saved one|did not match|failed/i }).first().waitFor({ timeout: 20000 }).catch(() => {})
       const toast = await page.locator('.rng-toast').allInnerTexts()
       rmSync(saved, { force: true })
       if (!toast.some((t) => /matches the saved one/.test(t))) throw new Error(`load toast: ${toast.join(' | ')}`)
@@ -468,14 +480,14 @@ async function main() {
 
     if (perf) {
       for (const preset of ['office-40', 'enterprise-120', 'datacenter-150']) {
-        for (const quality of ['low', 'medium']) {
+        for (const quality of (process.env.RANGE_E2E_PERF_QUALITY || 'low,medium').split(',')) {
           await step(`perf-${preset}-${quality}`, async () => {
             await page.goto(`${base}/app/console?preset=${preset}&mode=sandbox&seed=1337&quality=${quality}&autoquality=0`, { waitUntil: 'domcontentloaded' })
             await page.locator('.rng-canvas').waitFor({ timeout: 40000 })
             await page.waitForFunction(() => window.__precogRange?.hosts().length > 30, null, { timeout: 40000 })
             await page.waitForTimeout(3000)
             const stats = await sampleFps(page, 5000)
-            report.perf.push({ preset, quality, fps: stats.fps, avgMs: stats.avgMs, p95Ms: stats.p95Ms, calls: stats.calls, triangles: stats.triangles, geometries: stats.geometries, textures: stats.textures, programs: stats.programs })
+            report.perf.push({ preset, quality, renderer: stats.renderer, fps: stats.fps, avgMs: stats.avgMs, p95Ms: stats.p95Ms, calls: stats.calls, triangles: stats.triangles, geometries: stats.geometries, textures: stats.textures, programs: stats.programs })
             return { stats, screenshot: await shot(page, `perf-${preset}-${quality}`) }
           }, page)
         }

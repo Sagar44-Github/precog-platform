@@ -403,7 +403,9 @@ export class Engine {
   project(point) {
     const v = new THREE.Vector3(point[0], point[1], point[2]).project(this.camera)
     const { w, h } = this._size || { w: 1, h: 1 }
-    return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible: v.z > -1 && v.z < 1, ndc: [v.x, v.y, v.z] }
+    // visible: in front of the camera and inside the canvas (a point beside the canvas is not on screen).
+    const inFront = v.z > -1 && v.z < 1
+    return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible: inFront && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1, inFront, ndc: [v.x, v.y, v.z] }
   }
 
   dispose() {

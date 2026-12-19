@@ -31,9 +31,8 @@ detect/offline_model/vendor/
 # ---- web project ----
 node_modules/
 web/dist/
-# Playwright e2e: the report and screenshots are kept as evidence, videos and traces are not.
-web/e2e-artifacts/videos/
-web/e2e-artifacts/*.webm
+# Playwright e2e output is regenerated on every run; a curated copy lives in docs/audit/console-best/.
+web/e2e-artifacts/
 
 # ---- editors and operating systems ----
 .vscode/

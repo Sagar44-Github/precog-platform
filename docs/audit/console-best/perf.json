@@ -1,0 +1,261 @@
+{
+  "note": "Range perf runs: scripts/range-e2e.mjs with RANGE_E2E_PERF=1, sandbox mode, seed 1337, autoquality off, 5 s sample after 3 s settle.",
+  "swiftshader": {
+    "browser": "Playwright Chromium headless, SwiftShader software WebGL",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "started": "2026-12-19T04:03:51.333Z",
+    "perf": [
+      {
+        "preset": "office-40",
+        "quality": "low",
+        "fps": 16.000640025601022,
+        "avgMs": 62.49750000000001,
+        "p95Ms": 116.69999999999982,
+        "calls": 62,
+        "triangles": 50188,
+        "geometries": 63,
+        "textures": 6,
+        "programs": 19
+      },
+      {
+        "preset": "office-40",
+        "quality": "medium",
+        "fps": 8.106713833001693,
+        "avgMs": 123.35454545454549,
+        "p95Ms": 250,
+        "calls": 99,
+        "triangles": 63098,
+        "geometries": 63,
+        "textures": 19,
+        "programs": 31
+      },
+      {
+        "preset": "enterprise-120",
+        "quality": "low",
+        "fps": 15.158405335758674,
+        "avgMs": 65.97000000000001,
+        "p95Ms": 150,
+        "calls": 70,
+        "triangles": 133222,
+        "geometries": 71,
+        "textures": 6,
+        "programs": 19
+      },
+      {
+        "preset": "enterprise-120",
+        "quality": "medium",
+        "fps": 8.170825517811306,
+        "avgMs": 122.38665454550875,
+        "p95Ms": 250,
+        "calls": 111,
+        "triangles": 168696,
+        "geometries": 71,
+        "textures": 19,
+        "programs": 31
+      },
+      {
+        "preset": "datacenter-150",
+        "quality": "low",
+        "fps": 15.67370515823809,
+        "avgMs": 63.80112359548888,
+        "p95Ms": 166.60000000000036,
+        "calls": 68,
+        "triangles": 165102,
+        "geometries": 69,
+        "textures": 6,
+        "programs": 19
+      },
+      {
+        "preset": "datacenter-150",
+        "quality": "medium",
+        "fps": 7.557285651141794,
+        "avgMs": 132.32264150937775,
+        "p95Ms": 250,
+        "calls": 108,
+        "triangles": 212916,
+        "geometries": 69,
+        "textures": 19,
+        "programs": 31
+      }
+    ]
+  },
+  "gpu": {
+    "browser": "Playwright Chromium headless, GPU (ANGLE D3D11)",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "started": "2026-12-19T04:06:45.159Z",
+    "perf": [
+      {
+        "preset": "office-40",
+        "quality": "low",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 60.00600060006,
+        "avgMs": 16.665000000000003,
+        "p95Ms": 16.700000000000728,
+        "calls": 62,
+        "triangles": 50188,
+        "geometries": 63,
+        "textures": 6,
+        "programs": 19
+      },
+      {
+        "preset": "office-40",
+        "quality": "medium",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 59.99999999999997,
+        "avgMs": 16.666666666666675,
+        "p95Ms": 16.700000000000728,
+        "calls": 99,
+        "triangles": 63098,
+        "geometries": 63,
+        "textures": 19,
+        "programs": 31
+      },
+      {
+        "preset": "enterprise-120",
+        "quality": "low",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 60.00300015000748,
+        "avgMs": 16.66583333333334,
+        "p95Ms": 16.700000000000728,
+        "calls": 70,
+        "triangles": 133222,
+        "geometries": 71,
+        "textures": 6,
+        "programs": 19
+      },
+      {
+        "preset": "enterprise-120",
+        "quality": "medium",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 59.99999999999999,
+        "avgMs": 16.666666666666668,
+        "p95Ms": 16.800000000000182,
+        "calls": 111,
+        "triangles": 168696,
+        "geometries": 71,
+        "textures": 19,
+        "programs": 31
+      },
+      {
+        "preset": "datacenter-150",
+        "quality": "low",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 60.00300015000751,
+        "avgMs": 16.66583333333333,
+        "p95Ms": 16.700000000000728,
+        "calls": 68,
+        "triangles": 165102,
+        "geometries": 69,
+        "textures": 6,
+        "programs": 19
+      },
+      {
+        "preset": "datacenter-150",
+        "quality": "medium",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 60.00300015000748,
+        "avgMs": 16.66583333333334,
+        "p95Ms": 16.700000000000728,
+        "calls": 108,
+        "triangles": 212916,
+        "geometries": 69,
+        "textures": 19,
+        "programs": 31
+      }
+    ]
+  },
+  "gpuHigh": {
+    "browser": "Playwright Chromium headless, GPU (ANGLE D3D11)",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "started": "2026-12-19T04:07:59.012Z",
+    "perf": [
+      {
+        "preset": "office-40",
+        "quality": "high",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 60.00300015000748,
+        "avgMs": 16.66583333333334,
+        "p95Ms": 16.799999999999272,
+        "calls": 301,
+        "triangles": 226911,
+        "geometries": 63,
+        "textures": 24,
+        "programs": 37
+      },
+      {
+        "preset": "office-40",
+        "quality": "ultra",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 12.957555827561523,
+        "avgMs": 77.17504854371826,
+        "p95Ms": 150,
+        "calls": 874,
+        "triangles": 680340,
+        "geometries": 63,
+        "textures": 26,
+        "programs": 41
+      },
+      {
+        "preset": "enterprise-120",
+        "quality": "high",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 52.942733609812045,
+        "avgMs": 18.888333333333335,
+        "p95Ms": 33.30000000000109,
+        "calls": 341,
+        "triangles": 604175,
+        "geometries": 71,
+        "textures": 24,
+        "programs": 37
+      },
+      {
+        "preset": "enterprise-120",
+        "quality": "ultra",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 14.63468175664963,
+        "avgMs": 68.33083333333335,
+        "p95Ms": 133.30000000000018,
+        "calls": 994,
+        "triangles": 1812132,
+        "geometries": 71,
+        "textures": 26,
+        "programs": 41
+      },
+      {
+        "preset": "datacenter-150",
+        "quality": "high",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 60.00300015000745,
+        "avgMs": 16.665833333333346,
+        "p95Ms": 16.799999999999272,
+        "calls": 331,
+        "triangles": 756375,
+        "geometries": 69,
+        "textures": 24,
+        "programs": 37
+      },
+      {
+        "preset": "datacenter-150",
+        "quality": "ultra",
+        "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "fps": 14.34696184672806,
+        "avgMs": 69.70116814160609,
+        "p95Ms": 250,
+        "calls": 964,
+        "triangles": 2268732,
+        "geometries": 69,
+        "textures": 26,
+        "programs": 41
+      }
+    ]
+  }
+}

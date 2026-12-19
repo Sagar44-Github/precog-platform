@@ -30,6 +30,9 @@
 .rng-top .c-top-state, .rng-top .c-top-actions { flex: none; white-space: nowrap; }
 .rng-session-control.c-replay { flex: 1 1 auto; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
 .rng-session-control > * { flex: none; white-space: nowrap; }
+/* The status text is the one item that gives way when the bar is tight; the full text is in its tooltip. */
+.rng-session-control .c-replay-word { flex: 0 1 auto; min-width: 56px; display: block; overflow: hidden; text-overflow: ellipsis; }
+.rng-session-control .c-replay-word i { display: inline-block; margin-right: 6px; vertical-align: middle; }
 .rng-top .c-threat small { white-space: nowrap; }
 .rng-top .c-top-state .sim-badge { padding: 4px 8px; border: 1px solid; border-radius: var(--radius-s); font: 600 10px var(--font-mono); letter-spacing: 0.12em; }
 .rng-top .c-threat-calm > span:first-child, .rng-top .c-threat-calm b { color: var(--severity-low); }
@@ -64,7 +67,7 @@
 .rng-app .rng-map-heading h1 { font-size: 22px; letter-spacing: -0.03em; }
 .rng-app .rng-map-heading { left: 216px; }
 .rng-app[data-stage='crypto'] .rng-map-heading, .rng-app[data-stage='stego'] .rng-map-heading { left: 26px; }
-.rng-summary.c-summary { left: 216px; bottom: 14px; max-width: min(560px, calc(100% - 400px)); font-size: 11px; }
+.rng-summary.c-summary { left: 216px; bottom: 14px; max-width: min(560px, calc(100% - 216px - 236px)); font-size: 11px; }
 
 /* overlays inside the network view share the replay console's flat panel look */
 .rng-tools, .rng-minimap, .rng-guide, .rng-event-detail, .rng-gameover, .rng-loading, .rng-toast {
@@ -83,6 +86,8 @@
 .rng-label b { font-weight: 600; }
 .rng-label span { color: var(--text-muted); font: 9px var(--font-mono); letter-spacing: 0.04em; }
 .rng-label-zone { padding: 3px 8px; font: 600 9px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; background: color-mix(in srgb, var(--surface-sunken) 90%, transparent); }
+/* District labels are read-only: the district floor is the click target, so a label never hides a host. */
+.rng-label-zone { pointer-events: none; cursor: default; transform: translateY(4px); }
 .rng-label-zone b { font-weight: 600; }
 .rng-label-infra { padding: 2px 6px; font-size: 10px; opacity: 0.9; }
 .rng-label-host.state-compromised { border-color: var(--state-compromised); }

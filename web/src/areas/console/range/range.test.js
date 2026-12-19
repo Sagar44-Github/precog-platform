@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createPath, bezier3, bspline3, catmullRom, arcPoints, length, sub } from './engine/curves.js'
 import { createAutoQuality, frameStats, initialQuality, presetFor, QUALITY_ORDER, stepAutoQuality } from './engine/quality.js'
-import { insideBox } from './engine/picking.js'
+import { insideBox, nearestPoint } from './engine/picking.js'
 import { parseComputed } from './engine/palette.js'
 import { computeLayout, zoneGroups } from './world/layout.js'
 import { ACTIONS_BY_ID, actionsFor, checkAction, sidesFor } from './logic/actions.js'
@@ -278,4 +278,12 @@ test('guided demo progress follows the real session state', () => {
   assert.equal(GUIDE_STEPS[p.current].id, 'c2')
   const all = guideProgress({ session: started, events: [{ result: 'redirected' }, { action: 'send_encrypted', detail: { packet: { tampered: true } } }], tab: 'results', stage: 'stego', trace: {}, embed: {} })
   assert.ok(all.states.filter((s) => !s.complete).every((s) => ['forecast', 'crypto'].includes(s.id)))
+})
+
+test('near-host picking returns the closest visible host inside the radius only', () => {
+  const pts = [{ id: 'a', x: 100, y: 100 }, { id: 'b', x: 110, y: 104 }, { id: 'c', x: 107, y: 101, visible: false }]
+  assert.equal(nearestPoint(pts, { x: 108, y: 103 }, 14).id, 'b')
+  assert.equal(nearestPoint(pts, { x: 101, y: 99 }, 14).id, 'a')
+  assert.equal(nearestPoint(pts, { x: 200, y: 200 }, 14), null)
+  assert.equal(nearestPoint([], { x: 0, y: 0 }, 14), null)
 })

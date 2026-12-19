@@ -1,4 +1,4 @@
-# Console audit (Phase 1)
+# Console audit (Phase 1, with results of Phases 3–5 in §8–11)
 
 Audit date: 2026-12-18. Baseline commit: `69556e41a7e7e7d1ff704e0bace2ee2ac6089e13` (tag `backup-pre-console-best-2026-12-18`).
 Scope: the live console, shared 3D code, backend add-ons, crypto, steganography, shadow/decoy, channel feed, governance,
@@ -111,3 +111,100 @@ reports; system; sessions compare; time-travel; analytics.
 | pytest (repo root, `pytest.ini` paths) | 769 passed, 1 failed (`test_checked_in_demo_pack_matches_legacy_sources`), 1 skipped | 202 s |
 | web `npm test` | 257 passed, 0 failed | 8 s (2.3 s test time) |
 | `lead-core/backend/web_dist/assets` | 2 471 374 bytes total; largest `Scene3D-*.js` 820 997 B, `three.module-*.js` 586 410 B | — |
+
+## 8. What replaced it (Phases 3–4)
+
+`/app/console` is now the 3D cyber range (`web/src/areas/console/range/`). It sits inside the app shell and keeps the
+replay console's layout, type and tokens: a top bar with THREAT LEVEL and SESSION CONTROL, the CONSOLE VIEW rail,
+the map heading with ASSETS / ZONES / EVENTS totals, a right panel, and the EVENT TIMELINE. The replay console is
+still at `/app/console-classic` ("Replay console" in the sidebar). The What-if lab page and route were removed.
+
+| Area | What the user can do | Backed by |
+|---|---|---|
+| Session control | pick a network (demo-6, office-40, enterprise-120, datacenter-150) and mode (sandbox, red, blue, auto), start, step one tick, run/pause at 1×/2×/4×, reset | `/api/x/range/session`, `/tick`, `/reset` |
+| Network view | 3D districts per zone, instanced hosts, conduits; click, Shift+drag box select, right-click action ring (keys 1–9) | `/range/action`, `/range/confirm`, `/range/cancel` |
+| Attack / defend tools | 9 attacker and 8 defender actions; contain, cut channel and isolate zone ask for confirmation with an expiring token | range engine rules (`addons/lab/range_engine.py`) |
+| Forecast | violet fields and % labels for Precog's ranked next hosts, outcome when the next move lands | Precog `NodeModel` via `/range/forecasts` |
+| Crypto Lab | encrypt and trace X25519 → HKDF → AES-256-GCM round by round in 3D, decrypt, flip bits and see the tag fail, rotate keys, benchmark | `/lab/crypto/*` (trace checked against the `cryptography` library on every request) |
+| Stego Lab | embed into a cover as a height field, bit-plane slider, wrong-key extract, over-capacity, payload sweep with PSNR/SSIM/chi-square | `/lab/stego/*` (real `lsb.py`, DETECT chi-square) |
+| Results tab | crypto, stego, range Precog metrics, CSV / LaTeX export | `/results` |
+| Audit | 3D audit ribbon, timeline chips, Verify chain | `/range/audit/verify` |
+| Graphics inspector | quality presets, shading model, debug views (depth, normals, wireframe, LOD), live FPS / draw calls / triangles | engine stats |
+| Fallbacks | Lite 2D map; software-renderer detection picks the low preset; auto-downgrade when frame time stays high | `engine/quality.js` |
+| Guided demo, help, save/load | step-by-step guide, shortcut sheet, session file export and deterministic replay | `/range/export`, `/range/import` |
+
+The landing hero (`web/src/three/LandingCity.jsx`) renders the same 3D city with the demo-6 network, driven by the
+Golden Path steps and the real forecast numbers.
+
+## 9. Verification (Phase 5)
+
+| Check | Command | Result |
+|---|---|---|
+| Backend | `.venv\Scripts\python -m pytest` | 886 passed, 1 skipped (186 s, after the final bundle rebuild) |
+| Contracts | `.venv\Scripts\python contracts\check_contracts.py` | 78 contracts OK |
+| Web unit tests | `cd web; node scripts/run-tests.mjs` | 281 passed, 0 failed |
+| Console e2e (headless, SwiftShader, with video) | `cd web; $env:RANGE_E2E_VIDEO='1'; node scripts/range-e2e.mjs` | 21/21 steps passed; 0 console errors, 0 page errors, 0 unexpected HTTP errors |
+| Console perf (headless GPU) | `cd web; $env:RANGE_E2E_GPU='1'; $env:RANGE_E2E_PERF='1'; node scripts/range-e2e.mjs` | see §10 |
+| Landing audit | `cd web; node scripts/landing-browser-audit.mjs` | 0 errors; no horizontal overflow or layout shift at 390, 820 and 1440 px; 76.8 KB gzip before the 3D chunk (budget 120 KB) |
+
+The console e2e never moves the real mouse or takes over the screen: it runs Playwright Chromium headless against a
+throwaway backend with its own SQLite file and data directory and a random admin password that is never printed. It
+does not read `.env`. Its 21 steps are: login, boot, select-host, attack-initial-access, forecast-tab,
+shadow-top-target, radial-menu, encrypted-c2-and-tamper, contain-confirm, camera-modes, graphics-inspector,
+crypto-lab, stego-lab, results-export, audit-verify-and-timeline, save-load-reset, guided-demo, auto-adversary,
+lite-2d, light-theme-and-help and high-quality. Each step saves a screenshot to `web/e2e-artifacts/screenshots/`.
+The run fails on any console error, page error or unexpected HTTP error. Four steps also check the layout: nothing
+in the top bar, rail, tool strip, right panel or timeline spills past its box, and the console ends inside the
+window.
+
+## 10. Performance (Phase 5)
+
+Sandbox mode, seed 1337, auto-quality off, 1440×900, frame times sampled for 5 s after a 3 s settle. The raw numbers
+are in `docs/audit/console-best/perf.json`.
+
+**GPU** (headless Chromium, ANGLE D3D11, Intel Iris Xe integrated graphics; 60 FPS is the vsync cap):
+
+| Network | Hosts | Low | Medium | High | Ultra | Draw calls (low → ultra) | Triangles (low → ultra) |
+|---|---|---|---|---|---|---|---|
+| office-40 | 40 | 60 FPS | 60 FPS | 60 FPS | 13 FPS | 62 → 874 | 50 k → 680 k |
+| enterprise-120 | 120 | 60 FPS | 60 FPS | 53 FPS | 15 FPS | 70 → 994 | 133 k → 1.81 M |
+| datacenter-150 | 150 | 60 FPS | 60 FPS | 60 FPS | 14 FPS | 68 → 964 | 165 k → 2.27 M |
+
+**Software WebGL** (SwiftShader, no GPU; the worst case, used by the e2e):
+
+| Network | Low FPS (p95 ms) | Medium FPS (p95 ms) |
+|---|---|---|
+| office-40 | 16.0 (117) | 8.1 (250) |
+| enterprise-120 | 15.2 (150) | 8.2 (250) |
+| datacenter-150 | 15.7 (167) | 7.6 (250) |
+
+Draw calls and geometries barely grow with the host count (63 → 71 geometries from 40 to 150 hosts), because hosts
+are instanced and merged per zone. Ultra adds SSAO, depth of field, TAA and reflections and is meant for discrete
+GPUs: with auto-quality on (the default) the engine steps down from ultra when the frame time stays above budget.
+On a software renderer the console starts on the low preset.
+
+## 11. Final run, bundle and what is not verified
+
+The final console e2e ran with video (`web/e2e-artifacts/video/range-e2e.webm`; `web/e2e-artifacts/` is ignored by git).
+Its report and nine key screenshots are copied to `docs/audit/console-best/`. Commit hashes for each phase are in
+`docs/BACKUP_COMMIT.md`.
+
+Bugs the final runs found and fixed in Phase 5:
+- Zoomed out, a click on a small host selected the district under it: the district label covered the host, and the
+  ray could miss a host only a few pixels wide. Fixed with the screen-space pick fallback and read-only district
+  labels below the district (see `docs/graphics_techniques.md` §10). The e2e now checks that the clicked host
+  is the one selected.
+- `engine.project()` reported points beside the canvas as visible. It now requires the point to be inside the
+  canvas, and the e2e only clicks a host when the 3D canvas is the element under the pointer.
+
+Hosted bundle (`lead-core/backend/web_dist/assets`, rebuilt with `deploy/build_web_bundle.py`): 4 195 037 bytes
+(baseline 2 471 374). The largest files are `Scene3D-*.js` 815 294 B (replay console and network twin),
+`three.module-*.js` 607 658 B, the live console `RangeApp-*.js` 388 670 B and the main `index-*.js` 221 835 B. The live
+console and the landing city load three.js only when they open.
+
+Not verified here:
+- Discrete-GPU numbers. The GPU table above is an integrated Intel GPU.
+- Touch input on a real phone or tablet. The layout was checked at 390 and 820 px in the landing audit, and the
+  console has a stacked layout below 980 px, but the 3D gestures were only driven with a mouse in Playwright.
+- Screen-reader output beyond the ARIA roles and the live region the e2e checks.
+- Browsers other than Chromium.

@@ -60,6 +60,7 @@ function createCity(container, { onSelectHost, reducedMotion }) {
   }
   const picker = new Picker(engine, {
     resolve: (hit) => world.resolveHit(hit),
+    near: () => world.screenPoints(),
     onHover: (item) => world.setHover(item),
     onPick: pickHost,
     onBox: () => {},

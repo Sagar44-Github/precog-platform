@@ -30,3 +30,8 @@ Each phase ends with a commit; if a phase regresses the suites and cannot be fix
 
 | Phase | Commit | Tests after |
 |---|---|---|
+| 1 – audit and baseline | `10e9350` | unchanged from baseline (docs only) |
+| 2 – labs, range engine, generator, results, contracts, defects | `3720612` | pytest 885 passed, 1 skipped (baseline: 1 failure, now fixed); web 260 passed |
+| 3 – 3D engine (engine, world, logic, lab scene modules, scene tokens) | `8455ce1` | pytest 886 passed, 1 skipped; contracts 78 OK; web 280 passed |
+| 4 – 3D console experience in the replay-console layout, labs, landing city, e2e | `3925607` | same suites as phase 3; range e2e 21/21 steps, 0 console/page/HTTP errors; landing audit 0 errors |
+| 5 – verification, perf, picking and layout fixes, docs, rebuilt `web_dist` | the commit that adds this row (`git log --grep phase-5`) | pytest 886 passed, 1 skipped; contracts 78 OK; web 281 passed; range e2e 21/21 with video; landing audit 0 errors (details in `docs/console_audit.md` §8–11) |

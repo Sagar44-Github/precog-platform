@@ -230,7 +230,9 @@ export class World {
       edge.name = `district-edge-${d.id}`
       this.static.add(edge)
       const label = this._label(`<b>${escapeHtml(d.name)}</b><span>${d.hostCount} host${d.hostCount === 1 ? '' : 's'}</span>`, 'rng-label rng-label-zone', { kind: 'zone', id: d.id })
+      // Hangs below the district's front edge, so it never covers the district's own hosts.
       label.position.set(d.center[0], 0.6, d.center[1] + dd / 2 + 0.9)
+      label.center.set(0.5, 0)
       this.static.add(label)
       this.labels.set(`zone:${d.id}`, label)
     }
@@ -514,7 +516,8 @@ export class World {
   }
 
   screenPoints() {
-    return Object.values(this.layout?.nodes || {}).filter((n) => n.kind === 'host').map((n) => ({ id: n.id, ...this.engine.project(n.position) }))
+    // Mid-height of each host, so a click on the visible body and a box around it both count.
+    return Object.values(this.layout?.nodes || {}).filter((n) => n.kind === 'host').map((n) => ({ id: n.id, kind: 'host', ...this.engine.project(this.nodePosition(n.id, 0.5) || n.position) }))
   }
 
   // ---------- state sync ----------

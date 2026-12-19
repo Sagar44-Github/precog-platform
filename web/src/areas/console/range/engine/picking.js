@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 
 export class Picker {
-  constructor(engine, { resolve, onHover, onPick, onBox, onContext, onDouble, setNavigation }) {
+  constructor(engine, { resolve, onHover, onPick, onBox, onContext, onDouble, setNavigation, near, nearRadius = 14 }) {
     this.engine = engine
     this.dom = engine.renderer.domElement
     this.raycaster = new THREE.Raycaster()
@@ -17,6 +17,9 @@ export class Picker {
     this.onContext = onContext
     this.onDouble = onDouble
     this.setNavigation = setNavigation
+    // Screen-space fallback: small, far-away hosts are still picked when the pointer is within nearRadius px.
+    this.near = near
+    this.nearRadius = nearRadius
     this.down = null
     this.hovered = null
     this.boxEl = document.createElement('div')
@@ -47,7 +50,7 @@ export class Picker {
   }
 
   pickAt(event) {
-    this._ndc(event)
+    const at = this._ndc(event)
     this.raycaster.setFromCamera(this.pointer, this.engine.camera)
     const hits = this.raycaster.intersectObjects(this.targets, false)
     // Hosts, infrastructure and audit beads win over the thin link lines and district floors they sit on.
@@ -59,6 +62,8 @@ export class Picker {
       if (item.kind === 'host' || item.kind === 'infra' || item.kind === 'event') return found
       if (!fallback) fallback = found
     }
+    const close = this.near ? nearestPoint(this.near(), at, this.nearRadius) : null
+    if (close) return { kind: close.kind || 'host', id: close.id, point: close.point || null, distance: close.d }
     return fallback
   }
 
@@ -129,4 +134,15 @@ export class Picker {
 /** Which of the given screen points fall inside a rectangle (box select). Pure; unit tested. */
 export function insideBox(points, box) {
   return points.filter((p) => p.visible !== false && p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1).map((p) => p.id)
+}
+
+/** The visible screen point nearest to `at`, if it is within `radius` px. Pure; unit tested. */
+export function nearestPoint(points, at, radius) {
+  let best = null
+  for (const p of points || []) {
+    if (!p || p.visible === false) continue
+    const d = Math.hypot(p.x - at.x, p.y - at.y)
+    if (d <= radius && (!best || d < best.d)) best = { ...p, d }
+  }
+  return best
 }
