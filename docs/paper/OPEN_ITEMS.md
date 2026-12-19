@@ -41,8 +41,8 @@ not be confirmed it was left out rather than guessed; authors not confirmed in f
 
 ## 4. Repository and build
 
-- Tag `paper-source-2026-12` was created locally by this work (annotated, on commit `cc5e045`). It is **not on `origin`**
-  yet; until it is pushed, readers of the paper cannot resolve it. Pushing it is a separate decision.
+- Tag `paper-source-2026-12` (annotated, on commit `cc5e045`) was created by this work and pushed to `origin` on
+  2026-12-20, so readers can resolve it.
 - The paper was compiled with Tectonic 0.17.0 (XeTeX, TeX Gyre Termes). Overleaf uses pdfLaTeX with Times; the font
   metrics match, but confirm there that the PDF is still 7 pages. Page 7 has about a quarter of the right column free.
 - IEEEtran prints harmless `Font shape TU/ptm/... undefined` notices under XeTeX only.

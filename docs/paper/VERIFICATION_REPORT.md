@@ -170,5 +170,4 @@ in `main.tex` and agrees after rounding (half-up). Raw output: `results/paper/ve
 
 ## 5. Still to check by hand
 
-See `OPEN_ITEMS.md`: reference details (§1), numbers cited from earlier reports (§2), the Overleaf page count and the
-unpushed tag (§4), and the author block, title and the conference's own page rules (§5).
+See `OPEN_ITEMS.md`: reference details (§1), numbers cited from earlier reports (§2), the Overleaf page count (§4), and the author block, title and the conference's own page rules (§5).

@@ -7,7 +7,7 @@ and the command that produced that file. Paths are relative to the repository ro
 
 | Item | Value |
 | --- | --- |
-| Tag | `paper-source-2026-12` (annotated, created locally for this paper on 2026-12-19; not yet on `origin`) |
+| Tag | `paper-source-2026-12` (annotated, created for this paper on 2026-12-19; pushed to `origin` on 2026-12-20, tag object `92f5f75`) |
 | Commit | `cc5e04570e2bc49a238b398fce0b0735bfd0eefb` (`git rev-parse paper-source-2026-12^{commit}`) |
 | Branch with the experiment scripts | `paper`, created from the tag. No file outside `scripts/paper/`, `results/paper/`, `results/tau_sweep.csv` and `docs/paper/` was added or changed |
 | Commit check | Each JSON output from E2, E4, E5, E6 and E7 records `environment.commit = cc5e04570e…` |
@@ -202,4 +202,4 @@ and `.venv\Scripts\python.exe lead-core/integration/collect_metrics.py --seed 0 
 
 No `\ph{}` placeholder remains in the paper body (`verify_numbers.py` checks this). Items that a reader should know
 are listed in `OPEN_ITEMS.md`: references to confirm by hand, numbers cited from earlier reports and not re-run
-(78 contracts, 83 browser checks, FPS, the earlier rehearsal), and the local-only tag.
+(78 contracts, 83 browser checks, FPS, the earlier rehearsal).
