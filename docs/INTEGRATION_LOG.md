@@ -99,3 +99,4 @@ Branch made from `lead-core-work` at `a0ed916`; safety tag `backup-before-ux-pas
 | Step | Commit | Tests |
 |---|---|---|
 | 0 – baseline screenshots, metrics, `docs/ux/ROOT_CAUSES.md` | `406ca37` | pytest 902 passed, 1 skipped; web 1 + 291 passed; build OK |
+| 1 – scene theme from CSS tokens; light: normal blending, no bloom, matte dark hosts, outlines (node contrast 1.0 → 4.8–5.4) | `2aeff47` | pytest 902 passed, 1 skipped; web 1 + 296 passed; build OK |
