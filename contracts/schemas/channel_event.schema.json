@@ -59,6 +59,35 @@
       "type": "integer",
       "minimum": 0
     },
+    "cipher_suite": {
+      "type": "string",
+      "const": "X25519-HKDF-SHA256-AES-256-GCM",
+      "description": "Negotiated channel protection algorithms; emitted on opened and encrypted frame events."
+    },
+    "key_fingerprint": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "First 8 bytes of SHA-256(session key) on opened events; null or omitted elsewhere. Never the session key."
+    },
+    "nonce_hex": {
+      "type": ["string", "null"],
+      "pattern": "^(?:[0-9a-f]{2}){12}$",
+      "description": "12-byte AES-GCM nonce in hex for a wire frame; null when the event has no frame."
+    },
+    "aad": {
+      "type": ["string", "null"],
+      "description": "Authenticated additional data in session_id|direction|seq form for a wire frame."
+    },
+    "cipher_preview": {
+      "type": ["string", "null"],
+      "pattern": "^(?:[0-9a-f]{2}){8,24}$",
+      "description": "First 16 to 24 ciphertext bytes in hex; null when the event has no frame."
+    },
+    "ciphertext_length": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Number of ciphertext bytes including the GCM authentication tag; null when the event has no frame."
+    },
     "entropy": {
       "type": [
         "number",

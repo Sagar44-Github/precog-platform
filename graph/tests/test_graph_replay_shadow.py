@@ -126,19 +126,21 @@ def test_full_shadow_then_cut_replay(crig):
     assert rig.controller.last_decision == "executed" and [a["mode"] for a in rig.world.actions()] == ["shadow", "cut"]
 
     # real commands happened before Shadow, over the real route; the channel was open and routed real at decision 1
-    assert [r["command"] for r in before[0]] == ["ls /srv/share", "cat /srv/share/q3-report.txt"] and all(r["ok"] for r in before[0])
+    assert [r["command"] for r in before[0]] == ["whoami", "ls /srv/app"] and all(r["ok"] for r in before[0])
     assert before[1]["state"] == "open" and before[1]["route"] == "real" and before[2] == "normal"
 
     # Shadow: graph shadowed, same connection, decoy answered the three commands
     assert middle[1]["state"] == "shadowed" and middle[1]["route"] == "decoy" and middle[2] == "shadowed"
     decoy = [r for r in results if r["seq"] in (5, 6, 7)]
-    assert [r["command"] for r in decoy] == ["ls /srv/share/hr", "download payroll.png", "download org-chart.png"] and all(r["ok"] for r in decoy)
-    assert "payroll.png" in decoy[0]["text"]
+    assert [r["command"] for r in decoy] == ["cat db_config.env", "download payroll.png", "download org-chart.png"] and all(r["ok"] for r in decoy)
+    assert "SIMULATED decoy configuration" in decoy[0]["text"]
 
     # the feed records route 'decoy' for the shadowed traffic and 'real' before it
     feed = rig.world.channel_events()[0]
     commands = [e for e in feed if e["kind"] == "command"]
     assert [e["route"] for e in commands] == ["real", "real", "decoy", "decoy", "decoy"]
+    assert [e["seq"] for e in commands] == [1, 2, 3, 4, 5]
+    assert {e["session_id"] for e in commands} == {"ses-000001"}
     assert [e["kind"] for e in feed if e["kind"] in ("opened", "shadowed", "cut")] == ["opened", "shadowed", "cut"]
     assert {e["file"] for e in feed if e["kind"] == "exfil"} == {"payroll.png", "org-chart.png"}
     assert feed[-1]["kind"] == "cut" and "commands_after_shadow=3" in feed[-1]["text"]
