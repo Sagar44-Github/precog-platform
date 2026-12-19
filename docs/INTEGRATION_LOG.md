@@ -1,0 +1,87 @@
+# Integration log
+
+Date: 2026-12-19. Branch `integration-final` is the shared base for the new update. Teammates branch from it
+(`graph`, `detect`, `viz`) and LEAD-CORE works on `lead-core-work`. `integration-final` is never rewritten.
+
+## Starting point
+
+| Item | Value |
+|---|---|
+| console-best tip | `1fbc4cbb2239ee5ce32a7ed6b507d95cde6b0762` |
+| Backup tag | `backup-console-best-2026-12-19` (same commit, pushed) |
+| Teammates' snapshot | `origin/backup/pre-console-best` = `69556e41a7e7e7d1ff704e0bace2ee2ac6089e13` |
+
+Before the tag, console-best got two commits: the app pass (`bdc71b1`) and the remaining untracked project files
+(`1fbc4cb`). `nus-companion/` is a separate git repository inside the folder, so it stays local
+(listed in `.git/info/exclude`). `docs/audit/app-pass/` was still being written by a running browser audit
+and is added later on `lead-core-work`.
+
+## Baseline tests (console-best, `1fbc4cb`)
+
+| Suite | Result |
+|---|---|
+| pytest | 886 passed, 1 skipped |
+| `contracts/check_contracts.py` | 78 contracts OK |
+| `npm test` (web) | 1 + 280 passed, 0 failed |
+| `npm run build` | built, no errors |
+
+## Merge
+
+`git merge origin/backup/pre-console-best` into `integration-final` answered **Already up to date**.
+console-best was built on top of that snapshot (69556e4 is its first parent), so every GRAPH, DETECT and VIZ commit
+in the snapshot is already included. `origin/graph`, `origin/detect`, `origin/viz`, `origin/lead-core` and
+`origin/main` also have no commits that console-best lacks (checked with `git rev-list --count console-best..<branch>`).
+
+Conflict decisions: none were needed. To apply the rule "teammates' backend modules win where they are newer",
+the files console-best changed since the snapshot were checked:
+`git diff --stat 69556e4 console-best -- graph detect viz lead-core/precog` lists only new contract schemas
+(`lab_crypto_trace`, `lab_stego_embed`, `range_action_result`, `range_session`, `range_session_file`,
+`results_table`). No GRAPH, DETECT or VIZ module was edited on console-best, so their code is exactly the
+snapshot's code. The 3D console, Crypto Lab, Stego Lab, Graphics Inspector and results export come from
+console-best unchanged.
+
+After the merge the hosted bundle `lead-core/backend/web_dist` was rebuilt from this source with
+`deploy/build_web_bundle.py`, because the committed bundle predated the app pass (root cause 2: Flask served a
+stale bundle).
+
+## Tests after the merge (`integration-final`)
+
+| Suite | Result |
+|---|---|
+| pytest | 886 passed, 1 skipped |
+| `contracts/check_contracts.py` | 78 contracts OK |
+| `npm test` (web) | 1 + 280 passed, 0 failed |
+| `npm run build` | built, no errors (also used for the rebuilt `web_dist`, 123 files) |
+
+## Known failures waiting for teammates
+
+These are not fixed here because they belong to `packs/demo-6` or `graph/graph_channel/tap.py`:
+
+- **GRAPH**: `packs/demo-6/scenarios/golden-path-shadow.json` has 10 events while GRAPH's source scenario has 11,
+  so the shadowed forecast hit never resolves in the workspace replay. Waiting for the pack sync and new manifest
+  hashes.
+- **GRAPH**: channel events carry no `cipher_suite`, `key_fingerprint`, `nonce_hex`, `aad`, `cipher_preview`,
+  `ciphertext_length` yet. The UI and API show "data not available yet" for these until `tap.py` adds them.
+- **DETECT**: T1027.003 / T1048 confirmation on the 11-event replay, `results/stego_report.json`, entropy and
+  chi-square values in alert text.
+- **VIZ**: duplicate-Shadow behaviour (200 with the existing pending action; 409 `already_shadowed`) and Pillow in
+  requirements.
+
+None of these makes a suite fail today; the suites above pass.
+
+Other open items found before the merge (LEAD-CORE, handled on `lead-core-work`):
+- The all-pages browser audit flags the live console's first paragraph at 13 px (minimum 14 px).
+- The range e2e `save-load-reset` step failed once (empty load toast) in a run that overlapped other heavy jobs;
+  it passed in phase 5. To be re-run in isolation.
+
+## Restore the old work
+
+```
+git switch console-best            # old work is untouched here
+git reset --hard backup-console-best-2026-12-19
+```
+
+## Checkpoints (`lead-core-work`)
+
+| Step | Commit | Tests |
+|---|---|---|
