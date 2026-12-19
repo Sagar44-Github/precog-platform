@@ -93,6 +93,9 @@ export default function RangeApp() {
   const [ui, setUi] = useState(() => (UI_IDS.includes(query.get('ui')) ? query.get('ui') : (UI_IDS.includes(readStored('ui')) ? readStored('ui') : 'simple')))
   // The minimap starts folded in Simple mode unless the user opened it before.
   const [mapOpen, setMapOpen] = useState(() => { const s = readStored('minimap'); return s ? s !== 'closed' : ui === 'advanced' })
+  // The action dock folds to a strip of icons; the choice is kept.
+  const [dockCollapsed, setDockCollapsed] = useState(() => readStored('dock') === 'collapsed')
+  const toggleDock = useCallback(() => setDockCollapsed((v) => { writeStored('dock', v ? 'open' : 'collapsed'); return !v }), [])
   const [presets, setPresets] = useState(null)
   const [session, setSession] = useState(null)
   const [network, setNetwork] = useState(null)
@@ -917,7 +920,7 @@ export default function RangeApp() {
   const g = three
 
   return (
-    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-ui={ui} data-arrange={arrange.on ? 'on' : 'off'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
+    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-ui={ui} data-arrange={arrange.on ? 'on' : 'off'} data-dock={dockCollapsed && ui === 'advanced' ? 'collapsed' : 'open'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
       <TopBar session={session} network={network} presets={presets} busy={busy} running={running} onRun={() => setRunning((v) => !v)} onStep={tickOnce}
         onStart={startSession} onReset={resetSession} speed={speed} onSpeed={setSpeed} stale={stale} readOnly={readOnly} ui={ui} />
       {stale || readOnly ? (
@@ -948,7 +951,7 @@ export default function RangeApp() {
         {stage === 'world' && ui === 'simple' && session ? (
           <ActionBar actions={simpleActions} busy={busy} onRun={runSuggested} onAdvanced={() => chooseUi('advanced')}><Legend /></ActionBar>
         ) : null}
-        {stage === 'world' && ui === 'advanced' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} recommended={recommendation?.id}><Legend /></ToolPalette> : null}
+        {stage === 'world' && ui === 'advanced' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} recommended={recommendation?.id} collapsed={dockCollapsed} onCollapse={toggleDock}><Legend /></ToolPalette> : null}
         {session && network && stage === 'world' ? <p className="c-summary rng-summary">{sceneSummary(session, network)}</p> : null}
         {!lite && g?.world?.layout && stage === 'world' ? (
           <div className="rng-corner">

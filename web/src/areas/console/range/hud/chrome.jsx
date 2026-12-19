@@ -38,7 +38,10 @@ function statusWord(session, running, busy) {
   return `Your move · tick ${session.tick}/${session.max_ticks}`
 }
 
-/** Console top bar: threat level, session control and connection, laid out like the replay console. */
+/**
+ * Console top bar, two zones: the scenario (network, mode, Start, step, run or pause, reset, speed) and one compact
+ * status strip (threat, clock, scores, connection). The SIMULATION badge stays at the left.
+ */
 export function TopBar({ session, network, presets, busy, running, onRun, onStep, onStart, onReset, speed, onSpeed, stale, readOnly, ui = 'advanced', onUi }) {
   const simple = ui === 'simple'
   const level = threatOf(session)
@@ -53,14 +56,13 @@ export function TopBar({ session, network, presets, busy, running, onRun, onStep
     <header className="c-top rng-top">
       <div className="c-top-state">
         <span className="sim-badge rng-sim" title="Every attack, defence and packet here is simulated. No real systems are scanned or touched.">SIMULATION</span>
-        {level ? <span className={`c-threat c-threat-${level.key}`} aria-label={`Threat: ${level.word}`} aria-live="polite"><span aria-hidden="true">{level.icon}</span><span><small>Threat</small><b>{level.word}</b></span></span> : null}
       </div>
       <div className="c-replay rng-session-control" role="group" aria-label="Session control">
         <span className="c-control-label">Session</span>
-        <select className="c-select-scenario" aria-label="Network" value={preset} onChange={(e) => setPreset(e.target.value)} disabled={readOnly || busy}>
+        <select className="c-select-scenario" aria-label="Network" title="Network to build" value={preset} onChange={(e) => setPreset(e.target.value)} disabled={readOnly || busy}>
           {presetList.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
         </select>
-        <select aria-label="Mode" value={mode} onChange={(e) => setMode(e.target.value)} disabled={readOnly || busy}>
+        <select aria-label="Mode" title="Who plays: both sides, red team, blue team or an automated attacker" value={mode} onChange={(e) => setMode(e.target.value)} disabled={readOnly || busy}>
           {Object.entries(MODE_NAMES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
         <button type="button" className={`c-btn c-btn-start ${simple ? 'is-big' : ''}`} disabled={readOnly || busy} onClick={() => onStart(preset, mode, session?.seed ?? 1337)} title="Build this network and start a new session">Start</button>
@@ -68,14 +70,15 @@ export function TopBar({ session, network, presets, busy, running, onRun, onStep
         <button type="button" className="c-btn c-btn-icon" aria-label={running ? 'Pause' : 'Run'} aria-pressed={running} title={running ? 'Pause the clock' : 'Run the clock: the automated side moves every tick'} disabled={!active || readOnly} onClick={onRun}><Glyph name={running ? 'pause' : 'play'} /></button>
         <button type="button" className="c-btn c-btn-icon" aria-label="Reset session" title="Reset: same network and seed, from tick 0" disabled={!session || readOnly || busy} onClick={onReset}><Glyph name="reset" /></button>
         {!simple ? (
-          <select aria-label="Speed" value={speed} onChange={(e) => onSpeed(Number(e.target.value))}>
+          <select aria-label="Speed" title="Clock speed" value={speed} onChange={(e) => onSpeed(Number(e.target.value))}>
             {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
           </select>
         ) : null}
-        <span className={waiting ? 'c-replay-word c-waiting' : 'c-replay-word'} title={statusWord(session, running, busy)}><i aria-hidden="true" />{statusWord(session, running, busy)}</span>
-        {readOnly ? <span className="c-replay-word">Viewer access · read only</span> : null}
       </div>
-      <div className="c-top-actions">
+      <div className="c-top-actions rng-status" role="group" aria-label="Status">
+        {level ? <span className={`c-threat c-threat-${level.key}`} aria-label={`Threat: ${level.word}`} aria-live="polite" title={`Threat: ${level.word}`}><span aria-hidden="true">{level.icon}</span><b>{level.word}</b></span> : null}
+        <span className={waiting ? 'c-replay-word c-waiting' : 'c-replay-word'} title={statusWord(session, running, busy)}><i aria-hidden="true" />{statusWord(session, running, busy)}</span>
+        {readOnly ? <span className="c-replay-word">Viewer · read only</span> : null}
         {session && !simple ? (
           <span className="rng-scores" aria-label={`Score: attacker ${session.score.attacker}, defender ${session.score.defender}`}>
             <span className="rng-score side-attacker" title="Attacker score">Attack <b>{session.score.attacker}</b></span>
@@ -83,8 +86,7 @@ export function TopBar({ session, network, presets, busy, running, onRun, onStep
             {['blue', 'auto'].includes(session.mode) ? <span className="rng-score" title="Defender action points this tick">AP <b>{session.defender.ap}/{session.defender.ap_max}</b></span> : null}
           </span>
         ) : null}
-        <Link to="/console-classic" className="c-action-link">Replay console <span aria-hidden="true">↗</span></Link>
-        <span className="c-conn" role="status"><i aria-hidden="true" />{stale ? 'Offline · stale data' : 'Connected'}</span>
+        <span className="c-conn" role="status" title={stale ? 'The backend is not answering; the view shows the last data' : 'Connected to the simulation backend'}><i aria-hidden="true" />{stale ? 'Offline · stale data' : 'Connected'}</span>
       </div>
     </header>
   )
@@ -92,55 +94,95 @@ export function TopBar({ session, network, presets, busy, running, onRun, onStep
 
 const VIEWS = [['world', 'Network', 'map'], ['crypto', 'Crypto Lab', 'lock'], ['stego', 'Stego Lab', 'image']]
 
-/** "Console view" rail: the city and the two labs, then the camera and rendering controls. */
-export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality, labels = 'smart', onLabels, fps, lite, onLite, onMenu, ui = 'advanced', onUi }) {
+/** A small popover for the rarely used controls. Esc or a click outside closes it. */
+export function MoreMenu({ label = 'More options', title, children }) {
+  const [at, setAt] = useState(null)
+  const wrap = useRef(null)
+  const button = useRef(null)
+  useEffect(() => {
+    if (!at) return undefined
+    const close = (e) => { if (!wrap.current?.contains(e.target)) setAt(null) }
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setAt(null); button.current?.focus() } }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', onKey, true)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', onKey, true) }
+  }, [at])
+  const toggle = () => {
+    if (at) { setAt(null); return }
+    const r = button.current.getBoundingClientRect()
+    setAt({ top: Math.round(r.bottom + 6), right: Math.max(8, Math.round(window.innerWidth - r.right)) })
+  }
+  return (
+    <div className="rng-more" ref={wrap}>
+      <button ref={button} type="button" className="c-btn c-btn-icon" aria-label={label} aria-haspopup="true" aria-expanded={Boolean(at)} title={title || label} onClick={toggle}><Glyph name="more" /></button>
+      {at ? <div className="rng-more-pop" role="group" aria-label={label} style={{ top: at.top, right: at.right }}>{children(() => setAt(null))}</div> : null}
+    </div>
+  )
+}
+
+/**
+ * The view bar, two zones: the view (Network, Crypto Lab, Stego Lab and the camera mode) and the tools (quality,
+ * Lite 2D, session, screenshot, Focus view, help). Labels, the guided demo and the Replay console sit under More.
+ */
+export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality, labels = 'smart', onLabels, fps, lite, onLite, onMenu, ui = 'advanced', onUi, focus = null }) {
   const advanced = ui !== 'simple'
   return (
     <nav className="c-rail rng-rail" aria-label="Console views">
-      {onUi ? <UiToggle ui={ui} onUi={onUi} /> : <span className="c-rail-caption">View</span>}
-      {VIEWS.map(([id, label, glyph]) => (
-        <button key={id} type="button" className="c-rail-btn" aria-pressed={stage === id} aria-label={label} title={label} onClick={() => onStage(id)}>
-          <span className="c-rail-icon" aria-hidden="true"><Glyph name={glyph} size={16} /></span><span className="c-rail-label">{label}</span>
-        </button>
-      ))}
+      {onUi ? <UiToggle ui={ui} onUi={onUi} /> : null}
+      <div className="rng-rail-zone" role="group" aria-label="View">
+        {VIEWS.map(([id, label, glyph]) => (
+          <button key={id} type="button" className="c-rail-btn" aria-pressed={stage === id} aria-label={label} title={label} onClick={() => onStage(id)}>
+            <span className="c-rail-icon" aria-hidden="true"><Glyph name={glyph} size={16} /></span><span className="c-rail-label">{label}</span>
+          </button>
+        ))}
+        {!lite && advanced ? (
+          <select className="rng-select" aria-label="Camera mode" title={`Camera: ${CAMERA_MODES.find((m) => m.id === camera)?.text || ''}`} value={camera} onChange={(e) => onCamera(e.target.value)}>{CAMERA_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+        ) : null}
+      </div>
       <span className="rng-rail-fill" />
-      {!lite && advanced ? (
-        <label className="rng-rail-group rng-quality" title={CAMERA_MODES.find((m) => m.id === camera)?.text}>
-          <span className="c-rail-caption">Camera</span>
-          <select className="rng-select" aria-label="Camera mode" value={camera} onChange={(e) => onCamera(e.target.value)}>{CAMERA_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
-        </label>
-      ) : null}
-      {!lite && advanced ? (
-        <label className="rng-rail-group rng-quality" title="Rendering quality">
-          <span className="c-rail-caption">Quality</span>
-          <select className="rng-select" aria-label="Quality" value={quality} onChange={(e) => onQuality(e.target.value)}>{QUALITY_ORDER.map((q) => <option key={q} value={q}>{QUALITY_PRESETS[q].label}</option>)}</select>
-          <b className="c-conn">{fmt(fps, 0)} FPS</b>
-        </label>
-      ) : null}
-      {!lite && onLabels && advanced ? (
-        <label className="rng-rail-group rng-quality" title={LABEL_MODES.find((m) => m.id === labels)?.text}>
-          <span className="c-rail-caption">Labels</span>
-          <select className="rng-select" aria-label="Labels" value={labels} onChange={(e) => onLabels(e.target.value)}>{LABEL_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
-        </label>
-      ) : null}
-      <div className="rng-rail-group">
-        <button type="button" className="c-btn" onClick={onLite} title="Switch between the 3D view and the 2D lite map">{lite ? '3D view' : 'Lite 2D'}</button>
+      <div className="rng-rail-zone" role="group" aria-label="Rendering and help">
+        {!lite && advanced ? (
+          <span className="rng-quality" title="Rendering quality">
+            <select className="rng-select" aria-label="Quality" value={quality} onChange={(e) => onQuality(e.target.value)}>{QUALITY_ORDER.map((q) => <option key={q} value={q}>{QUALITY_PRESETS[q].label}</option>)}</select>
+            <b className="c-conn">{fmt(fps, 0)} FPS</b>
+          </span>
+        ) : null}
+        <button type="button" className="c-btn" onClick={onLite} title="Switch between the 3D view and the 2D lite map (L)">{lite ? '3D view' : 'Lite 2D'}</button>
         <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('session')} aria-label="Session menu" title="New session, save, load, reset"><Glyph name="layers" size={16} /></button>
         {advanced ? <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('screenshot')} aria-label="Screenshot" title="Save a PNG of the 3D view (P)" disabled={lite}><Glyph name="camera" size={16} /></button> : null}
-        <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('guide')} aria-label="Guided demo" title="Guided demo"><Glyph name="guide" size={16} /></button>
+        {focus}
         <button type="button" className="c-btn c-btn-icon" onClick={() => onMenu('tours')} aria-label="Help and tours" aria-haspopup="dialog" title="Tours, presenter mode and shortcuts (? opens the shortcuts)"><Glyph name="help" size={16} /></button>
+        <MoreMenu title="More: labels, guided demo, Replay console">
+          {(close) => (
+            <>
+              {!lite && onLabels && advanced ? (
+                <label className="rng-more-row" title={LABEL_MODES.find((m) => m.id === labels)?.text}>
+                  <span>Labels</span>
+                  <select className="rng-select" aria-label="Labels" value={labels} onChange={(e) => onLabels(e.target.value)}>{LABEL_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+                </label>
+              ) : null}
+              <button type="button" className="rng-more-item" onClick={() => { close(); onMenu('guide') }} aria-label="Guided demo"><Glyph name="guide" /> Guided demo</button>
+              <Link to="/console-classic" className="rng-more-item c-action-link" onClick={close}><Glyph name="exit" /> Replay console</Link>
+            </>
+          )}
+        </MoreMenu>
       </div>
     </nav>
   )
 }
 
-/** Attack and defend tools, docked on the left edge of the network view. */
-export function ToolPalette({ session, network, selection, readOnly, onAction, recommended = null, children = null }) {
+/** Attack and defend tools, docked on the left edge of the network view. It folds to a strip of icons. */
+export function ToolPalette({ session, network, selection, readOnly, onAction, recommended = null, children = null, collapsed = false, onCollapse = null }) {
   const context = { session, network, selection, readOnly }
   const sides = session ? sidesFor(session.mode) : []
   if (!sides.length) return null
   return (
-    <nav className="rng-tools" aria-label="Tools">
+    <nav className={`rng-tools ${collapsed ? 'is-collapsed' : ''}`} aria-label="Tools">
+      {onCollapse ? (
+        <button type="button" className="rng-dock-toggle" onClick={onCollapse} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand tools' : 'Collapse tools'} title={collapsed ? 'Show the action names' : 'Fold the actions to icons'}>
+          <Glyph name="panelLeft" />{collapsed ? null : <span>Actions</span>}
+        </button>
+      ) : null}
       {sides.map((side) => (
         <div key={side} className={`rng-tool-group side-${side}`} role="group" aria-label={side === 'attacker' ? 'Attacker actions' : 'Defender actions'}>
           <h3>{side === 'attacker' ? 'Attack' : 'Defend'}</h3>
@@ -151,7 +193,7 @@ export function ToolPalette({ session, network, selection, readOnly, onAction, r
           ))}
         </div>
       ))}
-      {children}
+      {collapsed ? null : children}
     </nav>
   )
 }

@@ -46,6 +46,13 @@ const PATHS = {
   guide: 'M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4zM20 5h-5a3 3 0 0 0-3 3',
   target: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 12h.01',
   check: 'M4 12l5 5L20 6',
+  expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l6 6M20 4l-6 6M20 20l-6-6M4 20l6-6',
+  shrink: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5M4 4l5 5M20 4l-5 5M20 20l-5-5M4 20l5-5',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  panelRight: 'M3 4h18v16H3zM15 4v16',
+  panelBottom: 'M3 4h18v16H3zM3 15h18',
+  panelLeft: 'M3 4h18v16H3zM9 4v16',
+  pin: 'M12 17v5M8 3h8l-1 6 3 4H6l3-4z',
   chain: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 }
 

@@ -15,6 +15,8 @@
   line-height: var(--lh-body);
   overflow: hidden;
 }
+.rng-app { --rng-dock-w: 176px; --rng-free-x: calc(var(--rng-dock-w) + 28px); }
+.rng-app[data-dock='collapsed'] { --rng-dock-w: 44px; }
 .rng-app *, .rng-app *::before, .rng-app *::after { box-sizing: border-box; }
 .rng-app :focus-visible { outline: var(--ui-focus); outline-offset: 2px; }
 .rng-app code, .rng-app kbd { font-family: var(--ui-mono); font-size: 0.92em; }
@@ -25,10 +27,10 @@
 
 /* ---------- shared console pieces (console.css), restyled for the live console only ---------- */
 .rng-app .c-top { min-height: 56px; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4); background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
-.rng-app .c-top-state { gap: var(--sp-3); padding-right: var(--sp-4); border-right: 1px solid var(--ui-border); }
+.rng-app .c-top-state { gap: var(--sp-3); padding-right: 0; border-right: 0; }
 .rng-app .c-top-state .sim-badge, .rng-app .sim-badge { padding: 2px var(--sp-2); border: 1px solid var(--ui-border-strong); border-radius: var(--r-sm); background: transparent; color: var(--ui-text-2); font: var(--fw-2) var(--fs-1) var(--ui-mono); letter-spacing: 0.04em; white-space: nowrap; }
-.rng-app .c-threat { gap: var(--sp-2); padding-left: 0; border-left: 0; }
-.rng-app .c-threat > span:first-child { font-size: var(--fs-4); line-height: 1; color: var(--ui-text-2); }
+.rng-app .c-threat { display: inline-flex; align-items: center; gap: var(--sp-1); padding-left: 0; border-left: 0; white-space: nowrap; }
+.rng-app .c-threat > span:first-child { font-size: var(--fs-3); line-height: 1; color: var(--ui-text-2); }
 .rng-app .c-threat small { color: var(--ui-text-2); font: var(--fs-1) var(--ui-font); letter-spacing: 0; }
 .rng-app .c-threat b { color: var(--ui-text); font-size: var(--fs-2); font-weight: var(--fw-2); }
 .rng-app .c-threat-attack > span:first-child, .rng-app .c-threat-attack b { color: var(--ui-red-text); }
@@ -80,11 +82,14 @@
 .rng-session-control select { width: 108px; min-width: 0; }
 .rng-session-control select[aria-label='Speed'] { width: 64px; }
 .rng-top .c-top-state, .rng-top .c-top-actions { flex: none; white-space: nowrap; }
+/* The status strip: threat, clock, scores and connection on one quiet line, separated by thin rules. */
+.rng-status.c-top-actions { display: flex; align-items: center; gap: 0; margin-left: auto; color: var(--ui-text-2); }
+.rng-status > * { padding: 0 var(--sp-3); border-left: 1px solid var(--ui-border); line-height: var(--lh-tight); }
+.rng-status > :first-child { border-left: 0; padding-left: 0; }
+.rng-status > :last-child { padding-right: 0; }
+.rng-status .c-replay-word { margin: 0; display: inline-flex; align-items: center; gap: var(--sp-2); }
 .rng-session-control.c-replay { flex: 1 1 auto; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
 .rng-session-control > * { flex: none; white-space: nowrap; }
-/* The status text is the one item that gives way when the bar is tight; the full text is in its tooltip. */
-.rng-session-control .c-replay-word { flex: 0 1 auto; min-width: 56px; display: block; overflow: hidden; text-overflow: ellipsis; }
-.rng-session-control .c-replay-word i { display: inline-block; margin-right: var(--sp-2); vertical-align: middle; }
 .rng-top .c-threat small { white-space: nowrap; }
 .rng-session-control { min-width: 0; }
 .rng-session-control .c-btn-icon .rng-glyph { display: block; margin: auto; }
@@ -99,8 +104,17 @@
 .rng-rail > *, .rng-rail .c-rail-label, .rng-rail .c-rail-caption { flex: none; white-space: nowrap; }
 .rng-rail .c-rail-icon .rng-glyph { display: block; }
 .rng-rail-fill { flex: 1; }
-.rng-rail-group { display: flex; align-items: center; gap: var(--sp-1); padding-left: var(--sp-3); border-left: 1px solid var(--ui-border); }
-.rng-rail-group .c-rail-caption { margin-right: var(--sp-1); }
+.rng-rail-zone { display: flex; align-items: center; gap: var(--sp-1); flex: none; }
+.rng-rail-zone .rng-select { margin-left: var(--sp-2); }
+.rng-quality { display: inline-flex; align-items: center; gap: var(--sp-2); margin-right: var(--sp-2); }
+.rng-quality .rng-select { margin-left: 0; }
+.rng-more { position: relative; display: inline-flex; }
+.rng-more-pop { position: fixed; z-index: 45; display: grid; gap: 2px; min-width: 220px; padding: var(--sp-1); border: 1px solid var(--ui-border); border-radius: var(--r-md); background: var(--ui-surface); box-shadow: var(--ui-shadow); animation: rng-fade var(--duration-fast) var(--motion-ease) both; }
+.rng-more-item { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ui-control); padding: 0 var(--sp-2); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ui-text); font: var(--fs-2) var(--ui-font); text-align: left; text-decoration: none; cursor: pointer; }
+.rng-app .rng-more-item.c-action-link { color: var(--ui-text); font-size: var(--fs-2); }
+.rng-more-item:hover, .rng-app .rng-more-item.c-action-link:hover { background: var(--ui-hover); color: var(--ui-text); }
+.rng-more-item .rng-glyph { color: var(--ui-text-2); }
+.rng-more-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: var(--ui-control); padding: 0 var(--sp-1) 0 var(--sp-2); color: var(--ui-text); font-size: var(--fs-2); }
 .rng-rail-compact { min-height: var(--ui-control); padding: 0 var(--sp-2); font-size: var(--fs-1); }
 .rng-rail .c-btn { min-height: var(--ui-control); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); }
 .rng-rail .c-btn-icon { width: var(--ui-control); }
@@ -115,9 +129,9 @@
 .rng-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .rng-box-select { position: absolute; z-index: 3; border: 1px dashed var(--ui-accent); background: var(--ui-accent-wash); pointer-events: none; }
 .rng-app .rng-map-heading h1 { font-size: var(--fs-5); letter-spacing: -0.01em; }
-.rng-app .rng-map-heading { left: 216px; }
+.rng-app .rng-map-heading { left: var(--rng-free-x); }
 .rng-app[data-stage='crypto'] .rng-map-heading, .rng-app[data-stage='stego'] .rng-map-heading { left: var(--sp-5); }
-.rng-summary.c-summary { left: 216px; bottom: var(--sp-3); max-width: min(560px, calc(100% - 216px - 236px)); font-size: var(--fs-2); }
+.rng-summary.c-summary { left: var(--rng-free-x); bottom: var(--sp-3); max-width: min(560px, calc(100% - var(--rng-free-x) - 220px)); font-size: var(--fs-2); }
 
 /* overlays inside the network view: one flat surface style */
 .rng-tools, .rng-guide, .rng-event-detail, .rng-gameover, .rng-loading, .rng-toast {
@@ -190,7 +204,7 @@
 
 /* ---------- tool strip (left edge of the network view): one row per action ---------- */
 .rng-tools {
-  top: var(--sp-4); left: var(--sp-3); bottom: var(--sp-3); width: 184px; padding: var(--sp-2) var(--sp-1); overflow-y: auto; overflow-x: hidden;
+  top: var(--sp-3); left: var(--sp-3); bottom: var(--sp-3); width: var(--rng-dock-w); padding: var(--sp-1); overflow-y: auto; overflow-x: hidden;
   display: flex; flex-direction: column; gap: var(--sp-3); scrollbar-width: thin;
 }
 .rng-tool-group { display: flex; flex-direction: column; gap: 1px; }
@@ -207,6 +221,15 @@
 .rng-tool:disabled { color: var(--ui-text-3); cursor: default; }
 .rng-tool:disabled kbd { color: var(--ui-text-3); }
 .rng-tool .rng-glyph { color: var(--ui-text-2); }
+.rng-dock-toggle { display: flex; align-items: center; gap: var(--sp-2); min-height: 28px; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ui-text-2); font: var(--fw-2) var(--fs-1) var(--ui-font); cursor: pointer; }
+.rng-dock-toggle:hover { background: var(--ui-hover); color: var(--ui-text); }
+/* Folded dock: icons only. The names stay in the accessibility tree and in each tooltip. */
+.rng-tools.is-collapsed { align-items: center; gap: var(--sp-1); }
+.rng-tools.is-collapsed .rng-dock-toggle { justify-content: center; width: var(--ui-control); padding: 0; }
+.rng-tools.is-collapsed .rng-tool { justify-content: center; width: var(--ui-control); padding: 0; }
+.rng-tools.is-collapsed .rng-tool span, .rng-tools.is-collapsed .rng-tool kbd, .rng-tools.is-collapsed .rng-tool-group h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rng-tools.is-collapsed .rng-tool .rng-dot { position: absolute; margin: -14px -14px 0 0; }
+.rng-tools.is-collapsed .rng-tool-group + .rng-tool-group { padding-top: var(--sp-1); border-top: 1px solid var(--ui-border); }
 .rng-tool.side-attacker:not(:disabled) .rng-glyph { color: var(--ui-red); }
 .rng-tool.side-defender:not(:disabled) .rng-glyph { color: var(--ui-teal); }
 
@@ -230,20 +253,22 @@
 .rng-panel-head p { margin: 0; color: var(--ui-text-2); font-size: var(--fs-2); }
 
 /* ---------- timeline ---------- */
-.rng-timeline.c-timeline { align-items: stretch; gap: var(--sp-4); min-height: 84px; padding: var(--sp-2) var(--sp-4); }
-.rng-clock.c-timeline-label { flex: 0 0 150px; align-content: center; gap: var(--sp-1); }
+.rng-timeline.c-timeline { align-items: center; gap: var(--sp-3); min-height: 48px; padding: var(--sp-2) var(--sp-4); }
+.rng-clock.c-timeline-label { flex: none; display: flex; align-items: center; gap: var(--sp-2); }
+.rng-clock .c-eyebrow { color: var(--ui-text); font-weight: var(--fw-2); }
 .rng-clock .rng-verify { min-height: 28px; padding: 0 var(--sp-2); }
-.rng-verify { min-height: var(--ui-control); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); margin-top: 2px; }
+.rng-verify { min-height: var(--ui-control); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); margin: 0; }
 .rng-clock > span.rng-good, .rng-clock > span.rng-bad { font: var(--fs-1) var(--ui-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rng-events { list-style: none; margin: 0; padding: 0 2px; display: flex; gap: var(--sp-1); overflow-x: auto; overflow-y: hidden; align-items: center; flex: 1; scrollbar-width: thin; }
 /* An event: no box, a 2px left rule whose colour and style carry its meaning (solid happened, dashed predicted,
    double defended), so colour is never the only cue. */
 .rng-event {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 136px; max-width: 190px; height: 56px;
-  padding: var(--sp-1) var(--sp-2); border: 0; border-left: 2px solid var(--ui-border-strong); border-radius: 0;
+  display: flex; flex-direction: row; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 300px; height: var(--ui-control);
+  padding: 0 var(--sp-2); border: 0; border-left: 2px solid var(--ui-border-strong); border-radius: 0;
   background: transparent; color: var(--ui-text); font: var(--fs-2) var(--ui-font); text-align: left; cursor: pointer;
 }
-.rng-event span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rng-event span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rng-event small { flex: none; white-space: nowrap; }
 .rng-event b { font-weight: var(--fw-2); }
 .rng-event b::first-letter { text-transform: uppercase; }
 .rng-event small { color: var(--ui-text-2); font: var(--fs-1) var(--ui-font); }
@@ -258,7 +283,7 @@
 .rng-event.result-failure b, .rng-event.result-miss b { color: var(--ui-text-2); font-weight: var(--fw-1); }
 .rng-event:hover { background: var(--ui-hover); }
 .rng-event.is-active { background: var(--ui-raised); box-shadow: inset 0 -2px 0 var(--ui-accent); }
-.rng-event-detail { left: 150px; bottom: var(--sp-3); width: min(460px, calc(100% - 380px)); padding: var(--sp-3) var(--sp-4); font-size: var(--fs-2); z-index: 7; box-shadow: var(--ui-shadow); }
+.rng-event-detail { left: var(--rng-free-x); bottom: var(--sp-3); width: min(460px, calc(100% - 380px)); padding: var(--sp-3) var(--sp-4); font-size: var(--fs-2); z-index: 7; box-shadow: var(--ui-shadow); }
 .rng-event-detail h3 { margin: 0 var(--sp-6) var(--sp-1) 0; font-size: var(--fs-3); font-weight: var(--fw-2); }
 .rng-event-detail .rng-btn.close { top: var(--sp-2); right: var(--sp-2); }
 .rng-event-detail.tone-happened { border-left: 2px solid var(--ui-red); }
@@ -273,7 +298,7 @@
 .rng-camctl button:hover, .rng-camctl button:focus-visible { background: var(--ui-hover); color: var(--ui-text); }
 .rng-camctl button[aria-pressed='true'] { background: var(--ui-accent-wash); color: var(--ui-accent); }
 /* Arrange mode toolbar (replaces the heading while it is open) */
-.rng-arrange { position: absolute; top: var(--sp-3); left: 216px; right: var(--sp-3); z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--ui-accent); border-radius: var(--r-md); background: var(--ui-surface); box-shadow: var(--ui-shadow); }
+.rng-arrange { position: absolute; top: var(--sp-3); left: var(--rng-free-x); right: var(--sp-3); z-index: 7; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--ui-accent); border-radius: var(--r-md); background: var(--ui-surface); box-shadow: var(--ui-shadow); }
 .rng-arrange-note { flex: 1 1 260px; margin: 0; color: var(--ui-text-2); font-size: var(--fs-2); }
 .rng-arrange-note b { color: var(--ui-text); margin-right: var(--sp-1); }
 .rng-arrange-snap { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--ui-text); font-size: var(--fs-2); }
@@ -287,7 +312,7 @@
 .rng-hint b { display: block; margin-bottom: var(--sp-1); font-size: var(--fs-3); }
 .rng-hint ul { margin: 0 0 var(--sp-2); padding-left: var(--sp-4); color: var(--ui-text-2); line-height: 1.5; }
 .rng-hint kbd { padding: 0 var(--sp-1); border: 1px solid var(--ui-border); border-radius: var(--r-sm); background: var(--ui-sunken); color: var(--ui-text); font: var(--fs-1) var(--ui-mono); }
-.rng-minimap { display: block; width: 120px; height: 120px; padding: 0; cursor: crosshair; border: 1px solid var(--ui-border); border-radius: var(--r-md); background: var(--ui-surface); }
+.rng-minimap { display: block; width: 104px; height: 104px; padding: 0; cursor: crosshair; border: 1px solid var(--ui-border); border-radius: var(--r-md); background: var(--ui-surface); }
 .rng-minimap-toggle { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 28px; padding: 0 var(--sp-2); border: 1px solid var(--ui-border); border-radius: var(--r-sm); background: var(--ui-surface); color: var(--ui-text-2); font: var(--fs-2) var(--ui-font); cursor: pointer; }
 .rng-minimap-toggle:hover, .rng-minimap-toggle:focus-visible { color: var(--ui-text); border-color: var(--ui-border-strong); }
 
@@ -496,7 +521,7 @@
 .rng-spinner { width: 14px; height: 14px; border: 2px solid var(--ui-border); border-top-color: var(--ui-accent); border-radius: 50%; animation: rng-spin 0.8s linear infinite; }
 
 /* ---------- lite 2D map (SVG user units, not CSS pixels) ---------- */
-.rng-lite { position: absolute; inset: 96px var(--sp-4) 44px 214px; }
+.rng-lite { position: absolute; inset: 96px var(--sp-4) 44px var(--rng-free-x); }
 .rng-lite svg { width: 100%; height: 100%; }
 .rng-lite text { font-family: var(--ui-font); font-size: 1.15px; fill: var(--ui-text); pointer-events: none; }
 .lite-zone rect { fill: color-mix(in srgb, var(--range-conduit) 5%, transparent); stroke: var(--ui-border); stroke-width: 0.15; cursor: pointer; }
@@ -527,16 +552,13 @@
 /* ---------- smaller screens ---------- */
 @media (max-width: 1600px) {
   .rng-tabs button .rng-glyph { display: none; }
-  .rng-top .c-action-link, .rng-rail .rng-rail-group .c-rail-caption { display: none; }
 }
 @media (max-width: 1240px) {
   .c-app.rng-app { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
   .rng-scores { display: none; }
-  .rng-rail .c-rail-caption { display: none; }
   /* The rail's scrollbar is hidden, so on narrower screens it wraps instead of hiding controls off the edge. */
   .rng-rail { flex-wrap: wrap; row-gap: var(--sp-1); overflow-x: visible; height: auto; min-height: 48px; padding-block: var(--sp-1); }
   .rng-rail-fill { display: none; }
-  .rng-rail-group:first-of-type { border-left: 0; padding-left: 0; }
 }
 @media (max-width: 980px) {
   .c-app.rng-app { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto; }
@@ -547,14 +569,14 @@
 }
 @media (max-width: 620px) {
   /* Phone: the camera modes share one row (44px tall touch targets, natural width) and wrap if they must. */
-  .rng-rail-group { flex-wrap: wrap; row-gap: var(--sp-1); max-width: 100%; }
+  .rng-rail-zone { flex-wrap: wrap; row-gap: var(--sp-1); max-width: 100%; }
   .rng-rail .c-rail-btn.rng-rail-compact { min-width: 44px; padding: 0 var(--sp-2); }
   .rng-app .c-btn, .rng-app .c-replay select, .rng-app .c-rail-btn { min-height: 44px; }
   .rng-app .c-btn-icon { min-width: 44px; }
   .rng-tools { top: auto; bottom: var(--sp-2); left: var(--sp-2); right: var(--sp-2); width: auto; height: 132px; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
   .rng-tool-group { flex: none; width: 320px; display: grid; grid-template-columns: 1fr 1fr; align-content: start; overflow-y: auto; }
   .rng-tool-group h3 { grid-column: 1 / -1; }
-  .rng-app .rng-map-heading, .rng-summary.c-summary { left: var(--sp-4); }
+  .rng-app { --rng-free-x: var(--sp-4); }
   .rng-summary.c-summary { display: none; }
   .rng-guide { left: var(--sp-2); right: var(--sp-2); width: auto; top: 80px; }
   .rng-event-detail { left: var(--sp-2); width: calc(100% - 20px); bottom: 150px; }
@@ -623,10 +645,12 @@
 
 /* grouped timeline: a quiet count, the newest entry highlighted */
 .rng-count { margin-left: var(--sp-1); color: var(--ui-text-2); font: var(--fs-1) var(--ui-mono); font-style: normal; }
-.rng-events li.is-latest .rng-event { min-width: 170px; max-width: 230px; background: var(--ui-raised); }
+.rng-events li.is-latest .rng-event { background: var(--ui-raised); }
+.rng-events li { flex: none; }
 
 /* Simple mode hides the counters */
 .rng-app[data-ui='simple'] .c-map-totals { display: none; }
 /* room for the Simple/Advanced switch at 1366 px: tighter scenario and camera selects */
 .rng-top .rng-session-control .c-select-scenario { width: 128px; }
 .rng-rail .rng-select[aria-label='Camera mode'] { width: 104px; }
+.rng-rail .rng-select[aria-label='Quality'] { width: 96px; }
