@@ -2,6 +2,7 @@
 // overlay, the 8 bit-planes as a stacked volume with a selected plane, and the extraction byte stream.
 // All pixels come from the PNGs the server returns (/api/x/lab/stego/*); bit-planes are computed from them here.
 import * as THREE from 'three'
+import { glowBlending } from '../engine/sceneTheme.js'
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 import { KIND } from '../engine/particles.js'
 
@@ -170,7 +171,7 @@ export class StegoStage {
     maskTex.minFilter = THREE.NearestFilter
     maskTex.generateMipmaps = false
     maskTex.needsUpdate = true
-    const overlay = new THREE.Mesh(new THREE.PlaneGeometry(11, 11 * (mask.height / mask.width)), new THREE.MeshBasicMaterial({ color: this.colors.happened, alphaMap: maskTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }))
+    const overlay = new THREE.Mesh(new THREE.PlaneGeometry(11, 11 * (mask.height / mask.width)), new THREE.MeshBasicMaterial({ color: this.colors.happened, alphaMap: maskTex, transparent: true, blending: glowBlending(), depthWrite: false, toneMapped: false }))
     overlay.rotation.x = -Math.PI / 2
     overlay.position.set(0, 3.0, 0)
     overlay.name = 'changed-pixels-overlay'
@@ -190,7 +191,7 @@ export class StegoStage {
       plane.userData.plane = k
       if (k === 0) {
         const diffTex = planeTexture(diff, stego.width, stego.height, toBytes(this.colors.happened), [0, 0, 0, 0])
-        const marks = new THREE.Mesh(plane.geometry.clone(), new THREE.MeshBasicMaterial({ map: diffTex, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }))
+        const marks = new THREE.Mesh(plane.geometry.clone(), new THREE.MeshBasicMaterial({ map: diffTex, transparent: true, depthWrite: false, toneMapped: false, blending: glowBlending() }))
         marks.position.z = 0.01
         marks.name = 'lsb-flips'
         plane.add(marks)

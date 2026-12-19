@@ -1,5 +1,6 @@
 // Reads the range palette from CSS custom properties (src/shared/theme.css). No colour literals live in JS.
 import { Color, SRGBColorSpace } from 'three'
+import { readSceneNumbers, sceneTheme } from './sceneTheme.js'
 
 export const PALETTE_TOKENS = {
   happened: '--range-happened',
@@ -16,6 +17,7 @@ export const PALETTE_TOKENS = {
   hostBody: '--range-host-body',
   hostTrim: '--range-host-trim',
   label: '--range-label',
+  outline: '--range-outline',
   muted: '--text-muted',
   zone_campus: '--range-zone-campus',
   zone_dmz: '--range-zone-dmz',
@@ -65,5 +67,7 @@ export function toColors(strings, light = false) {
 
 export function readPalette() {
   const light = document.documentElement.getAttribute('data-theme') === 'light'
-  return toColors(readPaletteStrings(), light)
+  const colors = toColors(readPaletteStrings(), light)
+  colors.scene = sceneTheme(colors, readSceneNumbers())
+  return colors
 }

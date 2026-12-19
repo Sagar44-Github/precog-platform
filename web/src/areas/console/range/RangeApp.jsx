@@ -109,6 +109,8 @@ export default function RangeApp() {
   const hostRef = useRef(null)
   const appRef = useRef(null)
   const gfx = useRef(null)
+  // A theme switch rebuilds the engine (new palette, materials, passes); this keeps the camera where it was.
+  const viewMemo = useRef(null)
   const lastSeq = useRef(0)
   const queue = useRef([])
   const live = useRef({})
@@ -270,6 +272,7 @@ export default function RangeApp() {
     gfx.current = g
     setThree(g)
     return () => {
+      if (g.framedKey) viewMemo.current = { key: g.framedKey, position: rig.camera.position.toArray(), target: rig.controls.target.toArray() }
       clearInterval(timer)
       offs.forEach((off) => off())
       g.picker.dispose()
@@ -300,7 +303,11 @@ export default function RangeApp() {
       const first = g.framedKey === null && !g.introDone
       g.framedKey = key.split(':').slice(0, 2).join(':')
       const view = g.rig.overview()
-      if (first && !reducedMotion) {
+      const memo = viewMemo.current
+      if (first && memo && memo.key === g.framedKey) {
+        g.rig.flyTo(memo.position, memo.target, { instant: true })
+        g.introDone = true
+      } else if (first && !reducedMotion) {
         const c = g.world.layout.bounds.center
         g.rig.flyTo([c[0] - 60, 120, c[2] + 160], [c[0], 0, c[2]], { instant: true })
         g.rig.flyTo(view.position, view.target, { duration: 2.6 })

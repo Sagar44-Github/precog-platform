@@ -1,6 +1,7 @@
 // The cyber-range digital twin: districts, hosts, racks, infrastructure, energy conduits, persistent
 // state visuals (shields, holographic twins, breach crystals, anchors, domes), forecast fields and effects.
 import * as THREE from 'three'
+import { glowBlending, sceneTheme, setGlowBlending } from '../engine/sceneTheme.js'
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -27,6 +28,9 @@ export class World {
     this.engine = engine
     this.colors = colors
     this.light = Boolean(colors.light)
+    // Every theme-dependent rendering choice (blending, lighting, material response, state gains, outlines).
+    this.theme = colors.scene || sceneTheme(colors)
+    setGlowBlending(this.theme.blending)
     this.onLabelClick = onLabelClick
     this.root = new THREE.Group()
     this.root.name = 'world'
@@ -68,16 +72,16 @@ export class World {
     this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     pmrem.dispose()
     scene.environment = this.envMap
-    scene.environmentIntensity = 0.35
+    scene.environmentIntensity = this.theme.environment
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMaterial(c.skyTop, c.skyHorizon, !this.light))
     this.sky.name = 'sky'
     this.sky.frustumCulled = false
     scene.add(this.sky)
-    scene.fog = new THREE.FogExp2(c.skyHorizon.clone(), 0.0042)
-    this.ambient = new THREE.HemisphereLight(c.skyHorizon.clone().lerp(new THREE.Color(1, 1, 1), 0.35), c.ground, 0.9)
+    scene.fog = new THREE.FogExp2(c.skyHorizon.clone(), 0.0042 * this.theme.fogScale)
+    this.ambient = new THREE.HemisphereLight(c.skyHorizon.clone().lerp(new THREE.Color(1, 1, 1), 0.35), c.ground, this.theme.hemisphere)
     this.ambient.name = 'ambient-hemisphere'
     scene.add(this.ambient)
-    const key = new THREE.DirectionalLight(new THREE.Color(1, 1, 1), 2.1)
+    const key = new THREE.DirectionalLight(new THREE.Color(1, 1, 1), this.theme.key)
     key.name = 'key-light'
     key.position.set(40, 70, 30)
     key.castShadow = this.engine.quality.shadows
@@ -89,7 +93,7 @@ export class World {
     scene.add(key.target)
     this.keyLight = key
     this.engine.keyLight = key
-    const rim = new THREE.DirectionalLight(c.conduit, 0.6)
+    const rim = new THREE.DirectionalLight(c.conduit, this.theme.rim)
     rim.position.set(-50, 20, -40)
     rim.name = 'rim-light'
     scene.add(rim)
@@ -121,7 +125,7 @@ export class World {
       ground = new Reflector(geometry, { clipBias: 0.003, textureWidth: 1024, textureHeight: 1024, color: new THREE.Color(1, 1, 1), shader })
       ground.material.uniforms.uGround.value.copy(this.colors.ground)
       ground.material.uniforms.uGrid.value.copy(this.colors.grid)
-      ground.material.uniforms.uReflect.value = this.light ? 0.12 : 0.32
+      ground.material.uniforms.uReflect.value = this.theme.reflect
     } else {
       ground = new THREE.Mesh(geometry, groundMaterial(this.colors))
     }
@@ -132,7 +136,7 @@ export class World {
     this.ground = ground
     // Separate shadow catcher so the custom ground shader stays simple.
     if (!this.shadowCatcher) {
-      this.shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShadowMaterial({ opacity: 0.38 }))
+      this.shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShadowMaterial({ opacity: this.theme.shadowOpacity }))
       this.shadowCatcher.rotation.x = -Math.PI / 2
       this.shadowCatcher.position.y = 0.01
       this.shadowCatcher.receiveShadow = true
@@ -175,7 +179,7 @@ export class World {
     const c = this.layout.bounds.center
     this.keyLight.position.set(c[0] + 45, 80, c[2] + 35)
     this.keyLight.target.position.set(c[0], 0, c[2])
-    this.engine.scene.fog.density = Math.min(0.006, 0.9 / Math.max(span, 60))
+    this.engine.scene.fog.density = Math.min(0.006, 0.9 / Math.max(span, 60)) * this.theme.fogScale
     return this.layout
   }
 
@@ -214,7 +218,7 @@ export class World {
       const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.08, bevelSegments: 2, curveSegments: 6 })
       geo.rotateX(-Math.PI / 2)
       const zoneColor = c[`zone_${d.id}`] || c.conduit
-      const mat = new THREE.MeshStandardMaterial({ color: c.ground.clone().lerp(c.hostBody, this.light ? 0.05 : 0.16).lerp(zoneColor, this.light ? 0.06 : 0.022), metalness: 0.3, roughness: 0.7 })
+      const mat = new THREE.MeshStandardMaterial({ color: c.ground.clone().lerp(c.hostBody, this.theme.district.body).lerp(zoneColor, this.theme.district.zone), metalness: 0.3, roughness: 0.7 })
       const platform = new THREE.Mesh(geo, mat)
       platform.position.set(d.center[0], 0, d.center[1])
       platform.receiveShadow = true
@@ -225,7 +229,7 @@ export class World {
       ring.holes.push(roundedRect(w + 0.1, dd + 0.1, 1.45))
       const edgeGeo = new THREE.ExtrudeGeometry(ring, { depth: 0.06, bevelEnabled: false, curveSegments: 6 })
       edgeGeo.rotateX(-Math.PI / 2)
-      const edge = new THREE.Mesh(edgeGeo, new THREE.MeshBasicMaterial({ color: zoneColor.clone().multiplyScalar(this.light ? 1 : 1.8), toneMapped: false }))
+      const edge = new THREE.Mesh(edgeGeo, new THREE.MeshBasicMaterial({ color: zoneColor.clone().multiplyScalar(this.theme.gain.edge), toneMapped: false }))
       edge.position.set(d.center[0], 0.36, d.center[1])
       edge.name = `district-edge-${d.id}`
       this.static.add(edge)
@@ -245,25 +249,36 @@ export class World {
     const base = c.hostBody.clone().lerp(c[`zone_${host?.zone}`] || c.conduit, 0.22)
     const st = state?.state || 'normal'
     if (this.debugView === 'lod') return null
-    if (st === 'compromised') return c.happened.clone().multiplyScalar(1.6)
-    if (st === 'contained') return c.defended.clone().multiplyScalar(0.9)
-    if (st === 'shadowed') return c.shadow.clone().multiplyScalar(1.1)
-    if (this.selection?.kind === 'host' && this.selection.id === hostId) return base.multiplyScalar(1.9)
-    if (this.hover?.kind === 'host' && this.hover.id === hostId) return base.multiplyScalar(1.45)
+    const gain = this.theme.gain
+    if (st === 'compromised') return c.happened.clone().multiplyScalar(gain.compromised)
+    if (st === 'contained') return c.defended.clone().multiplyScalar(gain.contained)
+    if (st === 'shadowed') return c.shadow.clone().multiplyScalar(gain.shadowed)
+    if (this.selection?.kind === 'host' && this.selection.id === hostId) return this.theme.selected(base)
+    if (this.hover?.kind === 'host' && this.hover.id === hostId) return this.theme.hover(base)
     return base
   }
 
   _hostMaterial(color = null) {
     const opts = { vertexColors: false }
     const m = this.materialModel === 'phong'
-      ? new THREE.MeshPhongMaterial({ ...opts, color: color || new THREE.Color(1, 1, 1), specular: new THREE.Color(0.55, 0.6, 0.65), shininess: 70, emissive: new THREE.Color(0.22, 0.22, 0.22) })
-      : new THREE.MeshStandardMaterial({ ...opts, color: color || new THREE.Color(1, 1, 1), metalness: 0.62, roughness: 0.34, emissive: new THREE.Color(0.22, 0.22, 0.22), envMapIntensity: 0.9 })
+      ? new THREE.MeshPhongMaterial({ ...opts, color: color || new THREE.Color(1, 1, 1), specular: new THREE.Color(0.55, 0.6, 0.65), shininess: 70, emissive: new THREE.Color().setScalar(this.theme.host.emissive) })
+      : new THREE.MeshStandardMaterial({ ...opts, color: color || new THREE.Color(1, 1, 1), metalness: this.theme.host.metalness, roughness: this.theme.host.roughness, emissive: new THREE.Color().setScalar(this.theme.host.emissive), envMapIntensity: this.theme.host.envMapIntensity })
     // Per-instance colour drives the emissive glow too, so a compromised (red) host visibly burns.
     m.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance *= vColor;\n#endif')
     }
     m.customProgramCacheKey = () => `host-${this.materialModel}`
     m.userData.base = { color: m.color.clone(), specular: m.specular?.clone(), metalness: m.metalness, roughness: m.roughness }
+    return m
+  }
+
+  /** Dark back-face hull, pushed out along the normals: a cheap outline that keeps light-theme hosts crisp. */
+  _outlineMaterial() {
+    const m = new THREE.MeshBasicMaterial({ color: this.theme.outline, side: THREE.BackSide })
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = transformed * 1.04 + normal * 0.045;')
+    }
+    m.customProgramCacheKey = () => 'host-outline'
     return m
   }
 
@@ -280,7 +295,7 @@ export class World {
       if (!byType.has(e.type)) byType.set(e.type, [])
       byType.get(e.type).push(e)
     })
-    const layer = { entries: Object.fromEntries(entries.map((e) => [e.id, e])), meshes: [], pick: new Map(), byType, individual: [] }
+    const layer = { entries: Object.fromEntries(entries.map((e) => [e.id, e])), meshes: [], outlines: [], pick: new Map(), byType, individual: [] }
     const matrix = new THREE.Matrix4()
     if (this.instancing) {
       for (const [type, list] of byType) {
@@ -303,6 +318,15 @@ export class World {
           this.static.add(mesh)
           layer.meshes.push(mesh)
           list.forEach((e) => layer.pick.set(`${mesh.uuid}:${e.index}`, e.id))
+          if (this.theme.outline) {
+            // Light theme: an inverted hull shares the host instances' matrices, so it follows LOD and layout.
+            const outline = new THREE.InstancedMesh(geometry, this._outlineMaterial(), list.length)
+            outline.instanceMatrix = mesh.instanceMatrix
+            outline.name = `host-outlines-${type}-${lod}`
+            outline.userData = { kind: 'host-outline' }
+            this.static.add(outline)
+            layer.outlines.push(outline)
+          }
         }
       }
     } else {
@@ -310,7 +334,7 @@ export class World {
         const geometry = hostGeometry(e.type, 'high')
         geometry.userData.shared = true
         const mesh = new THREE.Mesh(geometry, this._hostMaterial(this._hostColor(e.id, null)))
-        mesh.material.emissive.copy(mesh.material.color).multiplyScalar(0.22)
+        mesh.material.emissive.copy(mesh.material.color).multiplyScalar(this.theme.host.emissive)
         mesh.position.set(...e.position)
         mesh.castShadow = true
         mesh.receiveShadow = true
@@ -339,7 +363,7 @@ export class World {
     // time, so a sphere computed once would wrongly cull (and fail to ray-cast) the meshes that gain instances.
     const { center, radius } = this.layout.bounds
     const sphere = new THREE.Sphere(new THREE.Vector3(center[0], 3, center[2]), radius + 14)
-    for (const mesh of [...layer.meshes, halo]) mesh.boundingSphere = sphere.clone()
+    for (const mesh of [...layer.meshes, ...layer.outlines, halo]) mesh.boundingSphere = sphere.clone()
     this.hostLayer = layer
     // Decoys are holograms, not solid hosts.
     for (const host of this.network.hosts.filter((h) => h.decoy)) this._ensureDecoy(host)
@@ -373,13 +397,13 @@ export class World {
       let mesh
       if (item.type === 'internet') {
         mesh = new THREE.Group()
-        const wire = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: c.conduit.clone().multiplyScalar(1.4), wireframe: true, transparent: true, opacity: 0.55, toneMapped: false }))
-        const core = new THREE.Mesh(new THREE.SphereGeometry(2.3, 32, 16), new THREE.MeshStandardMaterial({ color: c.skyHorizon, emissive: c.conduit, emissiveIntensity: 0.55, metalness: 0.2, roughness: 0.6 }))
+        const wire = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: c.conduit.clone().multiplyScalar(this.theme.gain.wire), wireframe: true, transparent: true, opacity: 0.55, toneMapped: false }))
+        const core = new THREE.Mesh(new THREE.SphereGeometry(2.3, 32, 16), new THREE.MeshStandardMaterial({ color: this.theme.glow ? c.skyHorizon : c.conduit, emissive: c.conduit, emissiveIntensity: 0.55 * this.theme.gain.infraEmissive, metalness: 0.2, roughness: 0.6 }))
         mesh.add(wire, core)
         mesh.userData.spin = wire
       } else {
         const color = item.type === 'firewall' ? c.zone_dmz : item.type === 'router' ? c.zone_core : c.hostTrim
-        mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: c.hostBody, emissive: color, emissiveIntensity: item.type === 'firewall' ? 0.55 : 0.35, metalness: 0.7, roughness: 0.32 }))
+        mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: c.hostBody, emissive: color, emissiveIntensity: (item.type === 'firewall' ? 0.55 : 0.35) * this.theme.gain.infraEmissive, metalness: this.theme.glow ? 0.7 : 0.15, roughness: this.theme.glow ? 0.32 : 0.6 }))
         mesh.castShadow = true
         if (item.type === 'firewall') {
           const d = this.layout.districts.find((z) => z.id === (item.id === 'edge-fw' ? 'dmz' : 'datacenter'))
@@ -473,7 +497,7 @@ export class World {
     const crown = this.network.crown_jewel
     if (crown && this.layout.nodes[crown]) {
       const p = this.nodePosition(crown, 1)
-      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.32, 7, 12, 1, true), new THREE.MeshBasicMaterial({ color: c.zone_core, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }))
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.32, 7, 12, 1, true), new THREE.MeshBasicMaterial({ color: c.zone_core, transparent: true, opacity: 0.35, blending: glowBlending(), depthWrite: false, toneMapped: false }))
       beacon.position.set(p[0], p[1] + 3.6, p[2])
       beacon.name = 'crown-jewel-beacon'
       this.dynamic.add(beacon)
@@ -534,11 +558,11 @@ export class World {
         for (const mesh of layer.meshes) if (mesh.userData.type === e.type) mesh.setColorAt(e.index, color)
       } else if (e.mesh) {
         e.mesh.material.color.copy(color)
-        e.mesh.material.emissive.copy(color).multiplyScalar(0.22)
+        e.mesh.material.emissive.copy(color).multiplyScalar(this.theme.host.emissive)
       }
       const state = st?.state || 'normal'
       const haloColor = state === 'compromised' ? c.happened : state === 'contained' ? c.defended : state === 'shadowed' ? c.shadow : st?.detected ? c.detected : c.conduit.clone().multiplyScalar(0.45)
-      layer.halo.setColorAt(e.halo, haloColor.clone().multiplyScalar(state === 'normal' ? 1 : 2))
+      layer.halo.setColorAt(e.halo, haloColor.clone().multiplyScalar(state === 'normal' ? 1 : this.theme.gain.halo))
     }
     layer.meshes.forEach((m) => { if (m.instanceColor) m.instanceColor.needsUpdate = true })
     layer.halo.instanceColor.needsUpdate = true
@@ -635,7 +659,7 @@ export class World {
     const twin = new THREE.Mesh(geometry, hologramMaterial(this.colors.shadow))
     twin.position.set(0, 2.6, 0)
     twin.scale.setScalar(1.05)
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6, 1, true), new THREE.MeshBasicMaterial({ color: this.colors.shadow, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }))
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6, 1, true), new THREE.MeshBasicMaterial({ color: this.colors.shadow, transparent: true, opacity: 0.5, blending: glowBlending(), depthWrite: false }))
     beam.position.y = 1.5
     group.add(twin, beam)
     group.position.set(p[0], p[1], p[2])

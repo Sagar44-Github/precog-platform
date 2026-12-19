@@ -556,16 +556,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   --range-hud-border: var(--border);
   --range-hud-text: var(--text);
   --range-hud-muted: var(--text-muted);
+  /* Scene theme (engine/sceneTheme.js): 1 = glow look (additive light, bloom); fog and exposure scale. */
+  --range-glow: 1;
+  --range-fog-scale: 1;
+  --range-exposure: 1.05;
+  --range-outline: hsl(212 30% 70%);
 }
 
 :root[data-theme="light"] {
   --range-encrypted: hsl(40 86% 40%);
   --range-sky-top: hsl(0 0% 88%);
   --range-sky-horizon: hsl(0 0% 98%);
-  --range-ground: hsl(0 0% 94%);
-  --range-grid: hsl(0 0% 52%);
   --range-conduit: hsl(212 70% 44%);
-  --range-host-body: hsl(0 0% 80%);
+  --range-host-body: hsl(214 20% 34%);
   --range-host-trim: hsl(212 40% 34%);
   --range-zone-campus: hsl(212 60% 44%);
   --range-zone-dmz: hsl(34 78% 40%);
@@ -574,4 +577,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   --range-zone-iot: hsl(140 36% 34%);
   --range-zone-core: hsl(44 70% 36%);
   --range-zone-edge: hsl(0 0% 42%);
+  /* Light scene: normal blending, no bloom, matte dark hosts with dark outlines on a light ground. */
+  --range-glow: 0;
+  --range-fog-scale: 0.35;
+  --range-exposure: 1;
+  --range-outline: hsl(220 30% 12%);
+  --range-ground: hsl(0 0% 95%);
+  --range-grid: hsl(214 12% 72%);
 }

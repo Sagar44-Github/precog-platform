@@ -25,7 +25,8 @@ const port = Number(process.env.UX_PORT || 55190)
 export const base = `http://127.0.0.1:${port}`
 const password = randomBytes(18).toString('hex')
 const gpu = process.env.UX_GPU !== '0'
-const strict = process.env.UX_ASSERT === '1'
+// UX_ASSERT=contrast,labels (or 1 for all): which targets fail the run.
+const checks = new Set(process.env.UX_ASSERT === '1' ? ['contrast', 'labels'] : String(process.env.UX_ASSERT || '').split(',').filter(Boolean))
 const THEMES = ['light', 'dark']
 const VIEWPORTS = [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]
 const NODE_CONTRAST = 3
@@ -61,6 +62,15 @@ export async function waitForBackend(proc) {
 function channel(v) { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
 export function luminance([r, g, b]) { return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b) }
 export function contrast(a, b) { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+
+/** Parses a computed CSS colour (rgb/rgba/color(srgb ...)) and composites it over `under`. */
+export function rgba(value, under = [255, 255, 255]) {
+  const nums = String(value).match(/-?[\d.]+/g)?.map(Number) || [0, 0, 0, 0]
+  const unit = String(value).startsWith('color(')
+  const [r, g, b] = nums.slice(0, 3).map((n) => (unit ? n * 255 : n))
+  const a = nums.length > 3 ? nums[3] : 1
+  return [r * a + under[0] * (1 - a), g * a + under[1] * (1 - a), b * a + under[2] * (1 - a)]
+}
 
 function pixel(png, x, y) {
   const i = (png.width * Math.round(y) + Math.round(x)) * 4
@@ -126,9 +136,13 @@ export async function measure(page) {
       if (w > 2 && h > 2) overlaps += 1
     }
     const map = document.querySelector('.rng-minimap, .rng-map-mini, [data-minimap]')?.getBoundingClientRect()
-    return { visible: rects.length, overlaps, minimapShare: map ? Number(((map.width * map.height) / (stage.width * stage.height)).toFixed(3)) : 0 }
+    const colours = els.slice(0, 30).flatMap((el) => [el.querySelector('b') || el, el.querySelector('span')].filter(Boolean).map((t) => ({ fg: getComputedStyle(t).color, bg: getComputedStyle(el).backgroundColor })))
+    return { visible: rects.length, overlaps, colours, minimapShare: map ? Number(((map.width * map.height) / (stage.width * stage.height)).toFixed(3)) : 0 }
   })
   const stats = await page.evaluate(() => window.__precogRange.stats())
+  const labelContrasts = labels.colours.map(({ fg, bg: lb }) => contrast(rgba(fg, bg), rgba(lb, bg)))
+  delete labels.colours
+  labels.minContrast = labelContrasts.length ? Number(Math.min(...labelContrasts).toFixed(2)) : null
   const sorted = nodes.map((n) => n.contrast).sort((a, b) => a - b)
   return {
     background: bg, nodes: nodes.length, minNodeContrast: sorted[0] ?? null, medianNodeContrast: sorted[Math.floor(sorted.length / 2)] ?? null,
@@ -196,9 +210,10 @@ async function main() {
           const file = `${tag}-${theme}-${size}-${state}.png`
           await page.screenshot({ path: join(out, file) })
           report.runs.push({ theme, viewport: size, state, file, ...m })
-          console.log(`${theme} ${size} ${state}: nodes ${m.nodes}, min contrast ${m.minNodeContrast}, labels ${m.labels.visible} (${m.labels.overlaps} overlapping), minimap ${m.labels.minimapShare}, ${m.fps} FPS`)
-          if (strict && m.minNodeContrast !== null && m.minNodeContrast < NODE_CONTRAST) report.failures.push(`${file}: node contrast ${m.minNodeContrast} < ${NODE_CONTRAST} (${m.nodesBelow3.join(', ')})`)
-          if (strict && m.labels.overlaps > MAX_OVERLAPS) report.failures.push(`${file}: ${m.labels.overlaps} overlapping label pairs`)
+          console.log(`${theme} ${size} ${state}: nodes ${m.nodes}, min contrast ${m.minNodeContrast}, labels ${m.labels.visible} (${m.labels.overlaps} overlapping, min text contrast ${m.labels.minContrast}), minimap ${m.labels.minimapShare}, ${m.fps} FPS, ${m.drawCalls} calls`)
+          if (checks.has('contrast') && m.labels.minContrast !== null && m.labels.minContrast < 4.5) report.failures.push(`${file}: label text contrast ${m.labels.minContrast} < 4.5`)
+          if (checks.has('contrast') && m.minNodeContrast !== null && m.minNodeContrast < NODE_CONTRAST) report.failures.push(`${file}: node contrast ${m.minNodeContrast} < ${NODE_CONTRAST} (${m.nodesBelow3.join(', ')})`)
+          if (checks.has('labels') && m.labels.overlaps > MAX_OVERLAPS) report.failures.push(`${file}: ${m.labels.overlaps} overlapping label pairs`)
         }
         await openConsole(page, '?preset=demo-6&mode=sandbox&seed=1337&quality=medium&autoquality=0')
         await record('idle')

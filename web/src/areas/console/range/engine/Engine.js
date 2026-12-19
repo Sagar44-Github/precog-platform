@@ -84,8 +84,10 @@ export class Engine {
 
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false, stencil: false })
     renderer.outputColorSpace = THREE.SRGBColorSpace
-    renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.05
+    // Tone mapping and exposure come from the scene theme (engine/sceneTheme.js): ACES for the dark glow look,
+    // Neutral for light, which keeps light albedos from being pushed to white.
+    renderer.toneMapping = colors?.scene?.toneMapping ?? THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = colors?.scene?.exposure ?? 1.05
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFShadowMap // r186: PCF with hardware comparison; PCFSoft was folded into it
     renderer.domElement.className = 'rng-canvas'
@@ -190,7 +192,8 @@ export class Engine {
       this.passes.ssao = ssao
       composer.addPass(ssao)
     }
-    if (q.bloom) {
+    // Bloom is a dark-theme effect: on a light background almost every pixel passes its threshold.
+    if (q.bloom && this.colors?.scene?.bloom !== false) {
       const bloom = new UnrealBloomPass(new THREE.Vector2(size.w, size.h), 0.85, 0.55, 0.62)
       this.passes.bloom = bloom
       composer.addPass(bloom)
@@ -207,6 +210,7 @@ export class Engine {
     }
     const finish = new ShaderPass(FINISH_SHADER)
     this.passes.finish = finish
+    finish.uniforms.uVignette.value = this.colors?.scene?.vignette ?? 0.9
     composer.addPass(finish)
     composer.addPass(new OutputPass())
     if (q.antialias === 'fxaa' || q.antialias === 'taa') {

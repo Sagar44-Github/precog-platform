@@ -1,6 +1,7 @@
 // Transient 3D effects spawned by range events. Each effect owns its meshes and returns false from
 // update() when it has finished; the manager then disposes it. Materials are pooled per type.
 import * as THREE from 'three'
+import { glowBlending } from '../engine/sceneTheme.js'
 import { createPath } from '../engine/curves.js'
 import { applyDissolve, shockwaveMaterial, trailMaterial } from '../engine/shaders.js'
 import { KIND } from '../engine/particles.js'
@@ -226,7 +227,7 @@ export class EffectManager {
   /** Radar sweep: a slow ring plus a short-lived vertical scan plane. */
   scan(at) {
     this.shockwave(at, { color: 'conduit', size: 4.5, duration: 1.6 })
-    const material = new THREE.MeshBasicMaterial({ color: this.color('conduit'), transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    const material = new THREE.MeshBasicMaterial({ color: this.color('conduit'), transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false, blending: glowBlending() })
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), material)
     plane.position.set(at[0], 1.3, at[2])
     this.group.add(plane)
@@ -240,7 +241,7 @@ export class EffectManager {
 
   /** Rising rings (patch applied / keys rotated). */
   rings(at, { color = 'defended', count = 3 } = {}) {
-    const material = new THREE.MeshBasicMaterial({ color: this.color(color), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+    const material = new THREE.MeshBasicMaterial({ color: this.color(color), transparent: true, opacity: 0.9, blending: glowBlending(), depthWrite: false })
     const geometry = new THREE.TorusGeometry(0.9, 0.04, 6, 40)
     const meshes = Array.from({ length: count }, (_, i) => {
       const m = new THREE.Mesh(geometry, material)

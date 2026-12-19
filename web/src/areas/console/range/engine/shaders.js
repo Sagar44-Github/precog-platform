@@ -1,5 +1,6 @@
 // Custom GLSL materials for the cyber range. Every colour arrives as a uniform read from CSS tokens.
 import * as THREE from 'three'
+import { glowBlending } from './sceneTheme.js'
 
 const OUTPUT = /* glsl */ `
   #include <tonemapping_fragment>
@@ -68,7 +69,7 @@ export function conduitMaterial(colors, stateTexture, linkCount) {
       }`,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: glowBlending(),
   })
 }
 
@@ -97,7 +98,7 @@ export function shieldMaterial(color) {
         gl_FragColor = vec4(uColor * (0.6 + fres + ripple * 2.0), a);
         ${OUTPUT}
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: glowBlending(), side: THREE.DoubleSide,
   })
 }
 
@@ -115,7 +116,7 @@ export function shockwaveMaterial(color) {
         gl_FragColor = vec4(uColor * 2.2, a);
         ${OUTPUT}
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: glowBlending(), side: THREE.DoubleSide,
   })
 }
 
@@ -141,7 +142,7 @@ export function forecastConeMaterial(color) {
         gl_FragColor = vec4(uColor * (1.2 + n), a * 0.85);
         ${OUTPUT}
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: glowBlending(), side: THREE.DoubleSide,
   })
 }
 
@@ -170,7 +171,7 @@ export function hologramMaterial(color) {
         gl_FragColor = vec4(uColor * (1.1 + fres * 1.5), a);
         ${OUTPUT}
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, blending: glowBlending(),
   })
 }
 
@@ -231,7 +232,7 @@ export function trailMaterial(color) {
         gl_FragColor = vec4(uColor * (1.4 + headGlow + core), a);
         ${OUTPUT}
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: glowBlending(), side: THREE.DoubleSide,
   })
 }
 
@@ -347,7 +348,7 @@ export function particleMaterial(colors, pixelRatio = 1) {
         gl_FragColor = vec4(c * (k == 5 ? 0.6 : 2.0), a * fade * (k == 5 ? 0.5 : 1.0));
         ${OUTPUT}
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, blending: glowBlending(),
   })
 }
 

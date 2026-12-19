@@ -1,6 +1,7 @@
 // 3D audit timeline: the session's hash-chained events as beads on a B-spline ribbon arching behind the city.
 // Bead colour follows who acted (red attacker, violet Precog, teal defender); size marks the chain head.
 import * as THREE from 'three'
+import { glowBlending } from '../engine/sceneTheme.js'
 import { createPath } from '../engine/curves.js'
 import { ribbonGeometry } from './effects.js'
 import { tone } from '../logic/effects.js'
@@ -48,7 +49,7 @@ export class AuditRibbon {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, blending: glowBlending(), side: THREE.DoubleSide,
     })
     this.band = new THREE.Mesh(ribbonGeometry(this.path, 160), material)
     this.band.name = 'audit-band'
