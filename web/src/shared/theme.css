@@ -525,3 +525,53 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .c-table-wrap, .c-event-list, .c-log-list { max-width: 100%; overflow-x: auto; }
   canvas { max-width: 100%; }
 }
+
+/* Live console 3D scene (console-best). Visual language: red = happened, violet = Precog predicts, teal = defender
+   did. The scene keeps the console's palette: black ground, neutral greys, the accent blue for links. The 3D engine
+   reads every colour below through getComputedStyle; scene code holds no colour literals. */
+:root {
+  --range-happened: var(--state-compromised);
+  --range-predicted: var(--forecast);
+  --range-defended: var(--state-contained);
+  --range-shadow: var(--state-shadowed);
+  --range-detected: var(--severity-medium);
+  --range-encrypted: hsl(46 86% 64%);
+  --range-sky-top: hsl(0 0% 1%);
+  --range-sky-horizon: hsl(0 0% 8%);
+  --range-ground: hsl(0 0% 3%);
+  --range-grid: hsl(0 0% 46%);
+  --range-conduit: var(--accent);
+  --range-host-body: hsl(0 0% 24%);
+  --range-host-trim: hsl(212 30% 80%);
+  --range-label: var(--text);
+  --range-zone-campus: hsl(212 62% 68%);
+  --range-zone-dmz: hsl(38 76% 64%);
+  --range-zone-servers: hsl(0 0% 70%);
+  --range-zone-datacenter: hsl(222 40% 72%);
+  --range-zone-iot: hsl(140 32% 60%);
+  --range-zone-core: hsl(48 52% 66%);
+  --range-zone-edge: hsl(0 0% 56%);
+  --range-hud-glass: var(--surface);
+  --range-hud-glass-strong: var(--surface-raised);
+  --range-hud-border: var(--border);
+  --range-hud-text: var(--text);
+  --range-hud-muted: var(--text-muted);
+}
+
+:root[data-theme="light"] {
+  --range-encrypted: hsl(40 86% 40%);
+  --range-sky-top: hsl(0 0% 88%);
+  --range-sky-horizon: hsl(0 0% 98%);
+  --range-ground: hsl(0 0% 94%);
+  --range-grid: hsl(0 0% 52%);
+  --range-conduit: hsl(212 70% 44%);
+  --range-host-body: hsl(0 0% 80%);
+  --range-host-trim: hsl(212 40% 34%);
+  --range-zone-campus: hsl(212 60% 44%);
+  --range-zone-dmz: hsl(34 78% 40%);
+  --range-zone-servers: hsl(0 0% 40%);
+  --range-zone-datacenter: hsl(222 40% 46%);
+  --range-zone-iot: hsl(140 36% 34%);
+  --range-zone-core: hsl(44 70% 36%);
+  --range-zone-edge: hsl(0 0% 42%);
+}
