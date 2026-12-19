@@ -618,6 +618,10 @@ def containment_propose():
         raise ApiError("bad_request", "'requested_by' must be 'console' or 'mobile'.", 400)
     if mode not in ("contain", "shadow", "cut"):
         raise ApiError("bad_request", "'mode' must be 'contain', 'shadow', or 'cut'.", 400)
+    if mode == "contain":
+        state = next((h.get("state") for h in ctx["world"].graph().get("hosts", []) if h.get("host_id") == target), None)
+        if state == "shadowed":
+            raise ApiError("shadowed", "%s is shadowed to the decoy. Use Cut channel to end the engagement." % target, 409)
     containment = ctx["hooks"].require("containment")
     propose = containment.propose
     if _accepts_keyword(propose, "mode"):

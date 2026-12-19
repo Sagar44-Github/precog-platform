@@ -214,3 +214,30 @@
   .c-dialog { padding: 18px; }
   .c-dialog-actions .c-mono { flex-basis: 100%; margin-left: 0; }
 }
+
+/* Channel inspector: the real crypto behind each channel message (theme variables only) */
+.c-insp { display: grid; gap: 8px; margin-top: 6px; }
+.c-insp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.c-insp-body, .c-insp-tamper, .c-insp-honey, .c-insp-handshake { display: grid; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface-sunken); font-size: 14px; }
+.c-insp h4 { margin: 0 0 4px; font: 600 13px var(--font-ui); color: var(--text); display: flex; gap: 6px; align-items: center; }
+.c-insp-handshake h4 { margin: 0; font: 600 13px var(--font-ui); }
+.c-insp-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.c-insp dl, .c-insp-handshake dl { display: grid; gap: 3px; margin: 0; }
+.c-insp-row { display: grid; grid-template-columns: 110px 1fr; gap: 6px; }
+.c-insp-row dt { color: var(--text-muted); font-size: 12px; }
+.c-insp-row dd { margin: 0; overflow-wrap: anywhere; font-size: 12px; color: var(--text); }
+.c-insp-row dd.c-mono { font-family: var(--font-mono); }
+.c-insp-plain { margin: 0; max-height: 180px; overflow: auto; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); font: 12px/1.45 var(--font-mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.c-insp-note { margin: 0; padding-left: 8px; border-left: 2px solid var(--state-shadowed); color: var(--text); font-size: 14px; }
+.c-insp-steps { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; color: var(--text); }
+.c-insp-steps .c-mono { font-family: var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }
+.c-insp-tap summary { cursor: pointer; color: var(--text-muted); font-size: 13px; }
+.c-insp-verdict { margin: 0; font-weight: 600; }
+.c-insp-verdict.is-ok { color: var(--state-contained); }
+.c-insp-verdict.is-bad { color: var(--severity-critical); }
+.c-insp-heatmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(9px, 1fr)); gap: 2px; }
+.c-insp-heatmap span { height: 9px; border-radius: 2px; background: var(--border); }
+.c-insp-heatmap span.is-changed { background: var(--severity-critical); outline: 2px solid var(--text); outline-offset: -1px; }
+.c-insp-formulas { display: grid; gap: 6px; overflow-x: auto; color: var(--text); }
+.c-insp-chi p { margin: 4px 0; font-size: 13px; }
+.c-insp-help { cursor: help; color: var(--accent); }

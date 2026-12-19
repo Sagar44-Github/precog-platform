@@ -171,6 +171,9 @@ export const api = {
   channelFeed: (since = 0) => apiGet(`/api/x/channel/feed?since=${Number.isInteger(since) && since >= 0 ? since : 0}`),
   channelStatus: () => apiGet('/api/x/channel/status'),
   auditVerify: () => apiGet('/api/x/audit/verify'),
+  channelTrace: (eventId) => apiGet(`/api/x/channel/trace/${encodeURIComponent(eventId)}`),
+  channelTamper: (eventId, bit) => apiPost('/api/x/channel/tamper', Number.isInteger(bit) ? { event_id: eventId, bit } : { event_id: eventId }),
+  honeytokenTrace: (eventId) => apiPost('/api/x/channel/honeytoken/trace', { event_id: eventId }),
   // Crypto Lab (real X25519 + HKDF + AES-256-GCM from graph_channel.crypto, traced and verified)
   cryptoEncrypt: (plaintext, options = {}) => apiPost('/api/x/lab/crypto/encrypt', { plaintext, ...options }),
   cryptoDecrypt: (traceId) => apiPost('/api/x/lab/crypto/decrypt', { trace_id: traceId }),

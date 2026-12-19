@@ -8,6 +8,7 @@ import { AccuracyCounter, AttackPath2D, ForecastBars, SeverityBadge, StateChip }
 import { AlertVolumeChart, ForecastAccuracyChart } from '../charts/index.jsx'
 import { availableHostActions, CHANNEL_DIRECTION_META, CHANNEL_KIND_META, CHANNEL_ROUTE_META, channelFeedUrl, chooseReplayScenario, CONTAIN_COPY, containmentTargetForecastId, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, didReplayReset, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatTime, hostName, initialChannelFeed, initialContain, initialEngagementSession, replayButtons, replaySnapshot, replayWord, resolveForecastOutcome, sceneSummary, shouldResetContainFlow, SPEEDS, summarizeAuditVerify, threatLevel, timelineMarks } from './logic.js'
 import '../../shared/security-widgets.css'
+import { HandshakePanel, PacketInspector } from './ChannelInspector.jsx'
 
 // The operator panels reuse shared event and forecast facts while keeping the app shell's presentation consistent.
 
@@ -482,6 +483,8 @@ export function ChannelFeed({ feed = initialChannelFeed, state, hostId = null })
                 </div>
                 {event.text && <p className="c-channel-text">{event.text}</p>}
                 {event.file && <small className="c-mono c-muted">File: {event.file}</small>}
+                {event.kind === 'opened' && <HandshakePanel event={event} />}
+                {(event.kind === 'command' || event.kind === 'reply' || event.kind === 'exfil') && <PacketInspector event={event} />}
               </li>
             )
           })}
@@ -501,6 +504,9 @@ export function ConsoleOutcomeCard({ forecast, state, reeval = null }) {
         <small className="c-outcome-chain">
           {outcome.chainEndedEarly ? 'Attack chain ended early' : 'Attack chain continued'}
         </small>
+      )}
+      {reeval && typeof reeval.summary === 'string' && reeval.summary && (
+        <small className="c-outcome-reeval">Re-evaluation ({reeval.mode || 'contain'}): {reeval.summary}</small>
       )}
     </section>
   )

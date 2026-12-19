@@ -27,7 +27,7 @@ for (const file of files) {
   if (file.endsWith('.jsx')) {
     const target = join(out, relative(src, file).replace(/[\\/]/g, '__').replace(/\.jsx$/, '.mjs'))
     await build({
-      entryPoints: [file], outfile: target, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', loader: { '.js': 'jsx' }, logLevel: 'error',
+      entryPoints: [file], outfile: target, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', loader: { '.js': 'jsx', '.woff': 'empty', '.woff2': 'empty', '.ttf': 'empty' }, logLevel: 'error',
       banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" }
     })
     toRun.push(target)

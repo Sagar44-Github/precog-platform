@@ -110,3 +110,10 @@ def test_honeytoken_trace_rejects_a_changed_tag(ctx):
 def test_inspect_routes_require_login(client):
     assert client.get("/api/x/channel/trace/ch-000001").status_code == 401
     assert client.post("/api/x/channel/tamper", json={"event_id": "ch-000001"}).status_code == 401
+
+
+def test_shadowed_host_cannot_be_contained_directly(logged_in, world, live_channel):
+    live_channel.shadow("server-b")
+    reply = logged_in.post("/api/x/containment/propose", json={"target_host": "server-b", "mode": "contain"})
+    assert reply.status_code == 409
+    assert reply.get_json()["error"]["code"] == "shadowed"

@@ -232,5 +232,26 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
     fitGraph(graph, graph.graphData().nodes, cameraPreset, width, height)
   }, [cameraPreset, focusHostId, geometryKey, theme])
 
+  // An inspected channel packet travels along its 3D path (attacker -> host, or -> decoy mirror once shadowed).
+  useEffect(() => {
+    const onPacket = (event) => {
+      const graph = graphRef.current
+      if (!graph || live.current.reducedMotion || typeof graph.emitParticle !== 'function') return
+      const link = findPacketLink(graph.graphData().links, event.detail)
+      if (link) for (let i = 0; i < 3; i += 1) setTimeout(() => graph.emitParticle(link), i * 140)
+    }
+    window.addEventListener('precog:packet', onPacket)
+    return () => window.removeEventListener('precog:packet', onPacket)
+  }, [])
+
   return <div ref={holder} className="c-scene" role="presentation" data-theme={theme} data-reduced-motion={reducedMotion} />
+}
+
+const endId = (end) => (end && typeof end === 'object' ? end.id : end)
+
+/** The link an inspected packet travels: the decoy route or encrypted link that ends at its host (or decoy mirror). */
+export function findPacketLink(links, path) {
+  if (!path?.to || !Array.isArray(links)) return null
+  const touching = links.filter((link) => endId(link.target) === path.to || endId(link.source) === path.to)
+  return touching.find((link) => link.decoyRoute) || touching.find((link) => link.onPath) || touching.find((link) => link.encrypted) || touching[0] || null
 }
