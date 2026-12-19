@@ -1,0 +1,81 @@
+{
+ "experiment": "E7 audit hash chain",
+ "seed": 99,
+ "entries": 200,
+ "trials_per_type": 1000,
+ "environment": {
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 140 Stepping 2, GenuineIntel",
+  "commit": "cc5e04570e2bc49a238b398fce0b0735bfd0eefb",
+  "generated_at": "2026-12-19T16:11:31Z",
+  "numpy": "1.24.0",
+  "networkx": "3.6.1",
+  "cryptography": "50.0.2",
+  "PIL": "11.0.0",
+  "scipy": "1.15.3"
+ },
+ "intact_verify": {
+  "ok": true,
+  "broken_index": null,
+  "entries": 200
+ },
+ "results": {
+  "edit": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "first broken index",
+   "verify_ms_mean": 4.334567299869377
+  },
+  "edit_rehash": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "first broken index",
+   "verify_ms_mean": 4.833493099926272
+  },
+  "delete": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "first broken index",
+   "verify_ms_mean": 4.254997200114303
+  },
+  "insert_copy": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "first broken index",
+   "verify_ms_mean": 4.800969900083146
+  },
+  "insert_forged": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "first broken index",
+   "verify_ms_mean": 4.9358441999938805
+  },
+  "swap": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "first broken index",
+   "verify_ms_mean": 5.820513199781999
+  },
+  "truncate_tail": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "intact",
+   "verify_ms_mean": 8.738291899833712
+  },
+  "append_forged": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "intact",
+   "verify_ms_mean": 8.789850900138845
+  },
+  "rehash_suffix": {
+   "trials": 1000,
+   "correct": 1000,
+   "expected": "intact",
+   "verify_ms_mean": 8.115594100090675
+  }
+ },
+ "command": ".venv\\Scripts\\python.exe scripts\\paper\\e7_audit.py",
+ "note": "truncate_tail, append_forged and rehash_suffix are expected to pass verification: a hash chain without an external anchor (published head hash or signature) cannot detect them."
+}

@@ -1,0 +1,116 @@
+PASS | E1 rows in 56,661
+PASS | E1 missing/inf rows 81
+PASS | E1 duplicates 12,537
+PASS | E1 rows out 44,043
+PASS | E1 class counts
+PASS | E1 test rows 8,809 all seeds
+PASS | E1 seeds 0-4, CatBoost 1000, SMOTE 1000
+PASS | Abstract LCCDE F1 0.997
+PASS | E1 FPR near 0.3%
+PASS | E1 XGBoost best recall, F1, macro-F1
+PASS | E1 mean per-class F1 >= 0.94 except infiltration
+PASS | E1 infiltration F1 range 0.73-1.00
+PASS | E1 unseen max 6.1% (brute force)
+PASS | E1 unseen 0% bot and infiltration
+PASS | Abstract demo-6 Top-1 0.623
+PASS | Abstract rule 0.612
+PASS | Abstract uniform 0.518
+PASS | demo-6 Top-3 trivially 1.0
+PASS | Abstract packs Top-1 0.15-0.25
+PASS | ECE below 0.05; range 0.022-0.046
+PASS | demo-6 M-R 0.012
+PASS | demo-6 CI 0.009
+PASS | demo-6 better in 20 of 30
+PASS | demo-6 M-U 0.105
+PASS | seed-42 split: Markov below rule and uniform
+PASS | enterprise M-R 0.052-0.085, 27-29 splits
+PASS | enterprise Top-3 over uniform 0.066-0.135
+PASS | dc-300 gain 0.018
+PASS | dc-300 rule wins Top-3, log loss ~ uniform
+PASS | latency demo-6 7.8 us
+PASS | latency ent-120 67 us
+PASS | demo-6 topology 6 hosts 300 routes
+PASS | pack sizes 30/120/300/300 hosts, 180-360 routes
+PASS | demo-6 tau<=0.40 identical to tau=0
+PASS | tau<=0.4 precision 0.623
+PASS | tau<=0.4 routes 88.6%
+PASS | tau<=0.4 false shadows 0.644
+PASS | tau<=0.4 crown 12.3%
+PASS | tau=0.5 precision 0.715
+PASS | tau=0.5 routes 77.2%
+PASS | tau=0.5 false shadows 0.311
+PASS | tau>=0.75 same triggers as tau=1 (p=1 only)
+PASS | tau=0.75 routes 42.4%
+PASS | tau=0.75 crown 79.8%
+PASS | Abstract precision 0.62
+PASS | Abstract routes 0.89
+PASS | Abstract routes 0.42
+PASS | ent-120 tau=0 false shadows 1.66
+PASS | ent-120 tau=0 routes 38.1%
+PASS | ent-120 Top-3 set 44.2%
+PASS | ent-120 Top-3 set 3 decoys
+PASS | E4 BFS <= 43 us
+PASS | E4 reach <= 255 us
+PASS | E4 weighted max 1.6 ms (datacenter-150)
+PASS | E4 Yen < 1 ms
+PASS | E4 agreement everywhere
+PASS | E4 queries 3-20
+PASS | E5 10,000 flips rejected
+PASS | E5 handshake 539 us
+PASS | E5 token issue 64 us
+PASS | E5 token verify 154 us
+PASS | E5 seal <= 4 KiB 3.6-4.6 us
+PASS | E5 1 MiB 557 us
+PASS | E5 1.9 GB/s
+PASS | E5 reps 60-2000
+PASS | E5 1-bit plaintext flip -> 1 body bit
+PASS | E5 tag 50.0%, key 50.0%
+PASS | E5 entropy 1 KiB 7.795 vs 7.820
+PASS | E5 entropy 1 MiB 7.9998 both
+PASS | E5 entropy never reported below 1 KiB
+PASS | E7 6,000 exact indices
+PASS | E7 three undetectable kinds pass as intact
+PASS | E6 MSE 0.051/0.125/0.250/0.500
+PASS | E6 PSNR 61.09 to 51.14
+PASS | E6 mean SSIM >= 0.991 (0.998 terrain)
+PASS | E6 FPR terrain 70%, photo 90%
+PASS | E6 AUC 0.74-1.00 on terrain and photo
+PASS | E6 screenshot FPR 0, 60% (AUC 0.83) to 86% (AUC 0.93)
+PASS | E6 cover counts 100/100/100/20
+PASS | E6 synthetic gradients 200, seed 42, trivial
+PASS | E6 honeytoken PNG 50/50
+PASS | E6 honeytoken JPEG 0/50, BER ~0.5
+PASS | E8 5 of 5 consecutive
+PASS | E8 event-to-visible 27.9-67.3 ms
+PASS | E8 confirm-to-state-change 46.7-89.8 ms
+PASS | E8 confirm-to-state-change-cut 80.8-127.2 ms
+PASS | E8 compromise-to-forecast 0.0 (same poll)
+PASS | E8 35 checks per run
+PASS | E8 HTTP 401/400/409
+PASS | E8 20 accelerated replays, Shadow->Cut 1.0, 4 commands
+PASS | Part 2 rehearsal Shadow 47.4-64.3, Cut 72.3-113.1
+PASS | High preset 52-58 FPS
+PASS | tests 931 passed 1 skipped 0 failed (re-run)
+PASS | tables regenerate without error
+PASS | figure fig_calibration exists, is PDF and referenced
+PASS | figure fig_tau exists, is PDF and referenced
+PASS | figure fig_stego exists, is PDF and referenced
+PASS | figure fig_detection exists, is PDF and referenced
+PASS | figure fig_crypto exists, is PDF and referenced
+PASS | no \ph{} markers in the paper body
+PASS | no undefined references or citations
+PASS | no overfull boxes
+PASS | page count <= 7
+PASS | label fig:arch referenced
+PASS | label tab:detect referenced
+PASS | label fig:detect referenced
+PASS | label tab:forecast referenced
+PASS | label fig:calib referenced
+PASS | label fig:tau referenced
+PASS | label tab:graph referenced
+PASS | label tab:integrity referenced
+PASS | label fig:crypto referenced
+PASS | label fig:stego referenced
+PASS | label tab:e2e referenced
+PASS | tag hash in evidence log
+115 checks, 0 failed

@@ -1,0 +1,385 @@
+{
+ "experiment": "E6 steganography and honeytokens",
+ "seed": 7,
+ "environment": {
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 140 Stepping 2, GenuineIntel",
+  "commit": "cc5e04570e2bc49a238b398fce0b0735bfd0eefb",
+  "generated_at": "2026-12-19T16:12:58Z",
+  "numpy": "1.24.0",
+  "networkx": "3.6.1",
+  "cryptography": "50.0.2",
+  "PIL": "11.0.0",
+  "scipy": "1.15.3"
+ },
+ "detector": {
+  "function": "detect_events.stego.detect_lsb_chi_square",
+  "threshold_p_value": 0.5,
+  "prefix_windows": [
+   0.1,
+   0.25,
+   0.5,
+   1.0
+  ]
+ },
+ "part_a_detection_quality": {
+  "lab-terrain": {
+   "covers": 100,
+   "clean_false_positive_rate": 0.7,
+   "rates": {
+    "10%": {
+     "detection_rate": 1.0,
+     "auc": 0.9793,
+     "mean_payload_bytes": 613.0,
+     "mse": [
+      0.05056091308593749,
+      0.0008207496241709731
+     ],
+     "psnr_db": [
+      61.09322197065211,
+      0.07059271880450015
+     ],
+     "ssim": [
+      0.999778617247689,
+      3.289973633257465e-05
+     ]
+    },
+    "25%": {
+     "detection_rate": 1.0,
+     "auc": 0.9929,
+     "mean_payload_bytes": 1534.0,
+     "mse": [
+      0.12539082845052085,
+      0.001129246363204864
+     ],
+     "psnr_db": [
+      57.14832037765197,
+      0.03913407611683142
+     ],
+     "ssim": [
+      0.9994649530416576,
+      5.85442577017273e-05
+     ]
+    },
+    "50%": {
+     "detection_rate": 1.0,
+     "auc": 0.9989,
+     "mean_payload_bytes": 3068.0,
+     "mse": [
+      0.2507832845052082,
+      0.0016674732996088597
+     ],
+     "psnr_db": [
+      54.137912769231846,
+      0.02887220766630659
+     ],
+     "ssim": [
+      0.9989364012915217,
+      0.00010080438562583173
+     ]
+    },
+    "100%": {
+     "detection_rate": 1.0,
+     "auc": 0.9982,
+     "mean_payload_bytes": 6136.0,
+     "mse": [
+      0.5004545084635417,
+      0.002339189011117505
+     ],
+     "psnr_db": [
+      51.137204487389624,
+      0.02029059644106827
+     ],
+     "ssim": [
+      0.9978851402699874,
+      0.00013311497551779741
+     ]
+    }
+   }
+  },
+  "lab-city": {
+   "covers": 100,
+   "clean_false_positive_rate": 0.0,
+   "rates": {
+    "10%": {
+     "detection_rate": 0.96,
+     "auc": 1.0,
+     "mean_payload_bytes": 613.0,
+     "mse": [
+      0.05063374837239586,
+      0.0006981055668170266
+     ],
+     "psnr_db": [
+      61.086810823624845,
+      0.05980768270246837
+     ],
+     "ssim": [
+      0.9996414046292894,
+      8.651639224450084e-06
+     ]
+    },
+    "25%": {
+     "detection_rate": 1.0,
+     "auc": 1.0,
+     "mean_payload_bytes": 1534.0,
+     "mse": [
+      0.12551879882812503,
+      0.0011548592633250246
+     ],
+     "psnr_db": [
+      57.143897908134605,
+      0.03996870664797486
+     ],
+     "ssim": [
+      0.9991388795824563,
+      2.7966613591944953e-05
+     ]
+    },
+    "50%": {
+     "detection_rate": 1.0,
+     "auc": 1.0,
+     "mean_payload_bytes": 3068.0,
+     "mse": [
+      0.25040303548177073,
+      0.0015538243842123111
+     ],
+     "psnr_db": [
+      54.14449048627022,
+      0.026947438544528052
+     ],
+     "ssim": [
+      0.9985497268429282,
+      0.00011120257897809885
+     ]
+    },
+    "100%": {
+     "detection_rate": 1.0,
+     "auc": 1.0,
+     "mean_payload_bytes": 6136.0,
+     "mse": [
+      0.4995812988281249,
+      0.002339339074800813
+     ],
+     "psnr_db": [
+      51.14478897456002,
+      0.020322184856212896
+     ],
+     "ssim": [
+      0.9981020492018391,
+      0.0001542495480747181
+     ]
+    }
+   }
+  },
+  "screenshot": {
+   "covers": 100,
+   "clean_false_positive_rate": 0.0,
+   "rates": {
+    "10%": {
+     "detection_rate": 0.6,
+     "auc": 0.83,
+     "mean_payload_bytes": 613.0,
+     "mse": [
+      0.05058756510416667,
+      0.0007245387285987364
+     ],
+     "psnr_db": [
+      61.09080589432433,
+      0.06210395939560908
+     ],
+     "ssim": [
+      0.9992052445449086,
+      0.0011068153210202348
+     ]
+    },
+    "25%": {
+     "detection_rate": 0.72,
+     "auc": 0.865,
+     "mean_payload_bytes": 1534.0,
+     "mse": [
+      0.12544677734375,
+      0.0011705248783523922
+     ],
+     "psnr_db": [
+      57.146395158862695,
+      0.04043809918398373
+     ],
+     "ssim": [
+      0.9977557472253935,
+      0.0029285459127067225
+     ]
+    },
+    "50%": {
+     "detection_rate": 0.78,
+     "auc": 0.89,
+     "mean_payload_bytes": 3068.0,
+     "mse": [
+      0.250390625,
+      0.0015741211517133068
+     ],
+     "psnr_db": [
+      54.14470792251608,
+      0.027301012690953252
+     ],
+     "ssim": [
+      0.9954462470887094,
+      0.005778698618212256
+     ]
+    },
+    "100%": {
+     "detection_rate": 0.86,
+     "auc": 0.93,
+     "mean_payload_bytes": 6136.0,
+     "mse": [
+      0.5001973470052086,
+      0.0022730674185404776
+     ],
+     "psnr_db": [
+      51.139434217801046,
+      0.019753852358642996
+     ],
+     "ssim": [
+      0.9908907502149694,
+      0.011277163020183277
+     ]
+    }
+   }
+  },
+  "photo": {
+   "covers": 20,
+   "clean_false_positive_rate": 0.9,
+   "rates": {
+    "10%": {
+     "detection_rate": 1.0,
+     "auc": 0.74,
+     "mean_payload_bytes": 613.0,
+     "mse": [
+      0.050547281901041664,
+      0.0008275658349555374
+     ],
+     "psnr_db": [
+      61.094374630606396,
+      0.07073226487019392
+     ],
+     "ssim": [
+      0.9998568754334032,
+      6.730542210572968e-05
+     ]
+    },
+    "25%": {
+     "detection_rate": 1.0,
+     "auc": 0.75125,
+     "mean_payload_bytes": 1534.0,
+     "mse": [
+      0.12582600911458336,
+      0.0008947295240930346
+     ],
+     "psnr_db": [
+      57.13320384426784,
+      0.03091495913002362
+     ],
+     "ssim": [
+      0.9995983138164956,
+      0.00017244392334020975
+     ]
+    },
+    "50%": {
+     "detection_rate": 1.0,
+     "auc": 0.85875,
+     "mean_payload_bytes": 3068.0,
+     "mse": [
+      0.2502919514973958,
+      0.0013176882239507475
+     ],
+     "psnr_db": [
+      54.146392050126074,
+      0.02289707302585099
+     ],
+     "ssim": [
+      0.9992215980990495,
+      0.0002899001609955352
+     ]
+    },
+    "100%": {
+     "detection_rate": 1.0,
+     "auc": 0.8525,
+     "mean_payload_bytes": 6136.0,
+     "mse": [
+      0.5001413981119793,
+      0.002093397424546556
+     ],
+     "psnr_db": [
+      51.13991173966464,
+      0.01818864688202833
+     ],
+     "ssim": [
+      0.998455189564553,
+      0.0005379121193368965
+     ]
+    }
+   }
+  }
+ },
+ "part_b_honeytoken": {
+  "byte_exact": {
+   "sessions": 50,
+   "trace_success_rate": 1.0,
+   "tag_bit_error_rate_mean": 0.0,
+   "tag_bits": 456
+  },
+  "png_resave": {
+   "sessions": 50,
+   "trace_success_rate": 1.0,
+   "tag_bit_error_rate_mean": 0.0,
+   "tag_bits": 456
+  },
+  "png_resave_optimize": {
+   "sessions": 50,
+   "trace_success_rate": 1.0,
+   "tag_bit_error_rate_mean": 0.0,
+   "tag_bits": 456
+  },
+  "jpeg_q100_to_png": {
+   "sessions": 50,
+   "trace_success_rate": 0.0,
+   "tag_bit_error_rate_mean": 0.5014473684210526,
+   "tag_bits": 456
+  },
+  "jpeg_q95_to_png": {
+   "sessions": 50,
+   "trace_success_rate": 0.0,
+   "tag_bit_error_rate_mean": 0.49609649122807015,
+   "tag_bits": 456
+  },
+  "jpeg_q90_to_png": {
+   "sessions": 50,
+   "trace_success_rate": 0.0,
+   "tag_bit_error_rate_mean": 0.5031578947368421,
+   "tag_bits": 456
+  },
+  "jpeg_q75_to_png": {
+   "sessions": 50,
+   "trace_success_rate": 0.0,
+   "tag_bit_error_rate_mean": 0.500219298245614,
+   "tag_bits": 456
+  },
+  "jpeg_q50_to_png": {
+   "sessions": 50,
+   "trace_success_rate": 0.0,
+   "tag_bit_error_rate_mean": 0.5116666666666668,
+   "tag_bits": 456
+  },
+  "jpeg_bytes_q95": {
+   "sessions": 50,
+   "trace_success_rate": 0.0,
+   "tag_bit_error_rate_mean": null,
+   "tag_bits": 456
+  }
+ },
+ "command": ".venv\\Scripts\\python.exe scripts\\paper\\e6_stego.py",
+ "notes": [
+  "Payloads are embedded sequentially from the first pixel (lsb.embed); the prefix-window chi-square is designed for that.",
+  "The photo class has 20 tiles from a single JPEG-decoded photograph; treat it as indicative only."
+ ]
+}

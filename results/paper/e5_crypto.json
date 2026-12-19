@@ -1,0 +1,219 @@
+{
+ "experiment": "E5 channel cryptography",
+ "seed": 20261219,
+ "environment": {
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 140 Stepping 2, GenuineIntel",
+  "commit": "cc5e04570e2bc49a238b398fce0b0735bfd0eefb",
+  "generated_at": "2026-12-19T16:22:22Z",
+  "numpy": "1.24.0",
+  "networkx": "3.6.1",
+  "cryptography": "50.0.2",
+  "PIL": "11.0.0",
+  "scipy": "1.15.3"
+ },
+ "handshake_us": {
+  "median": 538.6,
+  "p95": 1104.874999999999,
+  "n": 1000,
+  "what": "2x generate_keypair + 2x derive_session_key (X25519 + HKDF-SHA256)"
+ },
+ "timing": [
+  {
+   "bytes": 16,
+   "reps": 2000,
+   "encrypt_median_us": 3.7,
+   "encrypt_p95_us": 6.404999999999996,
+   "decrypt_median_us": 3.8,
+   "decrypt_p95_us": 6.6,
+   "encrypt_MBps": 4.324324324324324,
+   "decrypt_MBps": 4.2105263157894735,
+   "overhead_bytes": 16
+  },
+  {
+   "bytes": 64,
+   "reps": 2000,
+   "encrypt_median_us": 3.6,
+   "encrypt_p95_us": 6.1,
+   "decrypt_median_us": 3.7,
+   "decrypt_p95_us": 6.204999999999996,
+   "encrypt_MBps": 17.77777777777778,
+   "decrypt_MBps": 17.297297297297295,
+   "overhead_bytes": 16
+  },
+  {
+   "bytes": 256,
+   "reps": 2000,
+   "encrypt_median_us": 3.6,
+   "encrypt_p95_us": 4.0,
+   "decrypt_median_us": 3.7,
+   "decrypt_p95_us": 4.0,
+   "encrypt_MBps": 71.11111111111111,
+   "decrypt_MBps": 69.18918918918918,
+   "overhead_bytes": 16
+  },
+  {
+   "bytes": 1024,
+   "reps": 2000,
+   "encrypt_median_us": 3.7,
+   "encrypt_p95_us": 6.4,
+   "decrypt_median_us": 3.9,
+   "decrypt_p95_us": 6.6,
+   "encrypt_MBps": 276.7567567567567,
+   "decrypt_MBps": 262.5641025641026,
+   "overhead_bytes": 16
+  },
+  {
+   "bytes": 4096,
+   "reps": 2000,
+   "encrypt_median_us": 4.6,
+   "encrypt_p95_us": 7.5,
+   "decrypt_median_us": 4.7,
+   "decrypt_p95_us": 7.604999999999995,
+   "encrypt_MBps": 890.4347826086957,
+   "decrypt_MBps": 871.4893617021277,
+   "overhead_bytes": 16
+  },
+  {
+   "bytes": 16384,
+   "reps": 400,
+   "encrypt_median_us": 6.5,
+   "encrypt_p95_us": 10.2,
+   "decrypt_median_us": 7.3,
+   "decrypt_p95_us": 11.4,
+   "encrypt_MBps": 2520.6153846153848,
+   "decrypt_MBps": 2244.3835616438355,
+   "overhead_bytes": 16
+  },
+  {
+   "bytes": 65536,
+   "reps": 400,
+   "encrypt_median_us": 12.8,
+   "encrypt_p95_us": 18.529999999999973,
+   "decrypt_median_us": 16.4,
+   "decrypt_p95_us": 24.159999999999947,
+   "encrypt_MBps": 5120.0,
+   "decrypt_MBps": 3996.09756097561,
+   "overhead_bytes": 16
+  },
+  {
+   "bytes": 262144,
+   "reps": 60,
+   "encrypt_median_us": 41.45,
+   "encrypt_p95_us": 93.935,
+   "decrypt_median_us": 58.65,
+   "decrypt_p95_us": 89.63499999999996,
+   "encrypt_MBps": 6324.3425814234015,
+   "decrypt_MBps": 4469.633418584825,
+   "overhead_bytes": 16
+  },
+  {
+   "bytes": 1048576,
+   "reps": 60,
+   "encrypt_median_us": 556.5,
+   "encrypt_p95_us": 741.0499999999998,
+   "decrypt_median_us": 650.5,
+   "decrypt_p95_us": 947.1899999999997,
+   "encrypt_MBps": 1884.2336028751124,
+   "decrypt_MBps": 1611.9538816295158,
+   "overhead_bytes": 16
+  }
+ ],
+ "tamper": {
+  "single_bit_flips": 10000,
+  "rejected": 10000,
+  "binding_trials_each": 1000,
+  "binding_rejected": {
+   "wrong_seq": 1000,
+   "wrong_direction": 1000,
+   "wrong_session_id": 1000,
+   "wrong_key": 1000
+  }
+ },
+ "replay": {
+  "trials": 1000,
+  "receiver_rejected_replayed_frame": 1000,
+  "sender_refused_reused_seq": 1000
+ },
+ "ed25519_confirmations": {
+  "trials": 1000,
+  "ttl_seconds": 60,
+  "first_use_accepted": 1000,
+  "replay_rejected": 1000,
+  "altered_binding_rejected": 1000,
+  "altered_signature_rejected": 1000,
+  "expired_rejected": 1000,
+  "issue_median_us": 63.9,
+  "verify_median_us": 153.75
+ },
+ "diffusion": {
+  "trials": 1000,
+  "message_bytes": 256,
+  "plaintext_1bit_body_bits_changed": {
+   "mean": 1.0,
+   "min": 1,
+   "max": 1
+  },
+  "plaintext_1bit_tag_bits_changed_pct": {
+   "mean": 49.971875,
+   "sd": 4.3723503434252144
+  },
+  "key_1bit_body_bits_changed_pct": {
+   "mean": 49.96533203125,
+   "sd": 1.1383651183361494
+  },
+  "hkdf_salt_1bit_key_bits_changed_pct": {
+   "mean": 50.010546875,
+   "sd": 3.185277156628469
+  },
+  "note": "AES-GCM encrypts in counter mode, so a 1-bit plaintext change flips exactly one ciphertext bit; diffusion appears in the 128-bit tag and under a key change. Fixed nonces used only in this diagnostic."
+ },
+ "entropy": {
+  "ciphertexts": [
+   {
+    "bytes": 1024,
+    "plaintext_entropy": 4.5559,
+    "ciphertext_entropy": 7.7954,
+    "expected_uniform_entropy": 7.8204
+   },
+   {
+    "bytes": 4096,
+    "plaintext_entropy": 4.5466,
+    "ciphertext_entropy": 7.9523,
+    "expected_uniform_entropy": 7.9551
+   },
+   {
+    "bytes": 65536,
+    "plaintext_entropy": 4.5458,
+    "ciphertext_entropy": 7.9973,
+    "expected_uniform_entropy": 7.9972
+   },
+   {
+    "bytes": 1048576,
+    "plaintext_entropy": 4.5456,
+    "ciphertext_entropy": 7.9998,
+    "expected_uniform_entropy": 7.9998
+   }
+  ],
+  "decoy_files": {
+   "payroll.png (honeytoken)": {
+    "bytes": 926,
+    "entropy": 7.5472,
+    "expected_uniform_entropy": 7.8014
+   },
+   "org-chart.png (LSB note)": {
+    "bytes": 2438,
+    "entropy": 7.8504,
+    "expected_uniform_entropy": 7.9246
+   },
+   "telemetry.bin (decoy dump)": {
+    "bytes": 4096,
+    "entropy": 8.0,
+    "expected_uniform_entropy": 7.9551
+   }
+  },
+  "rule": "Entropy is reported only for >= 1 KiB; an n-byte string cannot exceed log2(n) bits/byte."
+ },
+ "command": ".venv\\Scripts\\python.exe scripts\\paper\\e5_crypto.py"
+}

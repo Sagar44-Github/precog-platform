@@ -1,0 +1,13 @@
+lab-terrain 100 FPR 0.7 {'10%': (1.0, 0.979, 61.09, 0.99978), '25%': (1.0, 0.993, 57.15, 0.99946), '50%': (1.0, 0.999, 54.14, 0.99894), '100%': (1.0, 0.998, 51.14, 0.99789)}
+lab-city 100 FPR 0.0 {'10%': (0.96, 1.0, 61.09, 0.99964), '25%': (1.0, 1.0, 57.14, 0.99914), '50%': (1.0, 1.0, 54.14, 0.99855), '100%': (1.0, 1.0, 51.14, 0.9981)}
+screenshot 100 FPR 0.0 {'10%': (0.6, 0.83, 61.09, 0.99921), '25%': (0.72, 0.865, 57.15, 0.99776), '50%': (0.78, 0.89, 54.14, 0.99545), '100%': (0.86, 0.93, 51.14, 0.99089)}
+photo 20 FPR 0.9 {'10%': (1.0, 0.74, 61.09, 0.99986), '25%': (1.0, 0.751, 57.13, 0.9996), '50%': (1.0, 0.859, 54.15, 0.99922), '100%': (1.0, 0.853, 51.14, 0.99846)}
+byte_exact {'sessions': 50, 'trace_success_rate': 1.0, 'tag_bit_error_rate_mean': 0.0, 'tag_bits': 456}
+png_resave {'sessions': 50, 'trace_success_rate': 1.0, 'tag_bit_error_rate_mean': 0.0, 'tag_bits': 456}
+png_resave_optimize {'sessions': 50, 'trace_success_rate': 1.0, 'tag_bit_error_rate_mean': 0.0, 'tag_bits': 456}
+jpeg_q100_to_png {'sessions': 50, 'trace_success_rate': 0.0, 'tag_bit_error_rate_mean': 0.5014473684210526, 'tag_bits': 456}
+jpeg_q95_to_png {'sessions': 50, 'trace_success_rate': 0.0, 'tag_bit_error_rate_mean': 0.49609649122807015, 'tag_bits': 456}
+jpeg_q90_to_png {'sessions': 50, 'trace_success_rate': 0.0, 'tag_bit_error_rate_mean': 0.5031578947368421, 'tag_bits': 456}
+jpeg_q75_to_png {'sessions': 50, 'trace_success_rate': 0.0, 'tag_bit_error_rate_mean': 0.500219298245614, 'tag_bits': 456}
+jpeg_q50_to_png {'sessions': 50, 'trace_success_rate': 0.0, 'tag_bit_error_rate_mean': 0.5116666666666668, 'tag_bits': 456}
+jpeg_bytes_q95 {'sessions': 50, 'trace_success_rate': 0.0, 'tag_bit_error_rate_mean': None, 'tag_bits': 456}

@@ -1,0 +1,8 @@
+WARNING: No libpcap provider available ! pcap won't be used
+D:\Semester - 5\Mobile Application Development - PBL\precog-platform-paper\.venv\Lib\site-packages\scapy\layers\ipsec.py:512: CryptographyDeprecationWarning: TripleDES has been moved to cryptography.hazmat.decrepit.ciphers.algorithms.TripleDES and will be removed from cryptography.hazmat.primitives.ciphers.algorithms in 48.0.0.
+  cipher=algorithms.TripleDES,
+D:\Semester - 5\Mobile Application Development - PBL\precog-platform-paper\.venv\Lib\site-packages\scapy\layers\ipsec.py:516: CryptographyDeprecationWarning: TripleDES has been moved to cryptography.hazmat.decrepit.ciphers.algorithms.TripleDES and will be removed from cryptography.hazmat.primitives.ciphers.algorithms in 48.0.0.
+  cipher=algorithms.TripleDES,
+[*] Database tables created/verified successfully.
+Wrote D:\Semester - 5\Mobile Application Development - PBL\precog-platform-paper\results\paper\e8_collect\paper_metrics.json
+Wrote D:\Semester - 5\Mobile Application Development - PBL\precog-platform-paper\results\paper\e8_collect\paper_metrics.md

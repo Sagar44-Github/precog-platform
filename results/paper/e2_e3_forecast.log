@@ -1,0 +1,6 @@
+demo-6                 hosts=  6 n~149.9 Top1 0.6234±0.0303 rule 0.6118 uni 0.5180 Top3 1.0000 uniTop3 1.0000 ECE 0.0464
+synth-enterprise-30    hosts= 30 n~ 73.9 Top1 0.2474±0.0428 rule 0.1628 uni 0.1700 Top3 0.6130 uniTop3 0.5099 ECE 0.0454
+synth-enterprise-120   hosts=120 n~105.2 Top1 0.1800±0.0323 rule 0.1279 uni 0.1255 Top3 0.4422 uniTop3 0.3764 ECE 0.0397
+synth-enterprise-300   hosts=300 n~153.4 Top1 0.2037±0.0265 rule 0.1464 uni 0.1253 Top3 0.5108 uniTop3 0.3760 ECE 0.0217
+synth-datacenter-300   hosts=300 n~160.1 Top1 0.1528±0.0228 rule 0.1352 uni 0.1254 Top3 0.3949 uniTop3 0.3761 ECE 0.0240
+runtime 174.9 s

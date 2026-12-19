@@ -1,0 +1,7 @@
+Channel & 1-bit flip in nonce, body or tag & 10000 & all rejected \\
+Channel & wrong seq., direction, session or key & 4$\times$1000 & all rejected \\
+Channel & replayed frame; reused sender seq. & 2$\times$1000 & all rejected \\
+Token & first use & 1000 & all accepted \\
+Token & replay, altered payload/sig., expired & 4$\times$1000 & all rejected \\
+Audit & edit, edit+rehash, delete, insert copy, insert forged, swap & 6$\times$1000 & index exact \\
+Audit & truncate tail, forged append, rehashed suffix$^{\ddagger}$ & 3$\times$1000 & all undetected \\

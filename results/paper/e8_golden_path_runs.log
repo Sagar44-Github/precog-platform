@@ -1,0 +1,187 @@
+2026-12-19T16:22:59.805Z http://127.0.0.1:55270 DATA_MODE=live temp db/data/audit
+Run 1 of 5
+PASS | login | 300.7 ms | HTTP 200
+PASS | start golden-path-shadow | 61.3 ms | HTTP 200
+PASS | wait for first decision and forecast | 239.0 ms
+PASS | latency: event-to-visible | 0.0 ms | 67.3 ms (budget 3000 ms)
+PASS | latency: compromise-to-forecast | 0.0 ms | 0.0 ms (budget 3000 ms)
+PASS | rank-1 forecast target available | 0.0 ms
+PASS | propose shadow | 56.3 ms | HTTP 200
+PASS | propose returned confirmation token | 0.0 ms
+PASS | confirm without token is rejected | 2.9 ms | HTTP 400
+PASS | confirm shadow | 37.9 ms | HTTP 200
+PASS | confirmation replay is rejected | 22.9 ms | HTTP 401
+PASS | latency: confirm-to-state-change | 28.9 ms | 89.8 ms (budget 3000 ms)
+PASS | host is shadowed | 0.0 ms | state=shadowed
+PASS | channel remains open on decoy route | 0.0 ms | HTTP 200; state=shadowed; route=decoy
+PASS | decoy reply is visible in channel feed | 1511.5 ms
+PASS | wait for Cut decision | 255.5 ms
+PASS | propose cut | 20.7 ms | HTTP 200
+PASS | cut confirm without token is rejected | 7.8 ms | HTTP 400
+PASS | confirm cut | 60.0 ms | HTTP 200
+PASS | cut token replay is rejected | 18.3 ms | HTTP 401
+PASS | latency: confirm-to-state-change-cut | 2.5 ms | 80.8 ms (budget 3000 ms)
+PASS | channel is cut | 0.0 ms
+PASS | final event records cut | 16.4 ms
+PASS | replay finishes | 1594.6 ms
+PASS | persisted T1027.003 detector alert | 33.3 ms | HTTP 200; 15 current-run channel event IDs
+PASS | persisted T1048 detector alert | 0.0 ms | HTTP 200; 15 current-run channel event IDs
+PASS | channel feed ends with cut | 0.0 ms
+PASS | host is contained after Cut | 0.0 ms
+PASS | next attempt is blocked | 0.0 ms
+PASS | engagement telemetry is saved | 14.6 ms
+PASS | a forecast resolved as a shadowed hit | 15.6 ms
+PASS | audit chain verifies | 17.4 ms
+PASS | unknown mode is rejected | 14.9 ms | HTTP 400
+PASS | contained host cannot be shadowed | 16.5 ms | HTTP 409
+PASS | tampered channel ciphertext is rejected | 412.6 ms
+Run 1: PASS; latencies={'event-to-visible': 67.3, 'compromise-to-forecast': 0.0, 'confirm-to-state-change': 89.8, 'confirm-to-state-change-cut': 80.8}
+Run 2 of 5
+PASS | login | 219.5 ms | HTTP 200
+PASS | start golden-path-shadow | 39.2 ms | HTTP 200
+PASS | wait for first decision and forecast | 294.0 ms
+PASS | latency: event-to-visible | 0.0 ms | 27.9 ms (budget 3000 ms)
+PASS | latency: compromise-to-forecast | 0.0 ms | 0.0 ms (budget 3000 ms)
+PASS | rank-1 forecast target available | 0.0 ms
+PASS | propose shadow | 18.9 ms | HTTP 200
+PASS | propose returned confirmation token | 0.0 ms
+PASS | confirm without token is rejected | 12.1 ms | HTTP 400
+PASS | confirm shadow | 23.6 ms | HTTP 200
+PASS | confirmation replay is rejected | 2.9 ms | HTTP 401
+PASS | latency: confirm-to-state-change | 20.2 ms | 46.7 ms (budget 3000 ms)
+PASS | host is shadowed | 0.0 ms | state=shadowed
+PASS | channel remains open on decoy route | 0.0 ms | HTTP 200; state=shadowed; route=decoy
+PASS | decoy reply is visible in channel feed | 1602.1 ms
+PASS | wait for Cut decision | 254.1 ms
+PASS | propose cut | 18.1 ms | HTTP 200
+PASS | cut confirm without token is rejected | 10.3 ms | HTTP 400
+PASS | confirm cut | 93.1 ms | HTTP 200
+PASS | cut token replay is rejected | 19.7 ms | HTTP 401
+PASS | latency: confirm-to-state-change-cut | 14.4 ms | 127.2 ms (budget 3000 ms)
+PASS | channel is cut | 0.0 ms
+PASS | final event records cut | 17.4 ms
+PASS | replay finishes | 1567.1 ms
+PASS | persisted T1027.003 detector alert | 16.3 ms | HTTP 200; 15 current-run channel event IDs
+PASS | persisted T1048 detector alert | 0.0 ms | HTTP 200; 15 current-run channel event IDs
+PASS | channel feed ends with cut | 0.0 ms
+PASS | host is contained after Cut | 0.0 ms
+PASS | next attempt is blocked | 0.0 ms
+PASS | engagement telemetry is saved | 2.3 ms
+PASS | a forecast resolved as a shadowed hit | 10.4 ms
+PASS | audit chain verifies | 17.4 ms
+PASS | unknown mode is rejected | 14.1 ms | HTTP 400
+PASS | contained host cannot be shadowed | 16.2 ms | HTTP 409
+PASS | tampered channel ciphertext is rejected | 0.1 ms
+Run 2: PASS; latencies={'event-to-visible': 27.9, 'compromise-to-forecast': 0.0, 'confirm-to-state-change': 46.7, 'confirm-to-state-change-cut': 127.2}
+Run 3 of 5
+PASS | login | 213.2 ms | HTTP 200
+PASS | start golden-path-shadow | 41.4 ms | HTTP 200
+PASS | wait for first decision and forecast | 241.5 ms
+PASS | latency: event-to-visible | 0.0 ms | 48.6 ms (budget 3000 ms)
+PASS | latency: compromise-to-forecast | 0.0 ms | 0.0 ms (budget 3000 ms)
+PASS | rank-1 forecast target available | 0.0 ms
+PASS | propose shadow | 19.4 ms | HTTP 200
+PASS | propose returned confirmation token | 0.0 ms
+PASS | confirm without token is rejected | 9.5 ms | HTTP 400
+PASS | confirm shadow | 24.7 ms | HTTP 200
+PASS | confirmation replay is rejected | 23.2 ms | HTTP 401
+PASS | latency: confirm-to-state-change | 32.3 ms | 80.2 ms (budget 3000 ms)
+PASS | host is shadowed | 0.0 ms | state=shadowed
+PASS | channel remains open on decoy route | 0.0 ms | HTTP 200; state=shadowed; route=decoy
+PASS | decoy reply is visible in channel feed | 1521.7 ms
+PASS | wait for Cut decision | 223.7 ms
+PASS | propose cut | 18.3 ms | HTTP 200
+PASS | cut confirm without token is rejected | 2.8 ms | HTTP 400
+PASS | confirm cut | 65.7 ms | HTTP 200
+PASS | cut token replay is rejected | 20.4 ms | HTTP 401
+PASS | latency: confirm-to-state-change-cut | 2.5 ms | 88.7 ms (budget 3000 ms)
+PASS | channel is cut | 0.0 ms
+PASS | final event records cut | 15.6 ms
+PASS | replay finishes | 1611.4 ms
+PASS | persisted T1027.003 detector alert | 28.3 ms | HTTP 200; 15 current-run channel event IDs
+PASS | persisted T1048 detector alert | 0.0 ms | HTTP 200; 15 current-run channel event IDs
+PASS | channel feed ends with cut | 0.0 ms
+PASS | host is contained after Cut | 0.0 ms
+PASS | next attempt is blocked | 0.0 ms
+PASS | engagement telemetry is saved | 16.0 ms
+PASS | a forecast resolved as a shadowed hit | 15.5 ms
+PASS | audit chain verifies | 16.9 ms
+PASS | unknown mode is rejected | 15.7 ms | HTTP 400
+PASS | contained host cannot be shadowed | 3.9 ms | HTTP 409
+PASS | tampered channel ciphertext is rejected | 0.1 ms
+Run 3: PASS; latencies={'event-to-visible': 48.6, 'compromise-to-forecast': 0.0, 'confirm-to-state-change': 80.2, 'confirm-to-state-change-cut': 88.7}
+Run 4 of 5
+PASS | login | 219.3 ms | HTTP 200
+PASS | start golden-path-shadow | 45.9 ms | HTTP 200
+PASS | wait for first decision and forecast | 286.8 ms
+PASS | latency: event-to-visible | 0.0 ms | 47.5 ms (budget 3000 ms)
+PASS | latency: compromise-to-forecast | 0.0 ms | 0.0 ms (budget 3000 ms)
+PASS | rank-1 forecast target available | 0.0 ms
+PASS | propose shadow | 19.8 ms | HTTP 200
+PASS | propose returned confirmation token | 0.0 ms
+PASS | confirm without token is rejected | 10.7 ms | HTTP 400
+PASS | confirm shadow | 24.6 ms | HTTP 200
+PASS | confirmation replay is rejected | 25.7 ms | HTTP 401
+PASS | latency: confirm-to-state-change | 30.6 ms | 80.9 ms (budget 3000 ms)
+PASS | host is shadowed | 0.0 ms | state=shadowed
+PASS | channel remains open on decoy route | 0.0 ms | HTTP 200; state=shadowed; route=decoy
+PASS | decoy reply is visible in channel feed | 1511.2 ms
+PASS | wait for Cut decision | 257.4 ms
+PASS | propose cut | 23.0 ms | HTTP 200
+PASS | cut confirm without token is rejected | 6.9 ms | HTTP 400
+PASS | confirm cut | 92.2 ms | HTTP 200
+PASS | cut token replay is rejected | 4.2 ms | HTTP 401
+PASS | latency: confirm-to-state-change-cut | 2.4 ms | 98.8 ms (budget 3000 ms)
+PASS | channel is cut | 0.0 ms
+PASS | final event records cut | 13.8 ms
+PASS | replay finishes | 1632.9 ms
+PASS | persisted T1027.003 detector alert | 28.6 ms | HTTP 200; 15 current-run channel event IDs
+PASS | persisted T1048 detector alert | 0.0 ms | HTTP 200; 15 current-run channel event IDs
+PASS | channel feed ends with cut | 0.0 ms
+PASS | host is contained after Cut | 0.0 ms
+PASS | next attempt is blocked | 0.0 ms
+PASS | engagement telemetry is saved | 18.1 ms
+PASS | a forecast resolved as a shadowed hit | 2.5 ms
+PASS | audit chain verifies | 13.3 ms
+PASS | unknown mode is rejected | 15.1 ms | HTTP 400
+PASS | contained host cannot be shadowed | 17.4 ms | HTTP 409
+PASS | tampered channel ciphertext is rejected | 0.2 ms
+Run 4: PASS; latencies={'event-to-visible': 47.5, 'compromise-to-forecast': 0.0, 'confirm-to-state-change': 80.9, 'confirm-to-state-change-cut': 98.8}
+Run 5 of 5
+PASS | login | 212.7 ms | HTTP 200
+PASS | start golden-path-shadow | 40.0 ms | HTTP 200
+PASS | wait for first decision and forecast | 240.9 ms
+PASS | latency: event-to-visible | 0.0 ms | 48.7 ms (budget 3000 ms)
+PASS | latency: compromise-to-forecast | 0.0 ms | 0.0 ms (budget 3000 ms)
+PASS | rank-1 forecast target available | 0.0 ms
+PASS | propose shadow | 19.1 ms | HTTP 200
+PASS | propose returned confirmation token | 0.0 ms
+PASS | confirm without token is rejected | 26.9 ms | HTTP 400
+PASS | confirm shadow | 24.7 ms | HTTP 200
+PASS | confirmation replay is rejected | 7.1 ms | HTTP 401
+PASS | latency: confirm-to-state-change | 31.8 ms | 63.6 ms (budget 3000 ms)
+PASS | host is shadowed | 0.0 ms | state=shadowed
+PASS | channel remains open on decoy route | 0.0 ms | HTTP 200; state=shadowed; route=decoy
+PASS | decoy reply is visible in channel feed | 1485.6 ms
+PASS | wait for Cut decision | 323.9 ms
+PASS | propose cut | 20.0 ms | HTTP 200
+PASS | cut confirm without token is rejected | 9.4 ms | HTTP 400
+PASS | confirm cut | 58.5 ms | HTTP 200
+PASS | cut token replay is rejected | 5.7 ms | HTTP 401
+PASS | latency: confirm-to-state-change-cut | 16.9 ms | 81.1 ms (budget 3000 ms)
+PASS | channel is cut | 0.0 ms
+PASS | final event records cut | 15.0 ms
+PASS | replay finishes | 1590.9 ms
+PASS | persisted T1027.003 detector alert | 31.9 ms | HTTP 200; 15 current-run channel event IDs
+PASS | persisted T1048 detector alert | 0.0 ms | HTTP 200; 15 current-run channel event IDs
+PASS | channel feed ends with cut | 0.0 ms
+PASS | host is contained after Cut | 0.0 ms
+PASS | next attempt is blocked | 0.0 ms
+PASS | engagement telemetry is saved | 17.7 ms
+PASS | a forecast resolved as a shadowed hit | 14.7 ms
+PASS | audit chain verifies | 18.7 ms
+PASS | unknown mode is rejected | 13.0 ms | HTTP 400
+PASS | contained host cannot be shadowed | 3.7 ms | HTTP 409
+PASS | tampered channel ciphertext is rejected | 0.1 ms
+Run 5: PASS; latencies={'event-to-visible': 48.7, 'compromise-to-forecast': 0.0, 'confirm-to-state-change': 63.6, 'confirm-to-state-change-cut': 81.1}
+consecutive successes: 5 of 5

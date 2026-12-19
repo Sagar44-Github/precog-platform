@@ -1,0 +1,93 @@
+{
+  "created_utc": "2026-12-19T16:11:47Z",
+  "seed": 2,
+  "smote": true,
+  "catboost_iterations": 1000,
+  "classes": [
+    "BENIGN",
+    "Bot",
+    "BruteForce",
+    "DoS",
+    "Infiltration",
+    "PortScan",
+    "WebAttack"
+  ],
+  "stratified": {
+    "train_rows_after_smote": 30037,
+    "test_rows": 8809,
+    "smote": {
+      "target_per_class": 1000,
+      "oversampled_classes": {
+        "1": 1000,
+        "4": 1000,
+        "5": 1000
+      },
+      "skipped_too_small": {}
+    },
+    "models": {
+      "LightGBM": {
+        "tp": 4459,
+        "fp": 11,
+        "tn": 4327,
+        "fn": 12,
+        "precision": 0.9975391498881432,
+        "recall": 0.997316036680832,
+        "f1": 0.9974275808075159,
+        "false_positive_rate": 0.0025357307514983865,
+        "macro_f1": 0.9793183646978975
+      },
+      "XGBoost": {
+        "tp": 4461,
+        "fp": 9,
+        "tn": 4329,
+        "fn": 10,
+        "precision": 0.9979865771812081,
+        "recall": 0.9977633639006933,
+        "f1": 0.9978749580583828,
+        "false_positive_rate": 0.002074688796680498,
+        "macro_f1": 0.9908337110094513
+      },
+      "CatBoost": {
+        "tp": 4457,
+        "fp": 10,
+        "tn": 4328,
+        "fn": 14,
+        "precision": 0.9977613610924558,
+        "recall": 0.9968687094609707,
+        "f1": 0.9973148355336765,
+        "false_positive_rate": 0.002305209774089442,
+        "macro_f1": 0.9910225276779233
+      },
+      "LCCDE": {
+        "tp": 4459,
+        "fp": 11,
+        "tn": 4327,
+        "fn": 12,
+        "precision": 0.9975391498881432,
+        "recall": 0.997316036680832,
+        "f1": 0.9974275808075159,
+        "false_positive_rate": 0.0025357307514983865,
+        "macro_f1": 0.9793183646978975
+      }
+    },
+    "lccde_per_class_f1": {
+      "BENIGN": 0.9973493142791288,
+      "Bot": 0.9913344887348353,
+      "BruteForce": 0.9962168978562421,
+      "DoS": 0.999239080809618,
+      "Infiltration": 0.9230769230769231,
+      "PortScan": 0.9538461538461539,
+      "WebAttack": 0.9941656942823804
+    },
+    "leaders": {
+      "BENIGN": "LightGBM",
+      "Bot": "CatBoost",
+      "BruteForce": "LightGBM",
+      "DoS": "LightGBM",
+      "Infiltration": "LightGBM",
+      "PortScan": "CatBoost",
+      "WebAttack": "LightGBM"
+    },
+    "seconds": 137.1
+  }
+}

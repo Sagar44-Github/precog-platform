@@ -1,0 +1,5 @@
+timestamp_utc,split,model,n_features,smote,seed,train_rows,test_rows,precision,recall,f1,false_positive_rate,macro_f1,unseen_detection_rate,seconds,notes
+2026-12-19T16:14:06Z,stratified_80_20,LightGBM,77,True,2,30037,8809,0.9975,0.9973,0.9974,0.0025,0.9793,,137.1,
+2026-12-19T16:14:06Z,stratified_80_20,XGBoost,77,True,2,30037,8809,0.998,0.9978,0.9979,0.0021,0.9908,,137.1,
+2026-12-19T16:14:06Z,stratified_80_20,CatBoost,77,True,2,30037,8809,0.9978,0.9969,0.9973,0.0023,0.991,,137.1,
+2026-12-19T16:14:06Z,stratified_80_20,LCCDE,77,True,2,30037,8809,0.9975,0.9973,0.9974,0.0025,0.9793,,137.1,

@@ -1,0 +1,7 @@
+graph,V,E,queries,reach_agree,bfs_dij_agree,median_us_bfs_path,median_us_dijkstra_1mp,median_us_dijkstra_neglog,median_us_nx_descendants,median_us_dfs_reach_ref,median_us_bfs_reach_ref,median_us_yen_k10,median_us_simple_paths_le3
+netgen:demo-6,6,11,3,True,True,4.400,9.800,8.350,12.400,3.300,3.000,141.450,13.800
+netgen:office-40,40,507,8,True,True,10.175,108.100,212.575,48.400,35.225,30.100,316.300,396.500
+netgen:enterprise-120,120,1878,14,True,True,19.350,68.875,396.375,214.275,122.650,126.425,597.575,717.600
+netgen:datacenter-150,150,1658,18,True,True,43.050,1458.550,1634.675,203.400,151.400,150.225,664.425,919.350
+pack:synth-enterprise-300,300,2400,20,True,True,35.825,517.200,770.725,255.025,151.725,144.100,779.425,246.550
+pack:synth-datacenter-300,300,2400,20,True,True,26.400,638.575,715.600,253.600,149.650,147.650,956.850,239.100
