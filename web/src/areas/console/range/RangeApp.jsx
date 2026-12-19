@@ -76,7 +76,9 @@ export default function RangeApp() {
     }),
     autoQuality: query.get('autoquality') !== '0',
     material: 'pbr', debugView: 'lit', post: true, instancing: true, bounds: false, ribbon: true,
+    labels: ['smart', 'all', 'none'].includes(query.get('labels')) ? query.get('labels') : (['smart', 'all', 'none'].includes(readStored('labels')) ? readStored('labels') : 'smart'),
   }))
+  const [mapOpen, setMapOpen] = useState(() => readStored('minimap') !== 'closed')
   const [presets, setPresets] = useState(null)
   const [session, setSession] = useState(null)
   const [network, setNetwork] = useState(null)
@@ -364,6 +366,7 @@ export default function RangeApp() {
       if (g.world.showBounds !== settings.bounds) g.world.setShowBounds(settings.bounds)
     }
     g.ribbon.group.visible = settings.ribbon
+    if (g.world.labelMode !== settings.labels) g.world.setLabelMode(settings.labels)
   }, [three, settings])
 
   // Lab stages float above the city; the camera flies up to them.
@@ -757,7 +760,7 @@ export default function RangeApp() {
           {readOnly ? <div className="rng-stale is-info" role="status">Viewer account: you can watch and inspect, but not act.</div> : null}
         </div>
       ) : null}
-      <ViewRail stage={stage} onStage={chooseStage} camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))}
+      <ViewRail stage={stage} onStage={chooseStage} camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))} labels={settings.labels} onLabels={(m) => { writeStored('labels', m); setSettings((s) => ({ ...s, labels: m })) }}
         fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} />
       <main className="c-centre rng-centre">
         {!lite ? <div className="rng-stage" ref={hostRef} /> : <LiteMap network={network} session={session} selection={selection} onSelect={select} />}
@@ -776,7 +779,7 @@ export default function RangeApp() {
         </div>
         {stage === 'world' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} /> : null}
         {session && network && stage === 'world' ? <p className="c-summary rng-summary">{sceneSummary(session, network)}</p> : null}
-        {!lite && g?.world?.layout && stage === 'world' ? <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 30)} /> : null}
+        {!lite && g?.world?.layout && stage === 'world' ? <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 30)} open={mapOpen} onToggle={() => setMapOpen((v) => { writeStored('minimap', v ? 'closed' : 'open'); return !v })} /> : null}
         <EventDetail event={pickedEvent} network={network} onClose={() => setPicked(null)} />
         {guideOpen ? (
           <section className="rng-guide" aria-label="Guided demo">

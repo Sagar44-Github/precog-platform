@@ -70,7 +70,7 @@
 .rng-summary.c-summary { left: 216px; bottom: 14px; max-width: min(560px, calc(100% - 216px - 236px)); font-size: 11px; }
 
 /* overlays inside the network view share the replay console's flat panel look */
-.rng-tools, .rng-minimap, .rng-guide, .rng-event-detail, .rng-gameover, .rng-loading, .rng-toast {
+.rng-tools, .rng-guide, .rng-event-detail, .rng-gameover, .rng-loading, .rng-toast {
   position: absolute; z-index: 5; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface);
 }
 
@@ -90,6 +90,15 @@
 .rng-label-zone { pointer-events: none; cursor: default; transform: translateY(4px); }
 .rng-label-zone b { font-weight: 600; }
 .rng-label-infra { padding: 2px 6px; font-size: 10px; opacity: 0.9; }
+/* Smart labels (world/labelLayout.js): the layout pass culls by priority and budget, and moves tags clear of
+   each other; a moved tag gets a leader line back to its host. */
+.rng-label { transition: opacity 140ms ease; }
+.rng-label.is-culled { opacity: 0; pointer-events: none; }
+.rng-label-host.is-compact { padding: 2px 6px; font-size: 10px; }
+.rng-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.rng-leaders line { stroke: var(--text-muted); stroke-width: 1; }
+.rng-leaders circle { fill: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .rng-label { transition: none; } }
 .rng-label-host.state-compromised { border-color: var(--state-compromised); }
 .rng-label-host.state-compromised b::before { content: '◆ '; color: var(--state-compromised); }
 .rng-label-host.state-contained { border-color: var(--state-contained); }
@@ -201,8 +210,11 @@
 .rng-event-detail.tone-defended { border-left: 3px double var(--state-contained); }
 .rng-event-detail.tone-predicted { border-left: 2px dashed var(--forecast); }
 
-/* ---------- minimap ---------- */
-.rng-minimap { right: 14px; bottom: 14px; width: 200px; height: 150px; padding: 0; cursor: crosshair; background: var(--surface-sunken); }
+/* ---------- minimap: 120 x 120 in the corner, collapsible ---------- */
+.rng-minimap-wrap { position: absolute; right: 12px; bottom: 12px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.rng-minimap { display: block; width: 120px; height: 120px; padding: 0; cursor: crosshair; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface-sunken); }
+.rng-minimap-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--text-muted); font: 500 11px var(--font-ui); cursor: pointer; }
+.rng-minimap-toggle:hover, .rng-minimap-toggle:focus-visible { color: var(--text); border-color: var(--border-strong, var(--text-muted)); }
 
 /* ---------- radial menu ---------- */
 .rng-radial { position: fixed; z-index: 40; width: 0; height: 0; }
@@ -463,7 +475,7 @@
   .c-app.rng-app { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto; }
   .rng-centre.c-centre { height: clamp(500px, 62vh, 680px); }
   .rng-inspector.c-right { max-height: none; min-height: 320px; border-top: 1px solid var(--border); }
-  .rng-minimap { display: none; }
+  .rng-minimap-wrap { display: none; }
   .rng-help-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 620px) {

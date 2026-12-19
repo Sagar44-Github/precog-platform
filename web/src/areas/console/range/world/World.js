@@ -11,6 +11,7 @@ import { KIND, ParticleSystem } from '../engine/particles.js'
 import { computeLayout } from './layout.js'
 import { hostGeometry, hostHeight, infraGeometry, rackGeometry } from './hostMeshes.js'
 import { EffectManager } from './effects.js'
+import { hostReason, labelScale, layoutLabels, zoneTextOpacity } from './labelLayout.js'
 import { effectsFor } from '../logic/effects.js'
 
 const LINK_RADIUS = { wan: 0.17, trunk: 0.13, uplink: 0.1, access: 0.05 }
@@ -48,7 +49,15 @@ export class World {
     this.hover = null
     this.instancing = true
     this.materialModel = 'pbr'
-    this.labelMode = engine.quality.labels
+    // Labels control (Smart / All / None); see world/labelLayout.js. Quality no longer decides it.
+    this.labelMode = 'smart'
+    this.smart = new Set()
+    this.zoneTexts = []
+    this.leaders = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    this.leaders.setAttribute('class', 'rng-leaders')
+    this.leaders.setAttribute('aria-hidden', 'true')
+    engine.labels.domElement.append(this.leaders)
+    this._leaderMarkup = ''
     this.persistent = new Map()
     this.labels = new Map()
     this.forecastOverride = null
@@ -147,7 +156,6 @@ export class World {
 
   _onQuality(q) {
     this._buildGround()
-    this.labelMode = q.labels
     this.particles.material.uniforms.uPixelRatio.value = this.engine.renderer.getPixelRatio()
     this._refreshLabels()
   }
@@ -189,6 +197,9 @@ export class World {
     this.persistent.clear()
     for (const label of this.labels.values()) { label.removeFromParent(); label.element.remove() }
     this.labels.clear()
+    this.smart.clear()
+    for (const t of this.zoneTexts) t.material.map?.dispose()
+    this.zoneTexts = []
     const disposeTree = (group) => {
       group.traverse((o) => {
         if (o.isCSS2DObject) o.element.remove()
@@ -233,14 +244,42 @@ export class World {
       edge.position.set(d.center[0], 0.36, d.center[1])
       edge.name = `district-edge-${d.id}`
       this.static.add(edge)
-      const label = this._label(`<b>${escapeHtml(d.name)}</b><span>${d.hostCount} host${d.hostCount === 1 ? '' : 's'}</span>`, 'rng-label rng-label-zone', { kind: 'zone', id: d.id })
-      // Hangs below the district's front edge, so it never covers the district's own hosts.
-      label.position.set(d.center[0], 0.6, d.center[1] + dd / 2 + 0.9)
-      label.center.set(0.5, 0)
-      this.static.add(label)
-      this.labels.set(`zone:${d.id}`, label)
+      this._zoneText(d)
     }
     this.pickZones = this.static.children.filter((o) => o.userData?.kind === 'zone')
+  }
+
+  /** District name painted flat on the ground in front of the district; it fades out when the camera is close. */
+  _zoneText(d) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 512
+    canvas.height = 128
+    const ctx = canvas.getContext('2d')
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() || 'monospace'
+    const hex = (color) => `#${color.getHexString(THREE.SRGBColorSpace)}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '6px'
+    ctx.fillStyle = hex(this.colors.label)
+    ctx.font = `700 58px ${font}`
+    ctx.fillText(String(d.name).toUpperCase(), 256, 46, 500)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '2px'
+    ctx.fillStyle = hex(this.colors.muted)
+    ctx.font = `500 30px ${font}`
+    ctx.fillText(`${d.hostCount} host${d.hostCount === 1 ? '' : 's'}`, 256, 100, 500)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 4
+    const w = Math.max(9, Math.min(d.size[0] + 2, 18))
+    const h = w / 4
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }))
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(d.center[0], 0.06, d.center[1] + d.size[1] / 2 + h / 2 + 0.7)
+    mesh.name = `zone-text-${d.id}`
+    mesh.userData = { kind: 'zone-text', id: d.id }
+    mesh.renderOrder = 2
+    this.static.add(mesh)
+    this.zoneTexts.push(mesh)
   }
 
   _hostColor(hostId, state) {
@@ -421,6 +460,7 @@ export class World {
         label.position.set(node.position[0], node.position[1] + (item.type === 'internet' ? 4.2 : 2.3), node.position[2])
         this.static.add(label)
         this.labels.set(`infra:${item.id}`, label)
+        this._smartLabel(label, { kind: 'infra', id: item.id })
       }
     }
   }
@@ -667,6 +707,7 @@ export class World {
     const label = this._label('<b>Decoy twin</b><span>shadowed</span>', 'rng-label rng-label-twin', { kind: 'host', id })
     label.position.set(0, 4.6, 0)
     group.add(label)
+    this._smartLabel(label, { kind: 'decoy', id })
     return this._persistentMesh(group, 'twin', (dt, t) => {
       twin.material.uniforms.uTime.value = t
       twin.rotation.y = t * 0.6
@@ -758,6 +799,7 @@ export class World {
     const label = this._label(`<b>${escapeHtml(host.name)}</b><span>honeypot</span>`, 'rng-label rng-label-twin', { kind: 'host', id })
     label.position.set(0, 2.4, 0)
     mesh.add(label)
+    this._smartLabel(label, { kind: 'decoy', id })
     return this._persistentMesh(mesh, 'decoy', (dt, t) => { mesh.material.uniforms.uTime.value = t })
   }
 
@@ -805,6 +847,7 @@ export class World {
       const label = this._label(`<b>${Math.round(target.confidence * 100)}%</b><span>#${target.rank} ${escapeHtml(host?.name || target.host_id)}</span>`, `rng-label rng-label-forecast rank-${target.rank}`, { kind: 'host', id: target.host_id })
       label.position.set(to[0], to[1] + 2.4, to[2])
       group.add(label)
+      this._smartLabel(label, { kind: 'forecast', id: target.host_id, rank: target.rank })
     }
     this.forecastGroup = group
     this.forecastBorn = this.time
@@ -892,49 +935,137 @@ export class World {
     if (this.session) this.sync(this.session)
   }
 
+  _smartLabel(label, info) {
+    label.userData.smart = info
+    label.userData.size = null
+    this.smart.add(label)
+    return label
+  }
+
+  /** Keeps one label per host with current text; which ones show is decided each frame by _layoutLabels. */
   _refreshLabels() {
     if (!this.layout) return
     const s = this.session
-    const important = new Set()
-    if (s) {
-      for (const [id, st] of Object.entries(s.hosts || {})) if (st.state !== 'normal' || st.decoy) important.add(id)
-      for (const t of s.forecast?.targets || []) important.add(t.host_id)
-    }
-    if (this.network?.crown_jewel) important.add(this.network.crown_jewel)
-    for (const id of this.network?.entry_points || []) important.add(id)
-    const show = (id) => {
-      if (this.selection?.kind === 'host' && this.selection.id === id) return true
-      if (this.hover?.kind === 'host' && this.hover.id === id) return true
-      if (this.labelMode === 'all') return true
-      if (this.labelMode === 'important') return important.has(id)
-      return false
-    }
     for (const host of this.network.hosts) {
       if (host.decoy) continue
       const key = `host:${host.id}`
-      const visible = show(host.id)
       let label = this.labels.get(key)
-      if (visible && !label) {
+      if (!label) {
         label = this._label('', 'rng-label rng-label-host', { kind: 'host', id: host.id })
         const p = this.nodePosition(host.id, 1)
         label.position.set(p[0], p[1] + 0.55, p[2])
         this.dynamic.add(label)
         this.labels.set(key, label)
+        this._smartLabel(label, { kind: 'host', id: host.id })
         label.userData.state = null
       }
-      if (label) {
-        label.visible = visible
-        const st = s?.hosts?.[host.id]
-        const stateText = st ? st.state : 'normal'
-        const tags = [host.crown_jewel ? 'crown jewel' : null, st?.detected ? 'detected' : null, st?.persistence ? 'persistent' : null].filter(Boolean)
-        const signature = `${stateText}|${tags.join(',')}`
-        if (label.userData.state !== signature) {
-          label.userData.state = signature
-          label.element.className = `rng-label rng-label-host state-${stateText}`
-          label.element.innerHTML = `<b>${escapeHtml(host.name)}</b><span>${escapeHtml(stateText)}${tags.length ? ' · ' + escapeHtml(tags.join(' · ')) : ''}</span>`
-        }
+      const st = s?.hosts?.[host.id]
+      const stateText = st ? st.state : 'normal'
+      const tags = [host.crown_jewel ? 'crown jewel' : null, st?.detected ? 'detected' : null, st?.persistence ? 'persistent' : null].filter(Boolean)
+      // Normal hosts carry only their name (shown when the camera is near or the host is pointed at).
+      const compact = stateText === 'normal' && !tags.length
+      const signature = `${stateText}|${tags.join(',')}`
+      if (label.userData.state !== signature) {
+        label.userData.state = signature
+        label.userData.size = null
+        label.element.className = `rng-label rng-label-host state-${stateText}${compact ? ' is-compact' : ''}`
+        label.element.innerHTML = compact
+          ? `<b>${escapeHtml(host.name)}</b>`
+          : `<b>${escapeHtml(host.name)}</b><span>${escapeHtml(stateText)}${tags.length ? ' · ' + escapeHtml(tags.join(' · ')) : ''}</span>`
       }
     }
+  }
+
+  setLabelMode(mode) {
+    this.labelMode = ['smart', 'all', 'none'].includes(mode) ? mode : 'smart'
+  }
+
+  _labelReason(info, distance, forecastIds) {
+    const mode = this.labelMode
+    const sel = this.selection
+    const hov = this.hover
+    const near = distance < 46
+    if (info.kind === 'forecast') return mode === 'none' ? null : 'forecast'
+    if (info.kind === 'decoy') return mode === 'none' ? null : 'decoy'
+    if (info.kind === 'infra') {
+      return hostReason({ selected: sel?.kind === 'infra' && sel.id === info.id, hovered: hov?.kind === 'infra' && hov.id === info.id, infra: true, near }, mode)
+    }
+    const st = this.session?.hosts?.[info.id]
+    const reason = hostReason({
+      selected: sel?.kind === 'host' && sel.id === info.id,
+      hovered: hov?.kind === 'host' && hov.id === info.id,
+      state: st?.state,
+      forecast: forecastIds.has(info.id),
+      crown: Boolean(this.hostsById[info.id]?.crown_jewel || this.network?.crown_jewel === info.id),
+      detected: Boolean(st?.detected),
+      near,
+    }, mode)
+    // A forecast target is already named by its forecast tag; a second tag would only collide with it.
+    return reason === 'forecast' ? null : reason
+  }
+
+  _readObstacles(dom) {
+    const base = dom.getBoundingClientRect()
+    const app = dom.closest('.rng-app') || document
+    return [...app.querySelectorAll('.rng-tools, .rng-minimap-wrap, .rng-map-heading > div:first-child, .c-map-totals, .rng-summary')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }))
+  }
+
+  /** Engine hook after the CSS2D pass: priority, budget, collision avoidance, leader lines, distance scale. */
+  afterRender() {
+    if (!this.layout || !this.smart.size) return
+    const camera = this.engine.camera
+    const dom = this.engine.labels.domElement
+    const width = dom.clientWidth
+    const height = dom.clientHeight
+    if (!width || !height) return
+    this._labelFrame = (this._labelFrame || 0) + 1
+    if (!this._obstacles || this._labelFrame % 30 === 1) this._obstacles = this._readObstacles(dom)
+    const forecastIds = new Set()
+    for (const obj of this.smart) if (obj.userData.smart.kind === 'forecast' && obj.parent) forecastIds.add(obj.userData.smart.id)
+    const v = new THREE.Vector3()
+    const items = []
+    for (const obj of [...this.smart]) {
+      if (!obj.parent) { this.smart.delete(obj); continue }
+      let shown = true
+      for (let p = obj.parent; p; p = p.parent) if (!p.visible) { shown = false; break }
+      obj.getWorldPosition(v)
+      const distance = v.distanceTo(camera.position)
+      const reason = shown ? this._labelReason(obj.userData.smart, distance, forecastIds) : null
+      obj.visible = Boolean(reason)
+      if (!reason) continue
+      v.project(camera)
+      if (v.z < -1 || v.z > 1) continue
+      const el = obj.element
+      if (!obj.userData.size) {
+        const w = el.offsetWidth
+        const h = el.offsetHeight
+        if (!w || !h) { el.classList.add('is-culled'); continue }
+        obj.userData.size = { w, h }
+      }
+      const scale = labelScale(distance)
+      items.push({ key: obj.id, obj, reason, scale, order: obj.userData.smart.rank ?? 0, x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height, w: obj.userData.size.w * scale, h: obj.userData.size.h * scale })
+    }
+    const placed = layoutLabels(items, { width, height, mode: this.labelMode, obstacles: this._obstacles })
+    let markup = ''
+    for (const item of items) {
+      const p = placed.get(item.key)
+      const el = item.obj.element
+      if (!p?.visible) { el.classList.add('is-culled'); continue }
+      el.classList.remove('is-culled')
+      // Scale about the anchor (the label's bottom centre), then move to the free spot.
+      el.style.transformOrigin = `${item.x.toFixed(1)}px ${item.y.toFixed(1)}px`
+      el.style.scale = item.scale.toFixed(3)
+      el.style.translate = `${p.dx}px ${p.dy}px`
+      if (p.leader) markup += `<line x1="${p.leader.x1.toFixed(1)}" y1="${p.leader.y1.toFixed(1)}" x2="${p.leader.x2.toFixed(1)}" y2="${p.leader.y2.toFixed(1)}"/><circle cx="${p.leader.x1.toFixed(1)}" cy="${p.leader.y1.toFixed(1)}" r="2"/>`
+    }
+    if (markup !== this._leaderMarkup) {
+      this._leaderMarkup = markup
+      this.leaders.innerHTML = markup
+    }
+    this.labelStats = { candidates: items.length, shown: [...placed.values()].filter((p) => p.visible).length }
   }
 
   // ---------- debug ----------
@@ -1033,6 +1164,10 @@ export class World {
   // ---------- frame ----------
   update(dt, time) {
     this.time = time
+    if (this.zoneTexts.length) {
+      const cam = this.engine.camera.position
+      for (const t of this.zoneTexts) t.material.opacity = 0.92 * zoneTextOpacity(cam.distanceTo(t.position))
+    }
     this.sky.material.uniforms.uTime.value = time
     if (this.conduits) this.conduits.material.uniforms.uTime.value = time
     if (this.ground?.material?.uniforms?.uTime) this.ground.material.uniforms.uTime.value = time
@@ -1101,6 +1236,7 @@ export class World {
 
   dispose() {
     this.clearNetwork()
+    this.leaders.remove()
     this.effects.dispose()
     this.particles.dispose()
     this.particles.points.removeFromParent()

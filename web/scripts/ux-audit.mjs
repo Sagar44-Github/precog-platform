@@ -135,7 +135,7 @@ export async function measure(page) {
       const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
       if (w > 2 && h > 2) overlaps += 1
     }
-    const map = document.querySelector('.rng-minimap, .rng-map-mini, [data-minimap]')?.getBoundingClientRect()
+    const map = document.querySelector('.rng-minimap-wrap, .rng-minimap')?.getBoundingClientRect()
     const colours = els.slice(0, 30).flatMap((el) => [el.querySelector('b') || el, el.querySelector('span')].filter(Boolean).map((t) => ({ fg: getComputedStyle(t).color, bg: getComputedStyle(el).backgroundColor })))
     return { visible: rects.length, overlaps, colours, minimapShare: map ? Number(((map.width * map.height) / (stage.width * stage.height)).toFixed(3)) : 0 }
   })

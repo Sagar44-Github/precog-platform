@@ -348,6 +348,8 @@ export class Engine {
       renderer.render(scene, camera)
     }
     this.labels.render(scene, camera)
+    // After the CSS2D pass: systems that lay out DOM labels in screen space (World's smart labels).
+    for (const system of this.systems) this._safe(system, 'afterRender', 0, 0)
     this.stats = {
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,

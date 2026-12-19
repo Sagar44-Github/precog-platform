@@ -5,6 +5,7 @@ import { actionsFor, sidesFor } from '../logic/actions.js'
 import { tone } from '../logic/effects.js'
 import { CAMERA_MODES } from '../engine/cameraRig.js'
 import { QUALITY_ORDER, QUALITY_PRESETS } from '../engine/quality.js'
+import { LABEL_MODES } from '../world/labelLayout.js'
 import { fmt, Glyph } from './bits.jsx'
 
 const MODE_NAMES = { sandbox: 'Sandbox', red: 'Red team', blue: 'Blue team', auto: 'Auto-adversary' }
@@ -87,7 +88,7 @@ export function TopBar({ session, network, presets, busy, running, onRun, onStep
 const VIEWS = [['world', 'Network', 'map'], ['crypto', 'Crypto Lab', 'lock'], ['stego', 'Stego Lab', 'image']]
 
 /** "Console view" rail: the city and the two labs, then the camera and rendering controls. */
-export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality, fps, lite, onLite, onMenu }) {
+export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality, labels = 'smart', onLabels, fps, lite, onLite, onMenu }) {
   return (
     <nav className="c-rail rng-rail" aria-label="Console views">
       <span className="c-rail-caption">CONSOLE VIEW</span>
@@ -110,6 +111,12 @@ export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality,
           <span className="c-rail-caption">QUALITY</span>
           <select className="rng-select" aria-label="Quality" value={quality} onChange={(e) => onQuality(e.target.value)}>{QUALITY_ORDER.map((q) => <option key={q} value={q}>{QUALITY_PRESETS[q].label}</option>)}</select>
           <b className="c-conn">{fmt(fps, 0)} FPS</b>
+        </label>
+      ) : null}
+      {!lite && onLabels ? (
+        <label className="rng-rail-group rng-quality" title={LABEL_MODES.find((m) => m.id === labels)?.text}>
+          <span className="c-rail-caption">LABELS</span>
+          <select className="rng-select" aria-label="Labels" value={labels} onChange={(e) => onLabels(e.target.value)}>{LABEL_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
         </label>
       ) : null}
       <div className="rng-rail-group">
@@ -198,7 +205,7 @@ export function EventDetail({ event, network, onClose }) {
 }
 
 /** Top-down 2D minimap: districts, host states, the camera's ground position; click to fly there. */
-export function Minimap({ layout, session, camera, onJump, tickKey }) {
+export function Minimap({ layout, session, camera, onJump, tickKey, open = true, onToggle }) {
   const ref = useRef(null)
   useEffect(() => {
     const canvas = ref.current
@@ -207,7 +214,7 @@ export function Minimap({ layout, session, camera, onJump, tickKey }) {
     const { minX, maxX, minZ, maxZ } = layout.bounds
     const w = canvas.width
     const h = canvas.height
-    const pad = 8
+    const pad = 6
     const s = Math.min((w - pad * 2) / (maxX - minX || 1), (h - pad * 2) / (maxZ - minZ || 1))
     const X = (x) => pad + (x - minX) * s
     const Z = (z) => pad + (z - minZ) * s
@@ -243,8 +250,15 @@ export function Minimap({ layout, session, camera, onJump, tickKey }) {
       const z = ((e.clientY - rect.top) / rect.height) * h
       onJump([(x - pad) / s + minX, 0, (z - pad) / s + minZ])
     }
-  }, [layout, session, camera, onJump, tickKey])
-  return <canvas ref={ref} className="rng-minimap" width={200} height={150} aria-label="Minimap: click to fly the camera there" />
+  }, [layout, session, camera, onJump, tickKey, open])
+  return (
+    <div className={`rng-minimap-wrap${open ? '' : ' is-collapsed'}`}>
+      <button type="button" className="rng-minimap-toggle" aria-expanded={open} aria-label={open ? 'Hide the minimap' : 'Show the minimap'} title={open ? 'Hide the minimap' : 'Show the minimap'} onClick={onToggle}>
+        <Glyph name="map" size={12} /><span>{open ? 'Hide' : 'Map'}</span>
+      </button>
+      {open ? <canvas ref={ref} className="rng-minimap" width={120} height={120} aria-label="Minimap: click to fly the camera there" /> : null}
+    </div>
+  )
 }
 
 /** Radial action ring anchored at a host's screen position. */
