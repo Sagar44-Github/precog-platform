@@ -23,6 +23,8 @@ import { GUIDE_STEPS, guideProgress } from './logic/guide.js'
 import { ConfirmDialog, EventDetail, HelpDialog, Minimap, RadialMenu, SessionDialog, Timeline, Toasts, ToolPalette, TopBar, ViewRail, CameraControls, CameraHint, ArrangeBar } from './hud/chrome.jsx'
 import { ForecastPanel, GraphicsPanel, HostPanel, ResultsPanel } from './hud/panels.jsx'
 import LiteMap from './hud/LiteMap.jsx'
+import { ActionBar, GoalBanner, Legend } from './hud/simple.jsx'
+import { contextActions, recommendAction } from './logic/simple.js'
 import { Glyph } from './hud/bits.jsx'
 import '../console.css'
 import './range.css'
@@ -35,6 +37,8 @@ const TABS = [
   { id: 'results', label: 'Results', glyph: 'layers' },
   { id: 'graphics', label: 'Graphics', glyph: 'chip' },
 ]
+const SIMPLE_TABS = ['host', 'forecast', 'results']
+const UI_IDS = ['simple', 'advanced']
 const MAX_EVENTS = 800
 const CLOCK_MS = 1500
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -80,7 +84,10 @@ export default function RangeApp() {
     material: 'pbr', debugView: 'lit', post: true, instancing: true, bounds: false, ribbon: true,
     labels: ['smart', 'all', 'none'].includes(query.get('labels')) ? query.get('labels') : (['smart', 'all', 'none'].includes(readStored('labels')) ? readStored('labels') : 'smart'),
   }))
-  const [mapOpen, setMapOpen] = useState(() => readStored('minimap') !== 'closed')
+  // Simple (default) shows the goal, the map and a few suggested actions; Advanced shows everything.
+  const [ui, setUi] = useState(() => (UI_IDS.includes(query.get('ui')) ? query.get('ui') : (UI_IDS.includes(readStored('ui')) ? readStored('ui') : 'simple')))
+  // The minimap starts folded in Simple mode unless the user opened it before.
+  const [mapOpen, setMapOpen] = useState(() => { const s = readStored('minimap'); return s ? s !== 'closed' : ui === 'advanced' })
   const [presets, setPresets] = useState(null)
   const [session, setSession] = useState(null)
   const [network, setNetwork] = useState(null)
@@ -700,6 +707,23 @@ export default function RangeApp() {
     if (id === 'crypto' || id === 'stego') { setTab(id); setInspector(true) } else if (live.current.tab === 'crypto' || live.current.tab === 'stego') setTab('host')
   }, [])
 
+  const chooseUi = useCallback((value) => {
+    writeStored('ui', value)
+    setUi(value)
+    const t = live.current.tab
+    if (value === 'simple' && !SIMPLE_TABS.includes(t) && t !== live.current.stage) setTab('host')
+  }, [])
+  const recommendation = useMemo(() => recommendAction(session, network), [session, network])
+  const simpleActions = useMemo(() => (ui === 'simple' ? contextActions({ session, network, selection, readOnly }) : []), [ui, session, network, selection, readOnly])
+  /** Runs a Simple-mode action; the suggested one brings its own target, which is selected first so the map shows it. */
+  const runSuggested = useCallback((a) => {
+    if (a.recommended && a.target && a.target !== 'internet') {
+      const item = { kind: 'host', id: a.target }
+      select(item)
+      runAction(a.id, item)
+    } else runAction(a.id)
+  }, [select, runAction])
+
   const setCameraMode = useCallback((mode) => {
     const g = gfx.current
     if (!g) return
@@ -831,9 +855,9 @@ export default function RangeApp() {
   const g = three
 
   return (
-    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-arrange={arrange.on ? 'on' : 'off'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
+    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-ui={ui} data-arrange={arrange.on ? 'on' : 'off'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
       <TopBar session={session} network={network} presets={presets} busy={busy} running={running} onRun={() => setRunning((v) => !v)} onStep={tickOnce}
-        onStart={startSession} onReset={resetSession} speed={speed} onSpeed={setSpeed} stale={stale} readOnly={readOnly} />
+        onStart={startSession} onReset={resetSession} speed={speed} onSpeed={setSpeed} stale={stale} readOnly={readOnly} ui={ui} />
       {stale || readOnly ? (
         <div className="rng-banners">
           {stale ? <div className="rng-stale" role="status"><Glyph name="cycle" /> {stale}</div> : null}
@@ -841,9 +865,10 @@ export default function RangeApp() {
         </div>
       ) : null}
       <ViewRail stage={stage} onStage={chooseStage} camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))} labels={settings.labels} onLabels={(m) => { writeStored('labels', m); setSettings((s) => ({ ...s, labels: m })) }}
-        fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} />
+        fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} ui={ui} onUi={chooseUi} />
       <main className="c-centre rng-centre">
         {!lite ? <div className="rng-stage" ref={hostRef} /> : <LiteMap network={network} session={session} selection={selection} onSelect={select} arrangement={arrRef.current.value} />}
+        {ui === 'simple' && stage === 'world' ? <GoalBanner session={session} network={network} recommendation={recommendation} /> : (
         <div className="c-map-heading rng-map-heading">
           <div>
             <span className="c-eyebrow">{stage === 'crypto' ? 'CRYPTO LAB / AES-256-GCM' : stage === 'stego' ? 'STEGO LAB / LSB-1' : `TACTICAL NETWORK VIEW / ${lite ? '2D' : '3D'}`}</span>
@@ -857,7 +882,11 @@ export default function RangeApp() {
             </div>
           ) : null}
         </div>
-        {stage === 'world' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} /> : null}
+        )}
+        {stage === 'world' && ui === 'simple' && session ? (
+          <ActionBar actions={simpleActions} busy={busy} onRun={runSuggested} onAdvanced={() => chooseUi('advanced')}><Legend /></ActionBar>
+        ) : null}
+        {stage === 'world' && ui === 'advanced' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} recommended={recommendation?.id}><Legend /></ToolPalette> : null}
         {session && network && stage === 'world' ? <p className="c-summary rng-summary">{sceneSummary(session, network)}</p> : null}
         {!lite && g?.world?.layout && stage === 'world' ? (
           <div className="rng-corner">
@@ -916,7 +945,7 @@ export default function RangeApp() {
       </main>
       <aside className="c-right rng-inspector" aria-label="Inspector" data-focus={tab === 'forecast' && session?.forecast?.status === 'pending' ? 'true' : 'false'}>
         <div className="rng-tabs" role="tablist" aria-label="Inspector tabs">
-          {TABS.map((t) => (
+          {TABS.filter((t) => ui === 'advanced' || SIMPLE_TABS.includes(t.id) || t.id === stage).map((t) => (
             <button key={t.id} type="button" role="tab" id={`rng-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`rng-tabpanel-${t.id}`} className={tab === t.id ? 'is-on' : ''} onClick={() => chooseTab(t.id)}>
               <Glyph name={t.glyph} size={13} /><span>{t.label}</span>
             </button>
@@ -945,7 +974,7 @@ export default function RangeApp() {
         </div>
       </aside>
       <Timeline session={session} events={events} onVerify={verifyChain} verify={verify}
-        onPickEvent={(seq) => setPicked((p) => (p === seq ? null : seq))} picked={picked} network={network} />
+        onPickEvent={(seq) => setPicked((p) => (p === seq ? null : seq))} picked={picked} network={network} ui={ui} />
       <RadialMenu menu={menu} session={session} network={network} readOnly={readOnly} onAction={(id) => runAction(id, menu?.selection)} onClose={() => setMenu(null)} />
       <ConfirmDialog pending={pending} onConfirm={confirmPending} onCancel={cancelPending} />
       <SessionDialog open={dialog === 'session'} presets={presets} current={session} onStart={startSession} onClose={() => setDialog(null)}

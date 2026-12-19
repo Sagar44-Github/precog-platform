@@ -325,6 +325,67 @@ async function arrangeSection(page) {
   })
 }
 
+async function simpleSection(page, theme) {
+  await page.evaluate(() => { localStorage.removeItem('precog.range.ui'); localStorage.removeItem('precog.range.minimap') })
+  await openConsole(page, QUERY)
+  await check('simple: Simple is the default, with the goal, a short action bar and the minimap folded', async () => {
+    assert((await page.locator('.rng-app').getAttribute('data-ui')) === 'simple', 'not simple by default')
+    const goal = await page.locator('.rng-goal').innerText()
+    assert(/YOUR GOAL/.test(goal) && /simulation/i.test(goal), 'goal banner missing or does not say simulation')
+    assert(!/!/.test(goal), 'goal uses an exclamation mark')
+    const n = await page.locator('.rng-actionbar .rng-next').count()
+    assert(n >= 1 && n <= 4, `${n} actions in the bar`)
+    assert(await page.locator('.rng-actionbar .rng-next').first().locator('.rng-tool.is-recommended').count() === 1, 'the first action is not the suggested one')
+    assert(!(await page.locator('.rng-minimap').count()), 'minimap open by default in Simple mode')
+    const tabs = await page.locator('.rng-tabs [role="tab"]').allInnerTexts()
+    assert(tabs.join(',') === 'Host,Forecast,Results', `tabs: ${tabs}`)
+    assert(!(await page.locator('select[aria-label="Speed"]').count()) && !(await page.locator('.rng-scores').count()) && !(await page.locator('.c-map-totals').isVisible()), 'counters visible in Simple')
+    assert(await page.locator('.rng-goal .rng-term').count() > 0, 'no glossary terms in the goal')
+    await page.screenshot({ path: join(shots, `simple-${theme}.png`) })
+  })
+  await check('simple: glossary term shows its definition on keyboard focus', async () => {
+    const term = page.locator('.rng-goal .rng-term').first()
+    await term.focus()
+    const tip = await term.evaluate((el) => getComputedStyle(el, '::after').content)
+    assert(tip && tip !== 'none' && tip.length > 10, `tip: ${tip}`)
+  })
+  await check('simple: the suggested action runs on its own target and the timeline shows it as the latest', async () => {
+    const before = await eventCount(page)
+    await page.locator('.rng-actionbar .rng-tool.is-recommended').click()
+    await page.waitForFunction((b) => document.querySelectorAll('.rng-events li.is-latest').length === 1, before, { timeout: 8000 })
+    assert((await eventCount(page)) > before, 'no event')
+    assert(await page.locator('.rng-events li.is-latest').count() === 1, 'no latest entry')
+  })
+  await check('simple: the legend lists colours and shapes', async () => {
+    await page.locator('.rng-legend summary').click()
+    assert(await page.locator('.rng-legend li').count() === 6, 'legend items')
+    await page.locator('.rng-legend summary').click()
+  })
+  await check('simple: the top bar fits at 1366 px in both modes', async () => {
+    for (const mode of ['Simple', 'Advanced']) {
+      await page.getByRole('group', { name: 'Interface' }).getByRole('button', { name: mode }).click()
+      await page.waitForTimeout(300)
+      const over = await page.evaluate(() => [...document.querySelectorAll('.rng-top, .rng-rail, .rng-session-control')].filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1).map((el) => el.className))
+      assert(!over.length, `${mode}: overflow in ${over}`)
+    }
+  })
+  await check('simple: Advanced shows every action, the Graphics tab and counters, with the suggestion highlighted', async () => {
+    assert((await page.locator('.rng-app').getAttribute('data-ui')) === 'advanced', 'not advanced')
+    assert(await page.locator('.rng-tools .rng-tool').count() === 17, 'not all actions')
+    assert(await page.locator('.rng-tools .rng-tool.is-recommended').count() <= 1, 'more than one suggestion')
+    assert(await page.getByRole('tab', { name: 'Graphics' }).count() === 1, 'no Graphics tab')
+    assert(await page.locator('select[aria-label="Speed"]').count() === 1, 'no speed control')
+    // Every disabled action says why in its tooltip.
+    const titles = await page.locator('.rng-tools .rng-tool:disabled').evaluateAll((els) => els.map((el) => el.title))
+    assert(titles.length > 3, `${titles.length} disabled`)
+    for (const t of titles) assert(/ — .{6,}/.test(t), `no reason in "${t}"`)
+    await page.screenshot({ path: join(shots, `advanced-${theme}.png`) })
+    await openConsole(page, QUERY)
+    assert((await page.locator('.rng-app').getAttribute('data-ui')) === 'advanced', 'the choice was not remembered')
+    await page.getByRole('group', { name: 'Interface' }).getByRole('button', { name: 'Simple' }).click()
+  })
+}
+
 async function hintSection(page) {
   await check('camera hint: shown on first visit, dismissed once, stays dismissed', async () => {
     await page.evaluate(() => localStorage.removeItem('precog.range.hint-camera'))
@@ -357,6 +418,7 @@ export async function run() {
       if (!only || only.has('camera')) await cameraSection(page)
       if (!only || only.has('hint')) await hintSection(page)
       if (!only || only.has('arrange')) await arrangeSection(page)
+      if (!only || only.has('simple')) await simpleSection(page, theme)
       await page.screenshot({ path: join(shots, `camera-${theme}.png`) })
       await context.close()
     }

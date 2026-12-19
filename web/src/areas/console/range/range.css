@@ -526,3 +526,68 @@
   .landing-city .rng-label { font-size: 9.5px; padding: 2px 5px; }
   .landing-city .rng-label-forecast b { font-size: 11px; }
 }
+
+/* ---------- Simple / Advanced ---------- */
+.rng-rail .rng-ui-toggle { flex: none; margin-right: 6px; }
+.rng-ui-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-s); overflow: hidden; }
+.rng-ui-toggle button { min-height: 28px; padding: 0 10px; border: 0; background: transparent; color: var(--text-muted); font: 600 11px var(--font-ui); cursor: pointer; }
+.rng-ui-toggle button + button { border-left: 1px solid var(--border); }
+.rng-ui-toggle button.is-on { background: var(--accent); color: var(--accent-ink); }
+.rng-ui-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rng-top .c-btn-start.is-big { min-height: 34px; padding: 0 18px; font-size: 14px; }
+
+/* goal banner: replaces the heading in Simple mode */
+.rng-goal > div { max-width: min(560px, 100%); padding: 10px 14px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-m); background: var(--surface); pointer-events: auto; }
+.rng-app .rng-goal h1 { margin: 3px 0 4px; font-size: 18px; letter-spacing: -0.02em; }
+.rng-goal p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+.rng-goal .rng-goal-next { margin-top: 6px; color: var(--text); }
+.rng-goal .rng-goal-next .rng-glyph { color: var(--accent); vertical-align: -1px; }
+
+/* glossary words */
+.rng-term { position: relative; font-style: normal; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.rng-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
+.rng-term:hover::after, .rng-term:focus-visible::after {
+  content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; width: max-content; max-width: 260px;
+  padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface-raised); color: var(--text);
+  font: 400 12px/1.4 var(--font-ui); white-space: normal; text-decoration: none;
+}
+
+/* the short action bar (Simple mode), same place as the full tool strip */
+.rng-tools.rng-actionbar { bottom: auto; max-height: calc(100% - 32px); gap: 6px; }
+.rng-actionbar-title { margin: 2px 6px 2px; color: var(--text-muted); font: 600 9px var(--font-mono); letter-spacing: 0.15em; }
+.rng-next { display: flex; flex-direction: column; gap: 1px; }
+.rng-next small { padding: 0 6px 4px 29px; color: var(--text-muted); font-size: 11px; line-height: 1.35; white-space: normal; }
+.rng-next small.is-why-not { font-style: italic; }
+.rng-app .rng-tool.is-recommended { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
+.rng-app .rng-tool.is-recommended:not(:disabled) { box-shadow: inset 3px 0 0 var(--accent); }
+.rng-tool .rng-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.rng-next small b { color: var(--accent); font-weight: 600; }
+.rng-actionbar .rng-link { align-self: flex-start; margin: 2px 6px; padding: 0; border: 0; background: none; color: var(--accent); font: 12px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* legend and glossary, folded */
+.rng-legend { margin: 4px 2px 0; border-top: 1px solid var(--border); padding-top: 6px; font-size: 11px; }
+.rng-legend summary { padding: 2px 4px; color: var(--text-muted); cursor: pointer; font: 600 10px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.rng-legend ul { list-style: none; margin: 6px 0; padding: 0 4px; display: grid; gap: 6px; }
+.rng-legend li { display: grid; grid-template-columns: 14px 1fr; column-gap: 6px; align-items: start; }
+.rng-legend li span { grid-column: 2; color: var(--text-muted); line-height: 1.3; white-space: normal; }
+.rng-legend dl { margin: 6px 4px 0; display: grid; gap: 3px; }
+.rng-legend dt { color: var(--text); font-weight: 600; text-transform: capitalize; }
+.rng-legend dd { margin: 0 0 4px; color: var(--text-muted); line-height: 1.3; white-space: normal; }
+.rng-swatch { display: inline-block; width: 12px; height: 12px; margin-top: 1px; background: var(--sw); }
+.rng-swatch.shape-diamond { transform: rotate(45deg) scale(0.8); }
+.rng-swatch.shape-dashed-ring { border: 2px dashed var(--sw); border-radius: 50%; background: transparent; }
+.rng-swatch.shape-square { border-radius: 1px; }
+.rng-swatch.shape-twin { border: 2px dashed var(--sw); background: color-mix(in srgb, var(--sw) 35%, transparent); }
+.rng-swatch.shape-line { height: 3px; margin-top: 6px; }
+
+/* grouped timeline: count badge, the newest entry larger */
+.rng-count { margin-left: 5px; padding: 0 4px; border-radius: var(--radius-s); background: var(--surface-raised); color: var(--text); font: 600 10px var(--font-mono); font-style: normal; }
+.rng-events li.is-latest .rng-event { min-width: 170px; max-width: 230px; border-color: var(--border-strong); background: var(--surface-raised); }
+.rng-events li.is-latest .rng-event b { font-size: 13px; }
+
+/* Simple mode hides the counters */
+.rng-app[data-ui='simple'] .c-map-totals { display: none; }
+/* room for the Simple/Advanced switch at 1366 px: tighter scenario and camera selects */
+.rng-top .rng-session-control .c-select-scenario { width: 128px; }
+.rng-rail .rng-select[aria-label='Camera mode'] { width: 104px; }
+.rng-rail .rng-ui-toggle button { padding: 0 9px; }

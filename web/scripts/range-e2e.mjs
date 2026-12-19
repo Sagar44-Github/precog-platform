@@ -179,6 +179,8 @@ async function main() {
     const health = await waitForBackend(proc)
     report.backend = { version: health.version || null, data_mode: health.data_mode }
     context = await browser.newContext({ viewport, serviceWorkers: 'block', acceptDownloads: true, ...(process.env.RANGE_E2E_VIDEO === '1' ? { recordVideo: { dir: videos, size: { width: 960, height: 600 } } } : {}) })
+    // This suite covers the full console: run it in the Advanced interface, with first-visit notes and tours already seen.
+    await context.addInitScript(() => { try { localStorage.setItem('precog.range.ui', 'advanced'); localStorage.setItem('precog.range.hint-camera', 'done'); localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'] })) } catch { /* ignore */ } })
     const page = await context.newPage()
     // The over-capacity check asks the server for a 422 on purpose; that one response is expected.
     const expected422 = (text) => /status of 422/.test(text) && currentStep === 'stego-lab'
