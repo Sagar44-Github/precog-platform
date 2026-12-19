@@ -110,6 +110,8 @@ Totals: 38 local, 39 remote; 57 to delete, 17 protected, 3 need your decision.
 
 ## Needs my decision (not deleted)
 
+Decision (2026-12-19): **keep both**. They stay as they are, local and remote.
+
 | Branch | Tip | Last commit | Unique commits (absent from every other branch) |
 | --- | --- | --- | --- |
 | `main-backup` (local) and `origin/main-backup` | `b0a8638` | 2026-10-18 | 1: `b0a8638` "Lead, graph and detect -DONE (Stable working)" by Sagar44-GitHub. An October snapshot; not in `lead-core-merge` or any protected branch. |
