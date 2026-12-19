@@ -88,3 +88,4 @@ git reset --hard backup-console-best-2026-12-19
 | 1 – crypto/stego audit (`docs/crypto_stego_audit.md`), app-pass results, dialog copy 14px | `cba1cf7` | web 280 passed (docs and one CSS rule; pytest unaffected) |
 | 2 – channel trace, tamper and honeytoken endpoints; optional tap fields in the contract | `b675182` | pytest 894 passed, 1 skipped; contracts 78 OK |
 | 3 – console channel inspector (handshake, packet, tamper heatmap, honeytoken trace, 3D packet), contain-on-shadowed refused | `2494df1` | pytest 895 passed, 1 skipped; web 1 + 287 passed; build OK |
+| 4 – Security checks panel (replay 401, audit tamper on a temporary copy) | `16e42a6` | pytest 899 passed, 1 skipped; web 1 + 290 passed; build OK |
