@@ -24,7 +24,9 @@
               "stego",
               "detection",
               "precog",
-              "game"
+              "game",
+              "containment",
+              "security"
             ]
           },
           "metric": {

@@ -1061,7 +1061,7 @@ Other controls:
 ```powershell
 Invoke-RestMethod -WebSession $s -Method Post -Uri "$base/api/x/replay/pause"     # pauses
 Invoke-RestMethod -WebSession $s -Method Post -Uri "$base/api/x/replay/resume"    # continues (also continues a decision wait)
-Invoke-RestMethod -WebSession $s -Method Post -Uri "$base/api/x/replay/restart"   # starts the same scenario again from nothing
+Invoke-RestMethod -WebSession $s -Method Post -Uri "$base/api/x/replay/restart"   # admin only: starts the same scenario again from nothing
 ```
 
 Set `DATA_MODE=sample` again afterwards if you want fake data back.
@@ -1145,7 +1145,7 @@ git merge main                   # bring main into your branch
 | `npm test` says esbuild or react is missing | Run `npm ci` inside `web` |
 | `npm run build` fails with a Node version error | Install Node 22 from https://nodejs.org/en/download and repeat `npm ci` and `npm run build` |
 | Starting a replay answers `501 not_built` naming "events" | DETECT's work is not merged yet. Use the demo tool (C8), which uses stand-ins, until it is |
-| Starting a replay answers `409 replay_busy` | A replay is running. Call `.../replay/restart`, or wait for `finished` |
+| Starting a replay answers `409 replay_busy` | A replay is running. An admin can call `.../replay/restart`; an analyst waits for `finished` |
 | The replay seems stuck on `waiting_for_decision` | It is waiting for the analyst. Contain, or call `.../replay/resume`, or wait up to 120 seconds |
 | I want the replay to wait forever (for a presentation) | In `.env` add the line `REPLAY_DECISION_TIMEOUT=0` and restart the backend |
 | `Containment is not available yet.` on the phone | VIZ's work is not merged yet. That message is correct until then |

@@ -17,6 +17,7 @@ from pathlib import Path
 from .errors import ApiError
 
 MIN_COPY_ENTRIES = 4
+RESULTS = {"replay": [], "audit": []}   # outcomes for the results export (this process only)
 
 
 def replay_check(signer):
@@ -28,6 +29,7 @@ def replay_check(signer):
         second = {"accepted": True, "status": 200, "code": None, "message": "The replayed token was accepted (unexpected)."}
     except ApiError as exc:
         second = {"accepted": False, "status": exc.status, "code": exc.code, "message": exc.message}
+    RESULTS["replay"].append(not second["accepted"] and second["status"] == 401)
     return {"action_id": action_id, "token_preview": token[:16] + "…", "first_use": {"accepted": True, "status": 200},
             "second_use": second, "state_changed": False, "simulation": True}
 
@@ -60,6 +62,7 @@ def audit_tamper_check(live_log):
         copy_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         tampered = copy.verify()
     live = live_log.verify()
+    RESULTS["audit"].append(tampered["ok"] is False and tampered["broken_index"] == index)
     return {"copy": {"entries_copied": copied, "entries_seeded": seeded, "before": before,
                      "tampered_index": index, "after": tampered},
             "live": live, "live_log_unchanged": _sha256(live_path) == live_hash_before, "simulation": True}

@@ -160,3 +160,38 @@ test('API errors keep structured details such as an over-capacity trace', async 
   t.after(() => { globalThis.fetch = original })
   await assert.rejects(api.stegoEmbed({ message: 'x' }), (error) => error.status === 422 && error.code === 'over_capacity' && error.details.capacity_bytes === 10)
 })
+
+test('containment, channel, audit and security helpers send the right requests', async (t) => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), method: options.method || 'GET', body: options.body ? JSON.parse(options.body) : null })
+    return { ok: true, json: async () => ({}) }
+  }
+  t.after(() => { globalThis.fetch = original })
+
+  await api.proposeContainment('server-b', 'fc-000001', 'console', 'shadow')
+  await api.confirmContainment('act-000001', 'tok.sig')
+  await api.channelFeed(7)
+  await api.channelFeed(-1)
+  await api.auditVerify()
+  await api.channelTrace('ch-000002')
+  await api.channelTamper('ch-000002', 12)
+  await api.channelTamper('ch-000002')
+  await api.honeytokenTrace('ch-000009')
+  await api.securityReplayCheck()
+  await api.securityAuditTamperCheck()
+  const path = (i) => new URL(calls[i].url, 'http://precog.test')
+  assert.deepEqual(calls[0].body, { target_host: 'server-b', forecast_id: 'fc-000001', requested_by: 'console', mode: 'shadow' })
+  assert.deepEqual(calls[1].body, { action_id: 'act-000001', confirm_token: 'tok.sig' })
+  assert.equal(path(2).search, '?since=7')
+  assert.equal(path(3).search, '?since=0')
+  assert.equal(path(4).pathname, '/api/x/audit/verify')
+  assert.equal(path(5).pathname, '/api/x/channel/trace/ch-000002')
+  assert.deepEqual(calls[6].body, { event_id: 'ch-000002', bit: 12 })
+  assert.deepEqual(calls[7].body, { event_id: 'ch-000002' })
+  assert.deepEqual(calls[8].body, { event_id: 'ch-000009' })
+  assert.equal(path(9).pathname, '/api/x/security/replay-check')
+  assert.equal(path(10).pathname, '/api/x/security/audit-tamper-check')
+  assert.ok(calls.slice(9).every((c) => c.method === 'POST'))
+})

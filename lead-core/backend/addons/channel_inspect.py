@@ -25,6 +25,7 @@ PREVIEW_BYTES = 64
 TAG_BYTES = 16
 MAX_DIFF_BYTES = 4096
 NOT_AVAILABLE = "data not available yet (waiting for GRAPH's tap.py fields)"
+TAMPER_RESULTS = []   # {"event_id", "rejected", "in_tag"} for the results export (this process only)
 
 
 def _crypto():
@@ -155,6 +156,8 @@ def tamper(world, hook, event_id, bit=None):
         rejected, error = False, None
     except crypto.AuthenticationError as exc:
         rejected, error = True, "%s: %s" % (type(exc).__name__, exc)
+    TAMPER_RESULTS.append({"event_id": event_id, "rejected": rejected, "in_tag": bit // 8 >= len(original) - TAG_BYTES})
+    del TAMPER_RESULTS[:-200]
     diff = [bin(a ^ b).count("1") for a, b in zip(original[:MAX_DIFF_BYTES], changed[:MAX_DIFF_BYTES])]
     return {"event_id": event_id, "flipped_bit": bit, "byte_index": bit // 8,
             "in_tag": bit // 8 >= len(original) - TAG_BYTES, "ciphertext_length": len(original),

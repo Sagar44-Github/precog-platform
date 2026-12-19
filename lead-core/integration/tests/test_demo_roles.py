@@ -71,3 +71,20 @@ def test_only_admin_can_restart_replay(client, ctx):
     assert started.status_code == 200
     allowed = client.post("/api/x/replay/restart", json={}, headers=headers)
     assert allowed.status_code == 200
+
+
+def test_busy_replay_message_matches_the_role_restart_permission(client, ctx):
+    _seed_user(ctx, "analyst", "analyst-test-password")
+    headers = {"X-Precog-Request": "1"}
+    replay = ctx["hooks"].require("replay")
+    assert client.post("/api/x/login", json={"username": "analyst", "password": "analyst-test-password"}).status_code == 200
+    try:
+        first = client.post("/api/x/replay/start", json={"scenario_id": "golden-path", "speed": 0.01}, headers=headers)
+        assert first.status_code == 200
+        busy = client.post("/api/x/replay/start", json={"scenario_id": "golden-path", "speed": 0.01}, headers=headers)
+        assert busy.status_code == 409
+        assert busy.get_json()["error"]["code"] == "replay_busy"
+        assert "administrator" in busy.get_json()["error"]["message"]
+        assert "Use restart" not in busy.get_json()["error"]["message"]
+    finally:
+        replay.stop()

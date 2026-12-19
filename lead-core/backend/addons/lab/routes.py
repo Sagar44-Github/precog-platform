@@ -363,6 +363,30 @@ def _collect_results():
     if world_metrics.get("forecasts_resolved"):
         add("precog", "replay precision@1", world_metrics.get("precision_at_1"), "", "world_state (replay)")
         add("precog", "replay precision@3", world_metrics.get("precision_at_3"), "", "world_state (replay)")
+        for b in world_metrics.get("calibration_bins") or []:
+            add("precog", "replay calibration %.1f-%.1f (n=%d)" % (b["bin_low"], b["bin_high"], b["count"]), b["observed_rate"],
+                "observed", "world_state (replay)")
+    actions = [a for a in world.actions() if a.get("status") == "executed"]
+    for mode in ("shadow", "cut", "contain"):
+        done = [a for a in actions if a.get("mode", "contain") == mode]
+        if done:
+            add("containment", "%s actions executed" % mode, len(done), "", "world_state (replay)")
+    add("containment", "replay containment success rate", world_metrics.get("containment_success_rate"), "", "world_state (replay)")
+    containment = current_app.extensions["precog"]["hooks"].get("containment")
+    reader = getattr(containment, "reeval_results", None)
+    if callable(reader):
+        reevals = reader()
+        if reevals:
+            add("containment", "re-evaluations: chain ended early", sum(1 for r in reevals if r.get("chain_ended_early")),
+                "of %d" % len(reevals), "containment/reevaluations")
+    from .. import channel_inspect, security_checks
+    if channel_inspect.TAMPER_RESULTS:
+        t = channel_inspect.TAMPER_RESULTS
+        add("crypto", "channel frames tampered: rejected by AES-GCM", sum(1 for r in t if r["rejected"]), "of %d" % len(t), "channel/tamper")
+    for name, label in (("replay", "used confirmation refused with 401"), ("audit", "edited audit copy caught at the edited line")):
+        runs = security_checks.RESULTS[name]
+        if runs:
+            add("security", label, sum(1 for ok in runs if ok), "of %d" % len(runs), "security/%s-check" % ("replay" if name == "replay" else "audit-tamper"))
     return rows
 
 

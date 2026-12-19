@@ -7,6 +7,8 @@ jsonschema==4.23.0
 waitress==3.0.2
 pytest==8.3.4
 PyYAML==6.0.3
-# Lab metrics: SSIM uses scipy.ndimage.gaussian_filter; numpy is pinned by NIDS, Pillow by GRAPH.
+# Lab metrics: SSIM uses scipy.ndimage.gaussian_filter; numpy is pinned by NIDS.
 scipy==1.15.3
+# PNG decoding for the Stego Lab and the honeytoken trace (same pin as graph/requirements.txt).
+Pillow==11.0.0
 gunicorn==23.0.0; sys_platform != "win32"

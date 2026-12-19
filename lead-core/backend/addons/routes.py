@@ -919,7 +919,15 @@ def replay_start():
     speed = data.get("speed", 1.0)
     if isinstance(speed, bool) or not isinstance(speed, (int, float)) or speed <= 0:
         raise ApiError("bad_request", "'speed' must be a number above 0.", 400)
-    return jsonify(_out("replay_status", _ctx()["hooks"].require("replay").start(scenario_id, float(speed))))
+    try:
+        status = _ctx()["hooks"].require("replay").start(scenario_id, float(speed))
+    except ApiError as exc:
+        # Restart is admin-only (auth.ROLE_PERMISSIONS and /replay/restart), so do not tell an analyst to restart.
+        if exc.code == "replay_busy" and not auth.ROLE_PERMISSIONS[auth.role_for_user(current_user)]["can_restart_replay"]:
+            raise ApiError("replay_busy", "A replay is already running. Wait for it to finish, or ask an administrator "
+                                          "to restart it.", 409) from exc
+        raise
+    return jsonify(_out("replay_status", status))
 
 
 def _replay_action(name):

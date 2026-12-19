@@ -1,5 +1,10 @@
 """Security checks panel: replayed confirmation token refused; audit tamper only on a temporary copy."""
 import hashlib
+from pathlib import Path
+
+from addons.contracts import Contracts
+
+CONTRACTS_DIR = Path(__file__).resolve().parents[3] / "contracts"
 
 
 def test_replay_check_refuses_the_second_use_with_401(logged_in):
@@ -43,3 +48,16 @@ def test_audit_tamper_check_never_touches_the_real_log(logged_in, ctx, tmp_path)
 def test_security_checks_need_login(client):
     assert client.post("/api/x/security/replay-check").status_code == 401
     assert client.post("/api/x/security/audit-tamper-check").status_code == 401
+
+
+def test_results_export_includes_security_and_containment_rows(logged_in):
+    contracts = Contracts(CONTRACTS_DIR)
+    logged_in.post("/api/x/security/replay-check")
+    data = logged_in.get("/api/x/results").get_json()
+    contracts.validate("results_table", data)
+    groups = {row["group"] for row in data["rows"]}
+    assert "security" in groups
+    assert "used confirmation refused with 401" in {row["metric"] for row in data["rows"]}
+    csv_text = logged_in.get("/api/x/results?format=csv").get_data(as_text=True)
+    assert "security,used confirmation refused with 401" in csv_text
+    assert r"\begin{tabular}" in logged_in.get("/api/x/results?format=latex").get_data(as_text=True)

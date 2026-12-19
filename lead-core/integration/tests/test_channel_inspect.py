@@ -117,3 +117,27 @@ def test_shadowed_host_cannot_be_contained_directly(logged_in, world, live_chann
     reply = logged_in.post("/api/x/containment/propose", json={"target_host": "server-b", "mode": "contain"})
     assert reply.status_code == 409
     assert reply.get_json()["error"]["code"] == "shadowed"
+
+
+def test_channel_feed_since_agrees_with_state(logged_in, world, live_channel):
+    def state_channel():
+        return logged_in.get("/api/x/state").get_json()["channel"]
+
+    first = logged_in.get("/api/x/channel/feed?since=0").get_json()
+    assert state_channel()["session_id"] == first["events"][-1]["session_id"] == "ses-inspect"
+    assert state_channel()["state"] == "open" and state_channel()["route"] == first["events"][-1]["route"] == "real"
+    mark = first["last_id"]
+    live_channel.shadow("server-b")
+    live_channel.send("ls")
+    tail = logged_in.get("/api/x/channel/feed?since=%d" % mark).get_json()
+    assert [int(e["event_id"][-6:]) for e in tail["events"]] == list(range(mark + 1, tail["last_id"] + 1))
+    assert all(int(e["event_id"][-6:]) > mark for e in tail["events"])
+    channel = state_channel()
+    assert channel["state"] == "shadowed" and channel["route"] == "decoy"
+    assert any(e["kind"] == "shadowed" for e in tail["events"])
+    assert tail["events"][-1]["route"] == channel["route"]
+    live_channel.cut("server-b")
+    after = logged_in.get("/api/x/channel/feed?since=%d" % tail["last_id"]).get_json()
+    assert after["events"][-1]["kind"] == "cut"
+    assert state_channel()["state"] == "cut"
+    assert logged_in.get("/api/x/channel/feed?since=%d" % after["last_id"]).get_json()["events"] == []
