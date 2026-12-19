@@ -35,7 +35,7 @@ Each role builds and tests against these files, so nobody waits for anybody.
 | `session_record` | One whole session | LEAD-CORE | history screen |
 | `detection_report` | Offline CICIDS2017 results | DETECT | web apps |
 | `world_state` | What a polling client receives | LEAD-CORE | web apps |
-| `channel_event` | One event on a real or decoy encrypted channel | GRAPH | DETECT, web apps |
+| `channel_event` | One event on a real or decoy encrypted channel. Optional display-safe fields from tap.py: `cipher_suite`, `key_fingerprint` (opened events; first 8 bytes of SHA-256(key), never the key), `nonce_hex`, `aad`, `cipher_preview`, `ciphertext_length`; `route` also accepts `REAL`/`DECOY` | GRAPH | DETECT, web apps |
 
 The contract directory also contains the Phase B/C contracts. The current checker validates each schema/sample pair automatically. Phase D1 adds these dataset-pack contracts:
 
@@ -62,7 +62,7 @@ Phase 2 of `console-best` adds the lab and cyber-range contracts (endpoint list:
 | `range_session` | Cyber-range world state: hosts, links, Precog forecast, scores, hash-chained events, network |
 | `range_action_result` | Result of one attacker/defender action, or a confirmation request |
 | `range_session_file` | Saved session (`precog-range-session/1`), replayed deterministically on import |
-| `results_table` | Every measured number, one row per metric (JSON/CSV/LaTeX) |
+| `results_table` | Every measured number, one row per metric (JSON/CSV/LaTeX). Groups: crypto, stego, detection, precog, game, containment, security |
 
 ## Hook rules (how a role plugs its module into the backend)
 

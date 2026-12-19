@@ -64,7 +64,34 @@ has 3 action points per tick.
 
 | Method | Path | Query | Returns |
 |---|---|---|---|
-| GET | `/results` | `format=json` (default), `csv` or `latex` | `results_table`: crypto benchmarks, avalanche, entropy, stego embeds and sweeps, DETECT report, range Precog metrics (precision@1/@3, ECE, calibration bins, containment success), game summary and replay metrics |
+| GET | `/results` | `format=json` (default), `csv` or `latex` | `results_table`: crypto benchmarks, avalanche, entropy, stego embeds and sweeps, DETECT report, range Precog metrics (precision@1/@3, ECE, calibration bins, containment success), game summary, replay metrics and calibration bins, replay containment outcomes (executed shadow/cut/contain, chain ended early), channel tamper rejections and security-check results |
+
+## Deception channel inspection (`lead-core-work`, Step 2)
+
+These read the real channel (`graph/graph_channel`) of the current session. Keys are never sent: a key appears
+only as its fingerprint, the first 8 bytes of SHA-256(key) in hex. The channel hook keeps the last 512 wire
+frames and the files the attacker downloaded, for the current session only.
+
+| Method | Path | Role | Body | Returns |
+|---|---|---|---|---|
+| GET | `/channel/trace/<event_id>` | login | | `tap` (the tap.py fields `cipher_suite`, `key_fingerprint`, `nonce_hex`, `aad`, `cipher_preview`, `ciphertext_length`; `null` until tap.py provides them, listed in `tap_missing`), `wire` (from the captured frame: nonce, AAD, ciphertext preview, tag, length, key fingerprint, decrypted plaintext with file data replaced by its size, entropy view) and `steps`. System events (`opened`, `shadowed`, `cut`) and older sessions have `wire: null` and a `wire_note`. |
+| POST | `/channel/tamper` | analyst | `{"event_id", "bit"?}` | Flips one bit of the captured frame. `original_accepted`, `tampered_rejected`, `error` (`AuthenticationError: …`), `flipped_bit`, `byte_index`, `in_tag`, `bits_changed`, `diff_map` (changed bits per byte). `409 no_frame` when the frame is not held. |
+| POST | `/channel/honeytoken/trace` | analyst | `{"event_id"}` (an exfil event) or `{"file"}` | Pulls the `PCHT1` tag out of the PNG's pixel LSBs: `found`, `session_id`, `hmac_valid`, `mac_prefix_hex`, `reason`, and `metrics` against the decoy's cover image (`mse`, `psnr_db`, `ssim`, `chi_square_cover`, `chi_square_stego`, `chi_square_direction`). `409 no_file` when the file was not downloaded on this session. |
+
+Entropy rule: Shannon entropy is reported only for at least 1024 bytes. Shorter data returns `length`,
+`bits_per_byte: null`, `max_bits_per_byte = log2(length)` and a note, because a short ciphertext cannot reach
+7.8 bits/byte.
+
+## Security checks (`lead-core-work`, Step 4)
+
+| Method | Path | Role | Returns |
+|---|---|---|---|
+| POST | `/security/replay-check` | analyst | The real `ActionSigner` accepts a token once; the second use returns `second_use: {"accepted": false, "status": 401, "code": "bad_signature", "message": "This confirmation was already used."}`. No state changes. |
+| POST | `/security/audit-tamper-check` | analyst | Copies the audit log to a temporary file (adding filler entries to the copy if it has fewer than 4), edits one line of the copy, and returns `copy.before`, `copy.after` (`ok: false`, `broken_index` = the edited line), `live` (the real log's verify result) and `live_log_unchanged` (SHA-256 compared before and after). The real log is only read. |
+
+Related changes: `POST /containment/propose` with `mode: "contain"` on a shadowed host answers
+`409 shadowed` (use Cut). `POST /replay/start` while a replay runs answers `409 replay_busy`; for users without
+restart permission (only admins may restart) the message says to wait or ask an administrator.
 
 ## Contracts
 
