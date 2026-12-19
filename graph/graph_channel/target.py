@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from . import honeytoken
 
 HOME = "/home/svc"
-COMMANDS = ("ls", "cat", "download")
+COMMANDS = ("whoami", "ls", "cat", "download")
 MAX_COMMAND_LEN = 512
 
 
@@ -78,6 +78,10 @@ class SimulatedHost:
         if not words:
             return Reply("")
         name, args = words[0], words[1:]
+        if name == "whoami":
+            if args:
+                return Reply("whoami: extra operand '%s'" % args[0], ok=False)
+            return self._whoami()
         if name == "ls":
             return self._ls(args)
         if name == "cat":
@@ -85,6 +89,10 @@ class SimulatedHost:
         if name == "download":
             return self._download(args)
         return Reply("bash: %s: command not found" % name[:40], ok=False)
+
+    def _whoami(self):
+        """Return a fixed simulated service identity; no host account is queried."""
+        return Reply("svc")
 
     def _ls(self, args):
         target = self._resolve(args[0]) if args else self.cwd
@@ -130,6 +138,9 @@ class RealTarget(SimulatedHost):
             HOME + "/notes.txt": "TODO: rotate the service account password\nTODO: renew the TLS certificate (expires in 11 days)\n",
             HOME + "/deploy.sh": "#!/bin/sh\n# simulated deployment script\nsystemctl restart webapp\n",
             HOME + "/.bash_history": "systemctl status webapp\ntail -n 50 /var/log/webapp.log\n",
+            "/srv/app/app.py": "# simulated web application entry point\n",
+            "/srv/app/requirements.txt": "flask==3.0.0\n",
+            "/srv/app/templates/index.html": "<html><body>Service portal</body></html>\n",
             "/var/www/html/index.html": "<html><body><h1>Corporate Intranet</h1></body></html>\n",
             "/var/log/webapp.log": "2026-12-01T09:12:44Z INFO request /health 200\n2026-12-01T09:12:51Z INFO request /login 302\n",
             "/srv/share/q3-report.txt": "Q3 operations summary (simulated). Uptime 99.94%. No open incidents.\n",

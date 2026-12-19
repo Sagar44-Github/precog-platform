@@ -42,6 +42,54 @@ def test_open_session_publishes_state_and_an_opened_event(chan, world):
     assert first["kind"] == "opened" and first["route"] == "real" and first["event_id"] == "ch-000001"
 
 
+def test_channel_events_expose_only_display_safe_crypto_metadata(chan, world, contracts, caplog, tmp_path):
+    import base64
+    import hashlib
+    import json
+
+    from detect_events import AuditLog, EventProcessor, HostMap, TechniqueTable, TECHNIQUES_FILE
+    from graph_helpers import REPO_ROOT
+
+    audit = AuditLog(tmp_path / "audit.jsonl", contracts)
+    processor = EventProcessor(
+        HostMap.from_file(REPO_ROOT / "contracts" / "data" / "hosts.json"),
+        TechniqueTable.from_file(TECHNIQUES_FILE), audit=audit, world=world, contracts=contracts,
+    )
+    chan.hooks.register("events", processor)
+    chan.open_session("server-b", SID)
+    session_key = chan.router().session_key()
+    chan.send("whoami")
+    chan.shadow("server-b")
+    chan.send("download org-chart.png")  # creates a real DETECT alert and audit line
+    chan.cut("server-b")
+
+    feed = events(world)
+    opened = next(event for event in feed if event["kind"] == "opened")
+    assert opened["cipher_suite"] == "X25519-HKDF-SHA256-AES-256-GCM"
+    assert opened["key_fingerprint"] == hashlib.sha256(session_key).digest()[:8].hex()
+    assert all("key_fingerprint" not in event for event in feed if event["kind"] != "opened")
+    frames = [event for event in feed if event["kind"] in ("command", "reply", "exfil")]
+    assert frames and all(event["cipher_suite"] == opened["cipher_suite"] for event in frames)
+    for event in frames:
+        assert event["route"] in ("real", "decoy")
+        assert len(event["nonce_hex"]) == 24
+        assert event["aad"] == "%s|%s|%d" % (SID, event["direction"], event["seq"])
+        assert 16 <= len(event["cipher_preview"]) // 2 <= 24
+        assert event["ciphertext_length"] == event["ciphertext_len"]
+    for event in feed:
+        contracts.validate("channel_event", event)
+
+    # The opened event carries only an 8-byte hash prefix. The traffic, logs and audit lines never carry the key.
+    secret_forms = (session_key.hex(), base64.b64encode(session_key).decode("ascii"), repr(session_key))
+    serialized_events = json.dumps(feed, sort_keys=True)
+    audit_lines = audit.path.read_text(encoding="utf-8")
+    assert audit.verify()["ok"] is True and audit_lines
+    for secret_form in secret_forms:
+        assert secret_form not in serialized_events
+        assert secret_form not in caplog.text
+        assert secret_form not in audit_lines
+
+
 def test_commands_before_shadow_use_the_real_route_and_are_recorded(chan, world):
     chan.open_session("server-b", SID)
     assert "q3-report.txt" in chan.send("ls /srv/share")["text"]

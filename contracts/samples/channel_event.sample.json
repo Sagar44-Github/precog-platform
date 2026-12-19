@@ -9,6 +9,12 @@
   "kind": "reply",
   "text": "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6",
   "ciphertext_len": 52,
+  "cipher_suite": "X25519-HKDF-SHA256-AES-256-GCM",
+  "key_fingerprint": null,
+  "nonce_hex": "000000020000000000000001",
+  "aad": "ses-000001|target_to_attacker|1",
+  "cipher_preview": "00112233445566778899aabbccddeeff0011223344556677",
+  "ciphertext_length": 52,
   "entropy": 4.31,
   "file": null
 }

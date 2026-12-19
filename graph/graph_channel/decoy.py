@@ -28,6 +28,7 @@ class Decoy(SimulatedHost):
             HOME + "/notes.txt": "TODO: rotate the service account password\nTODO: renew the TLS certificate (expires in 11 days)\n",
             HOME + "/deploy.sh": "#!/bin/sh\n# simulated deployment script\nsystemctl restart webapp\n",
             HOME + "/.bash_history": "systemctl status webapp\nmysql -u backup -p\n",
+            "/srv/app/db_config.env": "# SIMULATED decoy configuration, not real credentials\nDB_HOST=db.internal\nDB_NAME=payroll_demo\nDB_USER=payroll_reader\nDB_PASSWORD=FAKE-DECOY-ONLY-4821\n",
             HOME + "/passwords.txt": "# service accounts (SIMULATED honeytoken, not real credentials)\nsvc_backup : Wint3r-2026-Backup!\nsvc_deploy : D3ploy#Prod-77\n",
             HOME + "/id_rsa.bak": "-----BEGIN FAKE PRIVATE KEY-----\nSIMULATED-HONEYTOKEN-NOT-A-REAL-KEY\n-----END FAKE PRIVATE KEY-----\n",
             "/var/www/html/index.html": "<html><body><h1>Corporate Intranet</h1></body></html>\n",

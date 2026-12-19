@@ -5,6 +5,7 @@ events itself and does not invent a second storage; it only numbers them (ch-000
 """
 import base64
 import binascii
+import hashlib
 import json
 import logging
 import math
@@ -16,6 +17,7 @@ from . import crypto
 
 log = logging.getLogger("precog.channel.tap")
 DIRECTIONS = (crypto.DIR_A2T, crypto.DIR_T2A)
+CIPHER_SUITE = "X25519-HKDF-SHA256-AES-256-GCM"
 
 
 def shannon_entropy(data):
@@ -48,13 +50,16 @@ class Tap:
             self._crypto = crypto.ChannelCrypto(key, self.session_id)
         return self._crypto
 
-    def _write(self, direction, route, seq, kind, text, ciphertext_len, entropy, file_name, payload=None):
+    def _write(self, direction, route, seq, kind, text, ciphertext_len, entropy, file_name, payload=None,
+               crypto_fields=None):
         with self._lock:  # numbering and writing together, so two threads never take the same id
             event_id = self.world.channel_events()[1] + 1
             event = {
                 "event_id": "ch-%06d" % event_id, "ts": self._clock(), "session_id": self.session_id, "host": self.host,
                 "direction": direction, "route": route, "seq": seq, "kind": kind, "text": text,
                 "ciphertext_len": ciphertext_len, "entropy": entropy, "file": file_name}
+            if crypto_fields:
+                event.update(crypto_fields)
             self.world.add_channel_event(event)
         if self._event_handler is not None:
             try:
@@ -88,8 +93,25 @@ class Tap:
             except (binascii.Error, ValueError):
                 payload = None
             entropy = shannon_entropy(payload or b"")
-        return self._write(direction, route, seq, kind, text, len(ciphertext), entropy, file_name, payload)
+        nonce = crypto.DIRECTIONS[direction].to_bytes(4, "big") + seq.to_bytes(8, "big")
+        fields = {
+            "cipher_suite": CIPHER_SUITE,
+            "nonce_hex": nonce.hex(),
+            "aad": crypto.associated_data(self.session_id, direction, seq).decode("utf-8"),
+            "cipher_preview": ciphertext[:24].hex(),
+            "ciphertext_length": len(ciphertext),
+        }
+        return self._write(direction, route, seq, kind, text, len(ciphertext), entropy, file_name, payload,
+                           crypto_fields=fields)
 
     def record(self, kind, route, text, direction=crypto.DIR_T2A, seq=0):
         """A system event (opened, shadowed, cut) that is not a message on the wire."""
-        return self._write(direction, route, seq, kind, text, 0, None, None)
+        fields = None
+        if kind == "opened":
+            key = self._key_provider()
+            if key is not None:
+                fields = {
+                    "cipher_suite": CIPHER_SUITE,
+                    "key_fingerprint": hashlib.sha256(key).digest()[:8].hex(),
+                }
+        return self._write(direction, route, seq, kind, text, 0, None, None, crypto_fields=fields)

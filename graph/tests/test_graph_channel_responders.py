@@ -11,6 +11,8 @@ SIGNER = HoneytokenSigner(b"t" * 32)
 
 def test_real_target_ls_cat_download():
     host = RealTarget()
+    assert host.handle("whoami").text == "svc"
+    assert "app.py" in host.handle("ls /srv/app").text
     assert "notes.txt" in host.handle("ls").text
     assert "q3-report.txt" in host.handle("ls /srv/share").text
     assert "Uptime" in host.handle("cat /srv/share/q3-report.txt").text
@@ -49,6 +51,8 @@ def test_real_target_has_no_honeytokens():
 def test_decoy_answers_the_same_commands_and_looks_like_the_host():
     decoy = Decoy("ses-000001", signer=SIGNER)
     assert decoy.banner == RealTarget().banner and decoy.is_decoy
+    assert decoy.handle("whoami").text == "svc"
+    assert "SIMULATED decoy configuration" in decoy.handle("cat db_config.env").text
     assert "payroll.png" in decoy.handle("ls /srv/share/hr").text
     assert "svc_backup" in decoy.handle("cat passwords.txt").text
     assert decoy.handle("cat nothing").ok is False
