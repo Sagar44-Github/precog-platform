@@ -9,6 +9,7 @@ import { AlertVolumeChart, ForecastAccuracyChart } from '../charts/index.jsx'
 import { availableHostActions, CHANNEL_DIRECTION_META, CHANNEL_KIND_META, CHANNEL_ROUTE_META, channelFeedUrl, chooseReplayScenario, CONTAIN_COPY, containmentTargetForecastId, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, didReplayReset, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatTime, hostName, initialChannelFeed, initialContain, initialEngagementSession, replayButtons, replaySnapshot, replayWord, resolveForecastOutcome, sceneSummary, shouldResetContainFlow, SPEEDS, summarizeAuditVerify, threatLevel, timelineMarks } from './logic.js'
 import '../../shared/security-widgets.css'
 import { HandshakePanel, PacketInspector } from './ChannelInspector.jsx'
+import { SecurityChecks } from './SecurityChecks.jsx'
 
 // The operator panels reuse shared event and forecast facts while keeping the app shell's presentation consistent.
 
@@ -669,6 +670,7 @@ export function ReportsPanel({ state, engagement = null, auditStatus = null, cli
       <EngagementTimer engagement={engagement} state={state} />
       <CollapsibleSection className="c-module" title="Audit integrity" meta="Hash chain" open>
         <AuditVerifyStatus auditStatus={auditStatus} client={client} />
+        <SecurityChecks client={client} />
         <Link to="/audit" className="c-panel-link">Open full audit log ↗</Link>
       </CollapsibleSection>
       <CollapsibleSection className="c-module" title="Forecast outcomes" meta={`${state.metrics.forecasts_resolved} resolved`} open><AccuracyCounter metrics={state.metrics} /><ForecastAccuracyChart metrics={state.metrics} /><p className="c-honesty-note">Session counters describe this replay. Precision@3 is trivial when three or fewer hosts are reachable.</p></CollapsibleSection>

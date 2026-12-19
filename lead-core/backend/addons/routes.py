@@ -18,7 +18,7 @@ import json
 import math
 import re
 
-from . import auth, channel_inspect
+from . import auth, channel_inspect, security_checks
 from .contracts import ContractError
 from .dataset_packs import PackError
 from .uploads import UploadError
@@ -1720,6 +1720,24 @@ def audit_entries():
     total = len(rows)
     page, next_cursor = _page_window(rows, limit, request.args.get("cursor", ""))
     return jsonify(_out("audit_page", {"items": page, "total": total, "next_cursor": next_cursor, "limit": limit, "filters": filters}))
+
+
+@bp.post("/security/replay-check")
+@auth.role_required("analyst")
+def security_replay_check():
+    """Use a confirmation token once, then again: the second use must be refused with 401. Changes no state."""
+    return jsonify(security_checks.replay_check(_ctx()["signer"]))
+
+
+@bp.post("/security/audit-tamper-check")
+@auth.role_required("analyst")
+def security_audit_tamper_check():
+    """Edit one line of a TEMPORARY COPY of the audit log and verify it; the real log is only read."""
+    events = _ctx()["hooks"].get("events")
+    live_log = getattr(events, "audit", None) if events is not None else None
+    if live_log is None:
+        raise ApiError("not_built", "Audit verification has not been built yet.", 501)
+    return jsonify(security_checks.audit_tamper_check(live_log))
 
 
 @bp.get("/audit/verify")

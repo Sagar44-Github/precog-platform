@@ -241,3 +241,6 @@
 .c-insp-formulas { display: grid; gap: 6px; overflow-x: auto; color: var(--text); }
 .c-insp-chi p { margin: 4px 0; font-size: 13px; }
 .c-insp-help { cursor: help; color: var(--accent); }
+.c-sec { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface-sunken); }
+.c-sec h3 { margin: 0; font: 600 14px var(--font-ui); color: var(--text); }
+.c-sec-result { display: grid; gap: 4px; font-size: 14px; }
