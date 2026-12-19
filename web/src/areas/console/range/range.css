@@ -235,6 +235,7 @@
 }
 .rng-dialog.wide { width: min(860px, 100%); }
 .rng-dialog h2 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 20px; line-height: 1.25; }
+.rng-dialog { font-size: 14px; }
 .rng-dialog p { margin: 0; font-size: 14px; line-height: 1.5; }
 /* Four networks and four modes: 4 across when there is room, otherwise 2 × 2, then one column on a phone. */
 .rng-preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
