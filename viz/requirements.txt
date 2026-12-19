@@ -2,3 +2,4 @@
 # google-auth signs the request to Firebase Cloud Messaging. (We call Firebase's HTTP API with the "requests" library
 # NIDS already pins; the much bigger firebase-admin package would upgrade "requests" and clash with NIDS.)
 google-auth[cryptography]==2.61.0
+Pillow==11.0.0
