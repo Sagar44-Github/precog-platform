@@ -106,7 +106,10 @@ def test_the_audit_log_has_detections_forecasts_and_containments(logged_in, stac
     action = logged_in.post("/api/x/containment/propose", json={"target_host": "server-b", "forecast_id": state["forecast"]["forecast_id"], "requested_by": "console"}).get_json()
     logged_in.post("/api/x/containment/confirm", json={"action_id": action["action_id"], "confirm_token": action["confirm_token"]})
     poll(logged_in, lambda s: s["replay"]["state"] == "finished")
-    lines = [json.loads(l) for l in (REPO / "lead-core" / "backend" / "data" / "audit" / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+    # The audit log lives under the configured data folder (conftest points PRECOG_DATA_DIR at a temporary folder).
+    audit_file = Path(stack["config"].data_dir) / "audit" / "audit.jsonl"
+    assert REPO / "lead-core" / "backend" / "data" not in audit_file.parents
+    lines = [json.loads(l) for l in audit_file.read_text(encoding="utf-8").splitlines()]
     assert {"detection", "forecast", "containment"} <= {l["type"] for l in lines}
 
 

@@ -306,3 +306,25 @@ def test_the_session_key_never_leaves_the_server(live_stack, flask_app, caplog):
         forms = {secret.hex(), secret.hex().upper(), base64.b64encode(secret).decode(), repr(secret)}
         for where, text in haystacks.items():
             assert not any(form in text for form in forms), "%s found in %s" % (name, where)
+
+
+def test_the_session_reports_live_engagement_numbers_while_shadowed(live_stack, flask_app):
+    """The engagement timer needs shadow_started_at and the command count during the engagement, not only at the end."""
+    client = login(flask_app.test_client())
+    state, target = start_shadow_scenario(client)
+    before = client.get("/api/x/session").get_json()
+    assert not (before.get("engagement") or {}).get("shadow_started_at")
+    shadow = api_post(client, "/api/x/containment/propose", {
+        "target_host": target, "forecast_id": state["forecast"]["forecast_id"], "requested_by": "mobile", "mode": "shadow"}).get_json()
+    api_post(client, "/api/x/containment/confirm", {"action_id": shadow["action_id"], "confirm_token": shadow["confirm_token"]})
+    wait_for(client, "/api/x/state", lambda value: (
+        value.get("replay", {}).get("state") == "waiting_for_decision" and value.get("replay", {}).get("position", 0) >= 8))
+    live = client.get("/api/x/session").get_json()
+    assert not live.get("ended_at")
+    engagement = live["engagement"]
+    assert engagement["shadow_started_at"]
+    assert engagement["commands_after_shadow"] >= 3
+    assert engagement["engagement_seconds"] >= 0
+    assert "payroll.png" in engagement["honeytokens_taken"]
+    later = client.get("/api/x/session").get_json()["engagement"]
+    assert later["engagement_seconds"] >= engagement["engagement_seconds"]

@@ -18,6 +18,9 @@
     "audit:scale": "node scripts/d6-scale-audit.mjs",
     "audit:landing": "node scripts/landing-browser-audit.mjs",
     "e2e:containment": "node scripts/containment-e2e.mjs",
+    "e2e:demo": "node scripts/demo-e2e.mjs",
+    "e2e:actions": "node scripts/actions-e2e.mjs",
+    "e2e:rehearsal": "node scripts/golden-rehearsal.mjs",
     "release:check": "node scripts/release-check.mjs"
   },
   "dependencies": {

@@ -885,9 +885,17 @@ def containment_governance_cancel():
 @bp.get("/session")
 @auth.json_login_required
 def session():
-    found = _ctx()["world"].session()
+    ctx = _ctx()
+    found = ctx["world"].session()
     if found is None:
         raise ApiError("no_session", "There is no session yet.", 404)
+    # GRAPH copies the engagement telemetry into the session only when the replay finishes; while a shadowed engagement
+    # is still running, report the channel's live numbers so the engagement timer counts instead of showing 00:00.
+    channel = ctx["hooks"].get("channel")
+    if not found.get("ended_at") and not found.get("engagement") and channel is not None and hasattr(channel, "telemetry"):
+        live = channel.telemetry()
+        if live.get("shadow_started_at"):
+            found = dict(found, engagement=live)
     return jsonify(found)
 
 

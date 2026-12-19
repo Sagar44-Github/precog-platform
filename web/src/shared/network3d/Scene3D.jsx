@@ -177,7 +177,17 @@ export default function Scene3D({ model, pendingForecast, onSelect, selectedHost
     window.addEventListener('resize', resize)
     const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
     if (holder.current) resizeObserver?.observe(holder.current)
+    // Read-only inspection hook for the headless e2e scripts (like window.__precogRange in the 3D range): what each host
+    // is drawn as. It exposes nothing the page does not already show.
+    const inspect = {
+      hosts: () => (graphRef.current?.graphData().nodes || []).map((node) => {
+        const body = node.__threeObj?.getObjectByName('body')
+        return { id: node.id, name: node.name, state: node.state, shape: node.shape, geometry: body?.geometry?.type || null, wireframe: Boolean(body?.material?.wireframe) }
+      }),
+    }
+    window.__precogConsoleScene = inspect
     return () => {
+      if (window.__precogConsoleScene === inspect) delete window.__precogConsoleScene
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', resize)
       motionQuery?.removeEventListener?.('change', updateMotionPreference)

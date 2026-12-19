@@ -165,7 +165,8 @@ async function step(name, fn, page) {
 }
 
 async function main() {
-  rmSync(out, { recursive: true, force: true })
+  // Clear only this script's own output: the demo, actions, tours and ux runs keep their folders in web/e2e-artifacts/.
+  for (const own of [shots, videos, join(out, 'range-e2e-report.json')]) rmSync(own, { recursive: true, force: true })
   mkdirSync(shots, { recursive: true })
   mkdirSync(videos, { recursive: true })
   const dir = mkdtempSync(join(tmpdir(), 'precog-range-e2e-'))
@@ -357,6 +358,14 @@ async function main() {
       const st = await page.evaluate(() => window.__precogRange.stage())
       const engine = await shot(page, '14-crypto-engine')
       await assertFits(page, 'crypto lab')
+      // Decrypt: the server checks the GCM tag first, then runs the traced inverse cipher.
+      await page.locator('[data-panel="crypto"]').getByRole('button', { name: 'Decrypt', exact: true }).click()
+      const decrypted = page.locator('[data-panel="crypto"] p.rng-good', { hasText: 'Tag verified, then decrypted' })
+      await decrypted.waitFor({ timeout: 10000 })
+      const plain = await decrypted.locator('code').innerText()
+      if (plain !== 'exfil: payroll.csv — beacon 7') throw new Error(`decrypt returned "${plain}"`)
+      const matches = await page.locator('[data-panel="crypto"] .rng-kv dd').filter({ hasText: 'traced inverse cipher' }).innerText()
+      if (!/^yes .*matches the library/.test(matches)) throw new Error(`decrypt check: ${matches}`)
       await page.getByRole('button', { name: 'Flip & send' }).click()
       await page.locator('[data-panel="crypto"] .rng-result').waitFor({ timeout: 10000 })
       await page.waitForTimeout(1600)
@@ -374,6 +383,10 @@ async function main() {
       await page.waitForTimeout(3000)
       const embed = await shot(page, '16-stego-height-fields')
       await assertFits(page, 'stego lab')
+      await page.locator('[data-panel="stego"]').getByRole('button', { name: 'Extract', exact: true }).click()
+      await page.locator('[data-panel="stego"] h3.rng-good', { hasText: 'Extracted' }).waitFor({ timeout: 10000 })
+      const extracted = await page.locator('[data-panel="stego"] p', { hasText: 'Message:' }).innerText()
+      if (!extracted.includes('matches the original')) throw new Error(`extract: ${extracted}`)
       await page.locator('[data-panel="stego"] input[type="range"]').fill('7')
       await page.waitForTimeout(500)
       const planes = await shot(page, '17-stego-bit-plane-7')

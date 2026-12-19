@@ -16,7 +16,7 @@ export default function LiteMap({ network, session, selection, onSelect, arrange
     <div className="rng-lite">
       <svg viewBox={view} role="img" aria-label="Two-dimensional plan of the simulated network">
         {layout.districts.map((d) => (
-          <g key={d.id} className={`lite-zone zone-${d.id} ${session?.isolated_zones?.includes(d.id) ? 'is-isolated' : ''}`} onClick={() => onSelect({ kind: 'zone', id: d.id })}>
+          <g key={d.id} data-zone={d.id} className={`lite-zone zone-${d.id} ${session?.isolated_zones?.includes(d.id) ? 'is-isolated' : ''}`} onClick={() => onSelect({ kind: 'zone', id: d.id })}>
             <rect x={d.center[0] - d.size[0] / 2} y={d.center[1] - d.size[1] / 2} width={d.size[0]} height={d.size[1]} rx="1.4" />
             <text x={d.center[0]} y={d.center[1] + d.size[1] / 2 + 1.6} textAnchor="middle">{d.name}</text>
           </g>
@@ -26,7 +26,7 @@ export default function LiteMap({ network, session, selection, onSelect, arrange
           const b = pos(l.b)
           if (!a || !b) return null
           const st = session?.links?.[l.id]
-          return <line key={l.id} className={`lite-link kind-${l.kind} ${st?.state === 'cut' ? 'is-cut' : ''} ${st?.encrypted ? 'is-enc' : ''}`} x1={a[0]} y1={a[2]} x2={b[0]} y2={b[2]} onClick={() => onSelect({ kind: 'link', id: l.id })} />
+          return <line key={l.id} data-link={l.id} className={`lite-link kind-${l.kind} ${st?.state === 'cut' ? 'is-cut' : ''} ${st?.encrypted ? 'is-enc' : ''}`} x1={a[0]} y1={a[2]} x2={b[0]} y2={b[2]} onClick={() => onSelect({ kind: 'link', id: l.id })} />
         })}
         {session?.forecast ? session.forecast.targets.map((t) => {
           const a = pos(session.forecast.from_host)
@@ -41,7 +41,7 @@ export default function LiteMap({ network, session, selection, onSelect, arrange
           const selected = selection?.kind === 'host' && selection.id === h.id
           const f = forecastTargets.get(h.id)
           return (
-            <g key={h.id} className={`lite-host state-${st} ${selected ? 'is-selected' : ''} ${h.decoy ? 'is-decoy' : ''}`} transform={`translate(${p[0]} ${p[2]})`} onClick={() => onSelect({ kind: 'host', id: h.id })} role="button" aria-label={`${h.name}: ${st}`}>
+            <g key={h.id} data-host={h.id} className={`lite-host state-${st} ${selected ? 'is-selected' : ''} ${h.decoy ? 'is-decoy' : ''}`} transform={`translate(${p[0]} ${p[2]})`} onClick={() => onSelect({ kind: 'host', id: h.id })} role="button" aria-label={`${h.name}: ${st}`}>
               {st === 'compromised' ? <path d="M0 -1.1 L1.1 0 L0 1.1 L-1.1 0 Z" /> : st === 'contained' ? <rect x="-0.9" y="-0.9" width="1.8" height="1.8" /> : <circle r="0.85" />}
               {st === 'shadowed' ? <circle r="1.35" className="ring" /> : null}
               {f ? <text y="-1.6" textAnchor="middle" className="lite-pct">{Math.round(f.confidence * 100)}%</text> : null}

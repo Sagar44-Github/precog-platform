@@ -240,10 +240,14 @@ class Rehearsal:
             current_channel_event_ids = set()
             feed_detail = "HTTP unavailable before replay"
             if channel_event_start is not None:
-                feed_status, current_feed = self.api.get(
-                    "/api/x/channel/feed?" + urlencode({"since": channel_event_start})
-                )
+                # Starting a replay resets the world: the feed and the alerts are cleared and channel event IDs restart at
+                # ch-000001, so a cursor taken before the start would hide this run's events from run 2 on. Read the whole
+                # feed and keep the events of this run's channel session instead.
+                feed_status, current_feed = self.api.get("/api/x/channel/feed?" + urlencode({"since": 0}))
                 feed_events = current_feed.get("events") if feed_status == 200 and isinstance(current_feed, dict) else None
+                session_id = (final.get("channel") or {}).get("session_id")
+                if isinstance(feed_events, list) and session_id:
+                    feed_events = [event for event in feed_events if isinstance(event, dict) and event.get("session_id") == session_id]
                 valid_ids = (
                     isinstance(feed_events, list)
                     and bool(feed_events)

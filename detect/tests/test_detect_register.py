@@ -78,13 +78,24 @@ def test_sample_mode_keeps_the_sample_report(monkeypatch, tmp_path):
     assert ctx.world.detection_report()["dataset"] == "CICIDS2017" and "Sample" in ctx.world.detection_report()["notes"]
 
 
-def test_the_audit_file_goes_into_the_ignored_data_folder(booted):
-    _, ctx = booted
+def test_the_audit_file_goes_into_the_configured_data_folder(monkeypatch, tmp_path):
+    # PRECOG_DATA_DIR moves the data folder, and the audit log with it, so tests and test servers never touch the real one.
+    monkeypatch.setenv("DATA_MODE", "live")
+    monkeypatch.setenv("WEB_DIST", str(tmp_path / "no-web"))
+    monkeypatch.setenv("PRECOG_DATA_DIR", str(tmp_path / "data"))
+    ctx = register_addons(Flask(__name__), REPO_ROOT, types.SimpleNamespace(), packages=("detect_events",))
     ctx.hooks.get("events").process_packets([packet()])
-    audit_file = REPO_ROOT / "lead-core" / "backend" / "data" / "audit" / "audit.jsonl"
+    audit_file = tmp_path / "data" / "audit" / "audit.jsonl"
     assert audit_file.is_file()
     ctx.hooks.get("events").reset()
     assert not audit_file.exists()
+
+
+def test_the_default_data_folder_is_the_ignored_one(monkeypatch):
+    from addons.config import Config
+    monkeypatch.delenv("PRECOG_DATA_DIR", raising=False)
+    assert Config.from_env(REPO_ROOT).data_dir == (REPO_ROOT / "lead-core" / "backend" / "data").resolve()
+    assert "lead-core/backend/data/" in (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
 def test_events_hook_exposes_verify_audit_and_channel_processing(booted):

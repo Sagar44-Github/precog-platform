@@ -42,7 +42,8 @@ def register(ctx):
     config = ctx.config
     hosts = HostMap.from_file(config.contracts_dir / "data" / "hosts.json")
     techniques = TechniqueTable.from_file(TECHNIQUES_FILE)
-    audit = AuditLog(config.repo_root / "lead-core" / "backend" / "data" / "audit" / "audit.jsonl", ctx.contracts)
+    # config.data_dir defaults to lead-core/backend/data; PRECOG_DATA_DIR moves it (and the audit log) for test servers.
+    audit = AuditLog(Path(getattr(config, "data_dir", config.repo_root / "lead-core" / "backend" / "data")) / "audit" / "audit.jsonl", ctx.contracts)
     processor = EventProcessor(hosts, techniques, audit=audit, world=ctx.world, contracts=ctx.contracts)
     ctx.hooks.register("events", processor)
 
