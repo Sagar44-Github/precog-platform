@@ -164,3 +164,35 @@ def test_verify_rejects_unsigned_extra_fields_without_contracts(tmp_path):
     audit.path.write_text(json.dumps(entry) + "\n", encoding="utf-8")
 
     assert audit.verify() == {"ok": False, "broken_index": 0, "entries": 1}
+
+
+def test_verify_detects_inserted_and_deleted_entries_with_first_broken_index(audit):
+    audit.record("detection", "evt-1", "entry zero", ts="2026-10-03T10:00:00Z")
+    audit.record("forecast", "fc-1", "entry one", ts="2026-10-03T10:00:01Z")
+    audit.record("containment", "act-1", "entry two", ts="2026-10-03T10:00:02Z")
+    original_lines = audit.path.read_text(encoding="utf-8").splitlines()
+    assert audit.verify() == {"ok": True, "broken_index": None, "entries": 3}
+
+    # 1. Insert a self-consistent forged entry at index 1: index 1 passes, so index 2 is first broken.
+    entry_zero = json.loads(original_lines[0])
+    inserted = {
+        "ts": "2026-10-03T10:00:00Z",
+        "type": "detection",
+        "ref_id": "evt-forged",
+        "summary": "inserted entry",
+        "prev_hash": entry_zero["hash"],
+    }
+    inserted["hash"] = compute_entry_hash(inserted, entry_zero["hash"])
+    with_insert = [original_lines[0], json.dumps(inserted), original_lines[1], original_lines[2]]
+    audit.path.write_text("\n".join(with_insert) + "\n", encoding="utf-8")
+    assert audit.verify() == {"ok": False, "broken_index": 2, "entries": 4}
+
+    # 2. Delete middle entry (index 1): displaced entry two now sits at index 1 with stale prev_hash.
+    without_middle = [original_lines[0], original_lines[2]]
+    audit.path.write_text("\n".join(without_middle) + "\n", encoding="utf-8")
+    assert audit.verify() == {"ok": False, "broken_index": 1, "entries": 2}
+
+    # 3. Delete first entry (index 0): remaining entry at index 0 no longer links to GENESIS.
+    without_first = [original_lines[1], original_lines[2]]
+    audit.path.write_text("\n".join(without_first) + "\n", encoding="utf-8")
+    assert audit.verify() == {"ok": False, "broken_index": 0, "entries": 2}

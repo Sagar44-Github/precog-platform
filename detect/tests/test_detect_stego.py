@@ -216,12 +216,14 @@ def test_process_channel_event_does_not_misclassify_non_png_bytes_with_png_name(
     alert = processor.process_channel_event(record, payload=raw_blob)
     assert alert is not None
     assert alert["technique_id"] == "T1048"
+    assert "bits/byte" in alert["explanation"]
+    assert f"{shannon_entropy(raw_blob):.4f}" in alert["explanation"]
     assert len(world.alerts()) == 1
 
 
 def test_process_channel_event_exfil_falls_back_to_text_entropy_when_file_unavailable(processor, world):
     # When entropy is null and the named file is not on disk, exfil text entropy is still evaluated.
-    # Uniformly covering all 128 1-byte ASCII codepoints gives Shannon entropy = 7.0 bits/byte.
+    # Uniformly covering all 128 1-byte ASCII codepoints gives Shannon entropy = 7.0 bits/byte on 512 bytes (< 1024).
     high_entropy_text = "".join(chr(i) for i in range(128)) * 4
     record = _channel_event(
         event_id="ch-000021",
@@ -233,6 +235,8 @@ def test_process_channel_event_exfil_falls_back_to_text_entropy_when_file_unavai
     alert = processor.process_channel_event(record)
     assert alert is not None
     assert alert["technique_id"] == "T1048"
+    assert "512-byte payload" in alert["explanation"]
+    assert "bits/byte" not in alert["explanation"]
     assert len(world.alerts()) == 1
 
 
@@ -241,4 +245,115 @@ def test_process_channel_event_respects_explicit_empty_payload_even_if_file_exis
     stego_path.write_bytes(_embed_sequential_lsb(_make_structured_png(), b"PCL1" + b"hidden" * 20))
     record = _channel_event(event_id="ch-000022", kind="exfil", file=str(stego_path), entropy=None)
     assert processor.process_channel_event(record, payload=b"") is None
+
+    # Explicitly empty payload on non-image exfil must not fall back to a high-entropy file on disk or text.
+    bin_path = tmp_path / "on-disk.bin"
+    bin_path.write_bytes(random.Random(11).randbytes(2048))
+    record_bin = _channel_event(
+        event_id="ch-000023",
+        kind="exfil",
+        file=str(bin_path),
+        entropy=7.9,
+        text="".join(chr(i) for i in range(128)) * 8,
+    )
+    assert processor.process_channel_event(record_bin, payload=b"") is None
     assert world.alerts() == []
+
+
+def test_process_channel_event_t1048_small_payload_omits_numerical_entropy_and_shows_bytes(processor, world):
+    small_payload = random.Random(19).randbytes(600)
+    record = _channel_event(event_id="ch-000024", kind="exfil", file="short.bin", entropy=7.8)
+    alert = processor.process_channel_event(record, payload=small_payload)
+    assert alert is not None
+    assert alert["technique_id"] == "T1048"
+    assert "600-byte payload" in alert["explanation"]
+    assert "bits/byte" not in alert["explanation"]
+    assert "7.8" not in alert["explanation"]
+    assert f"{shannon_entropy(small_payload):.4f}" not in alert["explanation"]
+
+
+def test_process_channel_event_t1048_exact_1024_byte_payload_displays_computed_entropy(processor, world):
+    exact_payload = bytearray(random.Random(23).randbytes(1024))
+    expected_entropy = shannon_entropy(exact_payload)
+    record = _channel_event(event_id="ch-000025", kind="exfil", file="exact.bin", entropy=None)
+    alert = processor.process_channel_event(record, payload=memoryview(exact_payload))
+    assert alert is not None
+    assert alert["technique_id"] == "T1048"
+    assert "1024-byte payload" in alert["explanation"]
+    assert f"Shannon entropy={expected_entropy:.4f} bits/byte" in alert["explanation"]
+    assert "threshold 7.00" in alert["explanation"]
+
+
+def test_process_channel_event_t1048_large_payload_and_file_payload_display_actual_entropy(processor, world, tmp_path):
+    large_payload = random.Random(29).randbytes(2048)
+    expected_large = shannon_entropy(large_payload)
+    alert_bytes = processor.process_channel_event(
+        _channel_event(event_id="ch-000026", kind="exfil", file="large.bin", entropy=None),
+        payload=large_payload,
+    )
+    assert alert_bytes is not None
+    assert alert_bytes["technique_id"] == "T1048"
+    assert "2048-byte payload" in alert_bytes["explanation"]
+    assert f"Shannon entropy={expected_large:.4f} bits/byte" in alert_bytes["explanation"]
+
+    # File-based payload >= 1024 bytes
+    file_path = tmp_path / "exfil-large.bin"
+    file_bytes = bytes(range(256)) * 6  # 1536 bytes, exact Shannon entropy = 8.0000
+    file_path.write_bytes(file_bytes)
+    alert_file = processor.process_channel_event(
+        _channel_event(event_id="ch-000027", kind="exfil", file=str(file_path), entropy=None),
+    )
+    assert alert_file is not None
+    assert alert_file["technique_id"] == "T1048"
+    assert "1536-byte payload" in alert_file["explanation"]
+    assert "Shannon entropy=8.0000 bits/byte" in alert_file["explanation"]
+    assert "threshold 7.00" in alert_file["explanation"]
+
+    # Small file-based payload (< 1024 bytes) omits numerical entropy and shows byte size
+    small_file = tmp_path / "exfil-small.bin"
+    small_file.write_bytes(random.Random(31).randbytes(500))
+    alert_small_file = processor.process_channel_event(
+        _channel_event(event_id="ch-000028", kind="exfil", file=str(small_file), entropy=None),
+    )
+    assert alert_small_file is not None
+    assert alert_small_file["technique_id"] == "T1048"
+    assert "500-byte payload" in alert_small_file["explanation"]
+    assert "bits/byte" not in alert_small_file["explanation"]
+
+
+def test_process_channel_event_t1048_record_entropy_retains_classification_when_payload_disagrees(processor):
+    low_entropy_payload = bytes(range(2)) * 512  # 1024 bytes, exactly 1 bit/byte
+    record = _channel_event(event_id="ch-000029", kind="exfil", file="large.bin", entropy=7.9)
+    alert = processor.process_channel_event(record, payload=low_entropy_payload)
+    assert alert is not None
+    assert alert["technique_id"] == "T1048"
+    assert "Shannon entropy=1.0000 bits/byte" in alert["explanation"]
+    assert "alert threshold 7.00" in alert["explanation"]
+    assert "meets or exceeds threshold" not in alert["explanation"]
+
+
+def test_process_channel_event_t1048_payload_entropy_does_not_override_low_record_entropy(processor):
+    high_entropy_payload = random.Random(37).randbytes(2048)
+    assert shannon_entropy(high_entropy_payload) >= 7.0
+    record = _channel_event(event_id="ch-000030", kind="exfil", file="large.bin", entropy=1.0)
+    assert processor.process_channel_event(record, payload=high_entropy_payload) is None
+
+
+def test_process_channel_event_t1048_1023_byte_payload_omits_entropy(processor):
+    payload = random.Random(41).randbytes(1023)
+    record = _channel_event(event_id="ch-000031", kind="exfil", file="short.bin", entropy=None)
+    alert = processor.process_channel_event(record, payload=payload)
+    assert alert is not None
+    assert "1023-byte payload" in alert["explanation"]
+    assert "bits/byte" not in alert["explanation"]
+
+
+def test_process_channel_event_t1048_non_ascii_text_uses_utf8_byte_length(processor):
+    text = "".join(chr(0x400 + i) for i in range(256)) * 4
+    text_bytes = text.encode("utf-8")
+    assert len(text_bytes) > len(text)
+    record = _channel_event(event_id="ch-000032", kind="exfil", file="missing.bin", entropy=7.9, text=text)
+    alert = processor.process_channel_event(record)
+    assert alert is not None
+    assert "%d-byte payload" % len(text_bytes) in alert["explanation"]
+    assert f"Shannon entropy={shannon_entropy(text_bytes):.4f} bits/byte" in alert["explanation"]

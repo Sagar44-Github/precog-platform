@@ -101,3 +101,76 @@ def test_events_hook_exposes_verify_audit_and_channel_processing(booted):
     })["technique_id"] == "T1048"
     assert events.verify_audit() == {"ok": True, "broken_index": None, "entries": 2}
     events.reset()
+
+
+def test_audit_verify_http_route_reports_untouched_edited_inserted_and_deleted(booted, monkeypatch, tmp_path):
+    from flask_login import LoginManager, UserMixin
+
+    class _TestUser(UserMixin):
+        id = "admin"
+        username = "admin"
+
+    app, ctx = booted
+    app.secret_key = "test-audit-verify-secret"
+    login_manager = LoginManager(app)
+    login_manager.user_loader(lambda user_id: _TestUser() if user_id == "admin" else None)
+
+    events = ctx.hooks.get("events")
+    temp_audit = tmp_path / "audit.jsonl"
+    monkeypatch.setattr(events.audit, "path", temp_audit)
+    events.audit.clear()
+
+    client = app.test_client()
+    assert client.get("/api/x/audit/verify").status_code == 401
+
+    with client.session_transaction() as sess:
+        sess["_user_id"] = "admin"
+
+    events.audit_record("detection", "evt-1", "entry zero")
+    events.audit_record("forecast", "fc-1", "entry one")
+    events.audit_record("containment", "act-1", "entry two")
+    original_lines = temp_audit.read_text(encoding="utf-8").splitlines()
+
+    # 1. Untouched chain
+    resp = client.get("/api/x/audit/verify")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"ok": True, "broken_index": None, "entries": 3}
+
+    # 2. Edited entry (index 1)
+    edited = json.loads(original_lines[1])
+    edited["summary"] = "tampered summary"
+    temp_audit.write_text("\n".join([original_lines[0], json.dumps(edited), original_lines[2]]) + "\n", encoding="utf-8")
+    resp = client.get("/api/x/audit/verify")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"ok": False, "broken_index": 1, "entries": 3}
+
+    # 3. Inserted entry (self-consistent entry inserted at index 1 breaks original entry displaced to index 2)
+    from detect_events.audit import compute_entry_hash
+
+    entry_zero = json.loads(original_lines[0])
+    inserted = {
+        "ts": "2026-10-03T10:00:00Z",
+        "type": "detection",
+        "ref_id": "evt-forged",
+        "summary": "inserted entry",
+        "prev_hash": entry_zero["hash"],
+    }
+    inserted["hash"] = compute_entry_hash(inserted, entry_zero["hash"])
+    temp_audit.write_text(
+        "\n".join([original_lines[0], json.dumps(inserted), original_lines[1], original_lines[2]]) + "\n",
+        encoding="utf-8",
+    )
+    resp = client.get("/api/x/audit/verify")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"ok": False, "broken_index": 2, "entries": 4}
+
+    # 4. Deleted entry (middle entry deleted -> index 1 breaks; first entry deleted -> index 0 breaks)
+    temp_audit.write_text("\n".join([original_lines[0], original_lines[2]]) + "\n", encoding="utf-8")
+    resp = client.get("/api/x/audit/verify")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"ok": False, "broken_index": 1, "entries": 2}
+
+    temp_audit.write_text("\n".join([original_lines[1], original_lines[2]]) + "\n", encoding="utf-8")
+    resp = client.get("/api/x/audit/verify")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"ok": False, "broken_index": 0, "entries": 2}

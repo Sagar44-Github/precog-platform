@@ -20,6 +20,7 @@ from .stego import PNG_MAGIC, detect_lsb_chi_square, shannon_entropy
 ALERT_SEVERITIES = ("HIGH", "MEDIUM", "LOW")
 DEFAULT_RISK = {"HIGH": 90.0, "MEDIUM": 65.0, "LOW": 35.0}
 HIGH_ENTROPY_THRESHOLD = 7.0
+MIN_ENTROPY_DISPLAY_BYTES = 1024
 IMAGE_EXTENSIONS = (".png", ".bmp", ".tif", ".tiff", ".gif", ".jpg", ".jpeg", ".webp")
 PACKET_FIELDS = (
     "id", "timestamp", "src_ip", "dst_ip", "protocol", "src_port", "dst_port", "packet_size", "flags",
@@ -256,6 +257,10 @@ class EventProcessor:
                 except OSError:
                     stego_input = None
             if stego_input is not None:
+                # Pairs-of-Values (PoV) chi-square test: LSB embedding tends to equalize
+                # adjacent (2k, 2k+1) pixel-value frequencies, so a p-value near 1 is
+                # suspicious in this detector. This is a heuristic indicator, not proof
+                # of steganography.
                 stego_result = detect_lsb_chi_square(stego_input)
                 if stego_result["suspicious"] and stego_result["input_kind"] == "png":
                     ref_parts = []
@@ -276,30 +281,73 @@ class EventProcessor:
 
         if kind == "exfil":
             raw_entropy = record.get("entropy")
-            entropy_val = None
-            if isinstance(raw_entropy, (int, float)) and not isinstance(raw_entropy, bool) and math.isfinite(raw_entropy):
-                entropy_val = float(raw_entropy)
-            elif has_payload_bytes:
-                entropy_val = shannon_entropy(payload)
-            elif payload is None and file_name:
-                try:
-                    if Path(file_name).is_file():
-                        entropy_val = shannon_entropy(file_name)
-                except OSError:
-                    entropy_val = None
-            if entropy_val is None and text:
-                entropy_val = shannon_entropy(text.encode("utf-8"))
+            valid_raw_entropy = (
+                float(raw_entropy)
+                if isinstance(raw_entropy, (int, float))
+                and not isinstance(raw_entropy, bool)
+                and math.isfinite(raw_entropy)
+                else None
+            )
 
-            if entropy_val is not None and entropy_val >= self.high_entropy_threshold:
+            # Keep alert classification on its original source priority: record entropy,
+            # then supplied payload bytes, then an available file, then fallback text.
+            classification_entropy = valid_raw_entropy
+            display_entropy = None
+            payload_size = None
+            explicit_empty_payload = isinstance(payload, (bytes, bytearray, memoryview)) and len(payload) == 0
+            if payload is not None:
+                if isinstance(payload, (bytes, bytearray, memoryview)):
+                    payload_size = len(payload)
+                    display_entropy = shannon_entropy(payload) if payload_size > 0 else 0.0
+                    if payload_size == 0:
+                        # An explicit empty payload is authoritative and cannot alert from metadata.
+                        classification_entropy = 0.0
+                    elif classification_entropy is None:
+                        classification_entropy = display_entropy
+            elif file_name:
+                try:
+                    file_path = Path(file_name)
+                    if file_path.is_file():
+                        payload_size = file_path.stat().st_size
+                        display_entropy = shannon_entropy(file_path)
+                        if classification_entropy is None:
+                            classification_entropy = display_entropy
+                except OSError:
+                    payload_size = None
+                    display_entropy = None
+                    classification_entropy = valid_raw_entropy
+
+            # Explicit payloads, including b"", must not fall through to another source.
+            # Text can still supply display measurements when record entropy classifies the alert.
+            if not explicit_empty_payload and display_entropy is None and text:
+                text_bytes = text.encode("utf-8")
+                payload_size = len(text_bytes)
+                display_entropy = shannon_entropy(text_bytes)
+                if classification_entropy is None:
+                    classification_entropy = display_entropy
+
+            if classification_entropy is not None and classification_entropy >= self.high_entropy_threshold:
                 ref_parts = []
                 if isinstance(event_id, str) and event_id:
                     ref_parts.append("channel event %s" % event_id)
                 if session_id:
                     ref_parts.append("session %s" % session_id)
                 prefix = ("In " + ", ".join(ref_parts) + ", ") if ref_parts else ""
-                detail = "%sShannon entropy=%.4f bits/byte meets or exceeds threshold %.2f" % (
-                    prefix, entropy_val, self.high_entropy_threshold
-                )
+                if payload_size is not None and payload_size >= MIN_ENTROPY_DISPLAY_BYTES:
+                    detail = (
+                        "%sShannon entropy=%.4f bits/byte on %d-byte payload "
+                        "(alert threshold %.2f)"
+                    ) % (prefix, display_entropy, payload_size, self.high_entropy_threshold)
+                elif payload_size is not None:
+                    detail = (
+                        "%sHigh-entropy exfiltration indicator on %d-byte payload "
+                        "(numerical entropy omitted under %d bytes)"
+                    ) % (prefix, payload_size, MIN_ENTROPY_DISPLAY_BYTES)
+                else:
+                    detail = (
+                        "%sHigh-entropy exfiltration indicator meets or exceeds threshold %.2f "
+                        "(payload byte length unavailable)"
+                    ) % (prefix, self.high_entropy_threshold)
                 return self._channel_alert(record, "T1048", "Exfiltration Over Alternative Protocol", detail)
 
         return None

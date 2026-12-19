@@ -146,7 +146,7 @@ def test_golden_path_script_runs_over_http_and_reports_checklist(stack, flask_ap
         result = subprocess.run(
             [sys.executable, str(REPO / "lead-core" / "integration" / "golden_path.py"),
              "--base", "http://127.0.0.1:%d" % server.server_port,
-             "--password-env", "ADMIN_PASSWORD", "--repeat", "1", "--speed", "40", "--no-shadow"],
+             "--password-env", "ADMIN_PASSWORD", "--repeat", "1", "--speed", "40"],
             capture_output=True, text=True, env=env, timeout=120, cwd=str(REPO),
         )
     finally:
@@ -156,5 +156,8 @@ def test_golden_path_script_runs_over_http_and_reports_checklist(stack, flask_ap
     assert result.returncode == 0, result.stdout[-2500:] + result.stderr[-1500:]
     assert "PASS | login |" in result.stdout
     assert "PASS | latency:" in result.stdout
+    assert "PASS | persisted T1027.003 detector alert |" in result.stdout
+    assert "PASS | persisted T1048 detector alert |" in result.stdout
+    assert "PASS | audit chain verifies |" in result.stdout
     assert "consecutive successes: 1 of 1" in result.stdout
     assert os.environ["ADMIN_PASSWORD"] not in result.stdout + result.stderr

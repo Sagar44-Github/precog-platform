@@ -11,6 +11,7 @@ from .target import HOME, Reply, SimulatedHost
 
 HONEYTOKEN_FILES = ("payroll.png", "passwords.txt", "id_rsa.bak")
 STEGO_NOTE = b"SIMULATED-EXFIL: invented staff list, nothing real. " * 4
+HIGH_ENTROPY_DUMP = bytes(range(256)) * 16
 
 
 class Decoy(SimulatedHost):
@@ -32,6 +33,7 @@ class Decoy(SimulatedHost):
             "/var/www/html/index.html": "<html><body><h1>Corporate Intranet</h1></body></html>\n",
             "/var/log/webapp.log": "2026-12-01T09:12:44Z INFO request /health 200\n2026-12-01T09:12:51Z INFO request /login 302\n",
             "/srv/share/q3-report.txt": "Q3 operations summary (simulated). Uptime 99.94%. No open incidents.\n",
+            "/srv/share/hr/telemetry.bin": HIGH_ENTROPY_DUMP,
             "/srv/share/hr/payroll.png": self._tagged_png,
             "/srv/share/hr/org-chart.png": self._stego_png,
             "/srv/share/hr/readme.txt": "HR share. Payroll exports are scanned and stored as images.\n",

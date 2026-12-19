@@ -8,6 +8,7 @@ import argparse
 import http.cookiejar
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -97,6 +98,11 @@ class Rehearsal:
         status, _ = self.api.post("/api/x/login", {"username": "admin", "password": password})
         if not self.check("login", status == 200, "HTTP %d" % status):
             return False
+
+        feed_status, feed_before = self.api.get("/api/x/channel/feed?since=0")
+        channel_event_start = feed_before.get("last_id") if feed_status == 200 and isinstance(feed_before, dict) else None
+        if isinstance(channel_event_start, bool) or not isinstance(channel_event_start, int) or channel_event_start < 0:
+            channel_event_start = None
 
         scenario_id = "golden-path-shadow" if shadow else "golden-path"
         event_started = time.perf_counter()
@@ -231,6 +237,57 @@ class Rehearsal:
             self.check("host is contained", self._host_states(final).get(target) == "contained")
             self.check("next attempt is blocked", any("was blocked" in a.get("explanation", "") for a in final.get("alerts", [])))
         else:
+            current_channel_event_ids = set()
+            feed_detail = "HTTP unavailable before replay"
+            if channel_event_start is not None:
+                feed_status, current_feed = self.api.get(
+                    "/api/x/channel/feed?" + urlencode({"since": channel_event_start})
+                )
+                feed_events = current_feed.get("events") if feed_status == 200 and isinstance(current_feed, dict) else None
+                valid_ids = (
+                    isinstance(feed_events, list)
+                    and bool(feed_events)
+                    and all(
+                        isinstance(event, dict)
+                        and isinstance(event.get("event_id"), str)
+                        and re.fullmatch(r"ch-[0-9]{6,}", event["event_id"])
+                        for event in feed_events
+                    )
+                    and len({event["event_id"] for event in feed_events}) == len(feed_events)
+                )
+                if valid_ids:
+                    current_channel_event_ids = {event["event_id"] for event in feed_events}
+                    feed_detail = "%d current-run channel event IDs" % len(current_channel_event_ids)
+                else:
+                    feed_detail = "HTTP %d; current-run channel event IDs are missing or incomplete" % feed_status
+            else:
+                feed_detail = "HTTP %d; pre-replay channel event cursor is missing or invalid" % feed_status
+
+            alerts_status, persisted_alerts = self.api.get("/api/x/alerts?limit=50")
+            alerts = persisted_alerts if alerts_status == 200 and isinstance(persisted_alerts, list) else []
+            def alert_references_current_event(alert, technique_id):
+                if not isinstance(alert, dict) or alert.get("technique_id") != technique_id:
+                    return False
+                explanation = alert.get("explanation")
+                return (
+                    alert.get("source") == "nids_detector"
+                    and isinstance(explanation, str)
+                    and any(
+                        re.search(r"channel event " + re.escape(event_id) + r"(?![0-9])", explanation)
+                        for event_id in current_channel_event_ids
+                    )
+                )
+
+            self.check(
+                "persisted T1027.003 detector alert",
+                any(alert_references_current_event(alert, "T1027.003") for alert in alerts),
+                "HTTP %d; %s" % (alerts_status, feed_detail),
+            )
+            self.check(
+                "persisted T1048 detector alert",
+                any(alert_references_current_event(alert, "T1048") for alert in alerts),
+                "HTTP %d; %s" % (alerts_status, feed_detail),
+            )
             self.check("channel feed ends with cut", cut_state is not None and cut_state.get("state") == "cut")
             self.check("host is contained after Cut", self._host_states(final).get(target) == "contained")
             self.check("next attempt is blocked", any("was blocked" in a.get("explanation", "") for a in final.get("alerts", [])))

@@ -59,7 +59,9 @@ def finish(rig, first="shadow", second="cut"):
 def test_scenario_passes_validation_and_has_two_decisions(hosts):
     scenario = load_scenario(SCENARIOS_DIR / "golden-path-shadow.json", {h["host_id"] for h in hosts})
     kinds = [e["kind"] for e in scenario["events"]]
-    assert kinds[:2] == ["technique", "channel_open"] and kinds.count("channel_command") == 5 and "channel_close" in kinds
+    assert kinds[:2] == ["technique", "channel_open"] and kinds.count("channel_command") == 6 and "channel_close" in kinds
+    assert not any(event.get("technique_id") == "T1048" for event in scenario["events"])
+    assert scenario["events"][7]["command"] == "download telemetry.bin"
     assert [e["seq"] for e in scenario["events"] if e.get("pause_for_decision")] == [5, 10]
     assert [scenario["events"][index]["kind"] for index in (8, 9, 10)] == ["attempt", "channel_close", "attempt"]
 
@@ -129,19 +131,19 @@ def test_full_shadow_then_cut_replay(crig):
     assert [r["command"] for r in before[0]] == ["ls /srv/share", "cat /srv/share/q3-report.txt"] and all(r["ok"] for r in before[0])
     assert before[1]["state"] == "open" and before[1]["route"] == "real" and before[2] == "normal"
 
-    # Shadow: graph shadowed, same connection, decoy answered the three commands
+    # Shadow: graph shadowed, same connection, decoy answered the four commands
     assert middle[1]["state"] == "shadowed" and middle[1]["route"] == "decoy" and middle[2] == "shadowed"
-    decoy = [r for r in results if r["seq"] in (5, 6, 7)]
-    assert [r["command"] for r in decoy] == ["ls /srv/share/hr", "download payroll.png", "download org-chart.png"] and all(r["ok"] for r in decoy)
+    decoy = [r for r in results if r["seq"] in (5, 6, 7, 8)]
+    assert [r["command"] for r in decoy] == ["ls /srv/share/hr", "download payroll.png", "download org-chart.png", "download telemetry.bin"] and all(r["ok"] for r in decoy)
     assert "payroll.png" in decoy[0]["text"]
 
     # the feed records route 'decoy' for the shadowed traffic and 'real' before it
     feed = rig.world.channel_events()[0]
     commands = [e for e in feed if e["kind"] == "command"]
-    assert [e["route"] for e in commands] == ["real", "real", "decoy", "decoy", "decoy"]
+    assert [e["route"] for e in commands] == ["real", "real", "decoy", "decoy", "decoy", "decoy"]
     assert [e["kind"] for e in feed if e["kind"] in ("opened", "shadowed", "cut")] == ["opened", "shadowed", "cut"]
-    assert {e["file"] for e in feed if e["kind"] == "exfil"} == {"payroll.png", "org-chart.png"}
-    assert feed[-1]["kind"] == "cut" and "commands_after_shadow=3" in feed[-1]["text"]
+    assert {e["file"] for e in feed if e["kind"] == "exfil"} == {"payroll.png", "org-chart.png", "telemetry.bin"}
+    assert feed[-1]["kind"] == "cut" and "commands_after_shadow=4" in feed[-1]["text"]
 
     # Cut: the real host is contained, channel is cut, and the next attack attempt is blocked
     assert rig.graph.host_state("server-b") == "contained"
@@ -160,7 +162,7 @@ def test_engagement_is_written_to_the_session_record(crig, contracts):
     contracts.validate("session_record", session)
     engagement = session["engagement"]
     assert set(engagement) == {"shadow_started_at", "commands_after_shadow", "engagement_seconds", "honeytokens_taken"}
-    assert engagement["commands_after_shadow"] == 3 and engagement["honeytokens_taken"] == ["payroll.png"]
+    assert engagement["commands_after_shadow"] == 4 and engagement["honeytokens_taken"] == ["payroll.png"]
     assert engagement["shadow_started_at"] and engagement["engagement_seconds"] >= 0
     assert session["scenario_id"] == "golden-path-shadow" and session["ended_at"]
 

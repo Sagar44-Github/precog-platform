@@ -66,7 +66,45 @@ def test_stego_experiment_runs_with_graph_lsb():
     import run_stego_experiment  # noqa: E402
 
     report = run_stego_experiment.run_experiment(num_images=4, seed=42, image_size=(64, 64))
+    repeat = run_stego_experiment.run_experiment(num_images=4, seed=42, image_size=(64, 64))
+
+    assert report["experiment"] == "offline_lsb_steganography_calibration"
+    assert report["data_origin"] == "synthetic_offline_experiment"
+    assert report["seed"] == 42
     assert report["clean_images"] == 4
     assert report["stego_images_per_rate"] == 4
-    assert set(report["detection_rates"]) == {"10%", "25%", "50%", "100%"}
+    assert report["total_samples_evaluated"] == 20
+    assert 0 <= report["false_positives"] <= 4
     assert 0.0 <= report["false_positive_rate"] <= 1.0
+    assert set(report["embedding_rates"]) == {"10%", "25%", "50%", "100%"}
+    assert set(report["detection_rates"]) == {"10%", "25%", "50%", "100%"}
+    for rate_key, details in report["embedding_rates"].items():
+        assert details["stego_images"] == 4
+        assert 0 <= details["detected"] <= 4
+        assert details["detection_rate"] == report["detection_rates"][rate_key]
+        assert details["mean_payload_bytes"] > 0
+    assert report["detector_config"]["detector"] == "detect_events.stego.detect_lsb_chi_square"
+    assert report["detector_config"]["method"] == "Pairs-of-Values (PoV) chi-square over prefix windows of PNG RGB channels"
+    assert report["detector_config"]["threshold"] == 0.5
+    assert report["detector_config"]["min_pairs"] == 4
+    assert report["detector_config"]["prefix_fractions"] == [0.1, 0.25, 0.5, 1.0]
+    assert report["detector_config"]["lsb_embedder"] == "graph.graph_channel.lsb.embed"
+    assert "synthetic" in report["notes"].lower()
+    assert "not proof of steganography" in report["notes"].lower()
+    report_without_timestamp = {key: value for key, value in report.items() if key != "generated_at"}
+    repeat_without_timestamp = {key: value for key, value in repeat.items() if key != "generated_at"}
+    assert report_without_timestamp == repeat_without_timestamp
+
+
+def test_shipped_stego_report_json_has_expected_structure():
+    report_path = REPO_ROOT / "results" / "stego_report.json"
+    if not report_path.is_file():
+        pytest.skip("results/stego_report.json not present")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["seed"] == 42
+    assert report["clean_images"] == 200
+    assert report["stego_images_per_rate"] == 200
+    assert report["total_samples_evaluated"] == 1000
+    assert set(report["embedding_rates"]) == {"10%", "25%", "50%", "100%"}
+    assert "false_positives" in report and "false_positive_rate" in report
+    assert "detector_config" in report and "notes" in report
