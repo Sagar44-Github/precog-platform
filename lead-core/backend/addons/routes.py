@@ -170,10 +170,26 @@ def _signed_action(ctx, action, mode="contain"):
     action = _out("containment_action", action)
     ctx["world"].upsert_action(action)
     stored = ctx["world"].get_action(action["action_id"])
-    token = ctx["signer"].issue(action["action_id"], action["target_host"], action["mode"])
+    expires = _epoch(stored.get("expires_at"))
+    token = ctx["signer"].issue(action["action_id"], action["target_host"], action["mode"], expires=expires)
     response = dict(stored)
     response["confirm_token"] = token
+    response["server_time"] = _server_time()
     return response
+
+
+def _epoch(text):
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _server_time():
+    """Now, ISO 8601 UTC with milliseconds: clients pair it with expires_at to count down without clock skew."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def _accepts_keyword(method, keyword):
@@ -649,7 +665,7 @@ def containment_confirm():
     action = dict(action)
     action.setdefault("mode", mode)
     ctx["world"].upsert_action(action)
-    return jsonify(_out("containment_action", action))
+    return jsonify(dict(_out("containment_action", action), server_time=_server_time()))
 
 
 @bp.post("/containment/cancel")
@@ -657,7 +673,7 @@ def containment_confirm():
 def containment_cancel():
     ctx = _ctx()
     action = ctx["hooks"].require("containment").cancel(ctx["world"], _text(_body(), "action_id"))
-    return jsonify(_out("containment_action", action))
+    return jsonify(dict(_out("containment_action", action), server_time=_server_time()))
 
 
 @bp.get("/containment/actions")

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  CONFIRM_SECONDS, HOST_STATE, accuracyText, attackPath, availableContainmentModes,
+  HOST_STATE, accuracyText, attackPath, availableContainmentModes,
   confirmContainmentAction, containReducer, filterAlerts, forecastRows, formatTime,
   highAlertCount, hostName, hostStateMeta, initialContain, latestEngagement, mitreUrl,
   containmentTargetKey, outcomeText, pendingContainmentAction, percent, proposeContainmentAction, selectContainmentTarget, severityMeta,
@@ -219,20 +219,39 @@ test('proposeContainmentAction and confirmContainmentAction enforce signed confi
 
 test('cancel returns to idle; stray events are ignored', () => {
   const s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: { action_id: 'a' } })
-  assert.equal(containReducer(s, { type: 'cancel' }).step, 'idle')
+  assert.equal(containReducer(containReducer(s, { type: 'cancel' }), { type: 'cancelled' }).step, 'idle')
   assert.equal(containReducer(initialContain, { type: 'confirm' }).step, 'idle')
   assert.equal(containReducer(initialContain, { type: 'proposed', action: {} }).step, 'idle')
   assert.equal(containReducer(initialContain, { type: 'nonsense' }), initialContain)
 })
 
-test('the sheet expires after 60 ticks with the expired message', () => {
-  let s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: { action_id: 'a' } })
-  for (let i = 0; i < CONFIRM_SECONDS - 1; i += 1) s = containReducer(s, { type: 'tick' })
+test('the sheet counts down to the backend expires_at and then expires', () => {
+  const t0 = Date.parse('2026-12-19T10:00:00.000Z')
+  const action = { action_id: 'a', expires_at: '2026-12-19T10:00:45.000Z', server_time: '2026-12-19T10:00:00.000Z' }
+  let s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action, sentAt: t0, receivedAt: t0 })
+  assert.equal(s.step, 'confirming')
+  assert.equal(s.secondsLeft, 45)
+  s = containReducer(s, { type: 'tick', now: t0 + 44_100 })
   assert.equal(s.step, 'confirming')
   assert.equal(s.secondsLeft, 1)
-  s = containReducer(s, { type: 'tick' })
+  s = containReducer(s, { type: 'tick', now: t0 + 45_000 })
   assert.equal(s.step, 'expired')
   assert.equal(s.message, 'This request expired. Try again.')
+  const noExpiry = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: { action_id: 'b' } })
+  assert.equal(noExpiry.secondsLeft, null)
+  assert.equal(containReducer(noExpiry, { type: 'tick', now: t0 + 10 ** 9 }).step, 'confirming')
+})
+
+test('mobile cancel waits for the backend and keeps the sheet open on a real failure', () => {
+  const s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: { action_id: 'a' } })
+  const cancelling = containReducer(s, { type: 'cancel' })
+  assert.equal(cancelling.step, 'cancelling')
+  assert.equal(containReducer(cancelling, { type: 'cancelled' }).step, 'idle')
+  const failed = containReducer(cancelling, { type: 'cancelFailed', message: 'Could not cancel: offline' })
+  assert.equal(failed.step, 'confirming')
+  assert.equal(failed.message, 'Could not cancel: offline')
+  const gone = containReducer(cancelling, { type: 'cancelFailed', gone: true, message: 'Could not cancel: This request is already expired.' })
+  assert.equal(gone.step, 'error')
 })
 
 test('errors can happen at any step and a new tap starts again', () => {

@@ -11,6 +11,18 @@ def _flag(name, default):
     return value.strip().lower() in ("1", "true", "yes", "on")
 
 
+def containment_confirm_seconds():
+    """CONTAINMENT_CONFIRM_SECONDS (default 60, 5 to 3600): how long a proposed response waits for its confirmation."""
+    text = os.environ.get("CONTAINMENT_CONFIRM_SECONDS", "60").strip()
+    try:
+        seconds = float(text)
+    except ValueError as exc:
+        raise ValueError("CONTAINMENT_CONFIRM_SECONDS must be a number of seconds.") from exc
+    if not 5 <= seconds <= 3600:
+        raise ValueError("CONTAINMENT_CONFIRM_SECONDS must be between 5 and 3600.")
+    return seconds
+
+
 @dataclass(frozen=True)
 class Config:
     repo_root: Path
@@ -20,6 +32,9 @@ class Config:
     validate_contracts: bool
     cookie_secure: bool
     incident_correlation_window_seconds: int = 300
+    # One value for the whole confirm window: the signed token's lifetime, the backend expiry timer and the UI countdown
+    # (the UI counts down from the expires_at the backend returns).
+    containment_confirm_seconds: float = 60.0
     data_dir: Path = Path("lead-core/backend/data")
 
     @staticmethod
@@ -41,6 +56,7 @@ class Config:
             raise ValueError("INCIDENT_CORRELATION_WINDOW_SECONDS must be between 1 and 86400.")
         return Config(
             repo_root=repo_root,
+            containment_confirm_seconds=containment_confirm_seconds(),
             contracts_dir=repo_root / "contracts",
             web_dist=Path(web_dist).resolve() if web_dist else repo_root / "web" / "dist",
             data_mode=data_mode,

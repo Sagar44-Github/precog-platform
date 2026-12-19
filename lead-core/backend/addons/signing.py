@@ -45,13 +45,21 @@ class ActionSigner:
         self._used_nonces = {}
         self._lock = threading.Lock()
 
-    def issue(self, action_id, target_host, mode):
+    @property
+    def ttl_seconds(self):
+        return self._ttl_seconds
+
+    def issue(self, action_id, target_host, mode, expires=None):
+        """Sign a one-time confirmation. expires (epoch seconds) caps the lifetime at the action's own expiry."""
+        exp = self._clock() + self._ttl_seconds
+        if isinstance(expires, (int, float)) and not isinstance(expires, bool) and math.isfinite(expires):
+            exp = min(exp, float(expires))
         payload = {
             "action_id": action_id,
             "target_host": target_host,
             "mode": mode,
             "nonce": secrets.token_hex(16),
-            "exp": self._clock() + self._ttl_seconds,
+            "exp": exp,
         }
         payload_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
         return "%s.%s" % (_encode(payload_bytes), _encode(self._private_key.sign(payload_bytes)))

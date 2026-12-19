@@ -7,7 +7,9 @@ The flow is two steps, so no client can skip the confirmation (TRD DD-10):
                      'contain' (host -> 'contained', channel.cut if open/shadowed),
                      and the action becomes 'executed'
     cancel(...)   -> the action becomes 'cancelled'
-A pending action that nobody answers becomes 'expired' after confirm_seconds (default 60).
+A pending action that nobody answers becomes 'expired' after confirm_seconds (default 60). Each pending action carries
+an absolute expires_at, so clients count down from the backend's own deadline, and a restored checkpoint keeps the
+time an action had left instead of starting a fresh timer.
 The replay (GRAPH) notices the decision and carries on; a contained host blocks movement,
 while a shadowed host redirects the attacker onto the decoy channel.
 
@@ -33,14 +35,29 @@ def utc_now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def iso_ms(epoch_seconds):
+    """Epoch seconds as ISO 8601 UTC with milliseconds, for example 2026-12-19T10:00:03.250Z."""
+    return datetime.fromtimestamp(epoch_seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def parse_iso(text):
+    """ISO 8601 UTC text (with or without milliseconds) as epoch seconds, or None."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 class ContainmentService:
-    def __init__(self, world, hooks, confirm_seconds=60.0, contracts=None, clock=utc_now, reeval_wait=180.0, poll=0.1):
-        self.world, self.hooks, self.contracts, self._clock = world, hooks, contracts, clock
+    def __init__(self, world, hooks, confirm_seconds=60.0, contracts=None, clock=utc_now, reeval_wait=180.0, poll=0.1, wall=time.time):
+        self.world, self.hooks, self.contracts, self._clock, self._wall = world, hooks, contracts, clock, wall
         self.confirm_seconds = float(confirm_seconds)
         self.reeval_wait, self.poll = float(reeval_wait), float(poll)
         self._lock = threading.RLock()
         self._counter = 0
-        self._pending = {}      # action_id -> {"timer": Timer, "expires": monotonic seconds}
+        self._pending = {}      # action_id -> {"timer": Timer, "deadline": epoch seconds}
         self._reeval = {}
         self._stopped = threading.Event()
         self._generation = 0
@@ -57,7 +74,9 @@ class ContainmentService:
 
     def checkpoint_state(self):
         with self._lock:
-            return {"counter": self._counter, "reeval": dict(self._reeval)}
+            now = self._wall()
+            remaining = {action_id: max(0.0, entry["deadline"] - now) for action_id, entry in self._pending.items()}
+            return {"counter": self._counter, "reeval": dict(self._reeval), "remaining": remaining}
 
     def restore_checkpoint(self, state):
         with self._lock:
@@ -67,13 +86,25 @@ class ContainmentService:
             self._pending.clear()
             self._counter = int(state.get("counter", 0))
             self._reeval = dict(state.get("reeval", {}))
+            saved = state.get("remaining") or {}
+            now = self._wall()
             for action in self.world.actions():
                 if action.get("status") != "pending_confirmation":
                     continue
-                timer = threading.Timer(self.confirm_seconds, self._expire, args=(action["action_id"],))
-                timer.daemon = True
-                self._pending[action["action_id"]] = {"timer": timer}
-                timer.start()
+                # Keep the time the action had left when the checkpoint was taken; an older checkpoint without that
+                # record falls back to the action's own deadline. Never a fresh full window.
+                left = saved.get(action["action_id"])
+                if left is None:
+                    deadline = parse_iso(action.get("expires_at"))
+                    if deadline is None:
+                        proposed = parse_iso(action.get("proposed_at"))
+                        deadline = (proposed + self.confirm_seconds) if proposed is not None else now
+                    left = deadline - now
+                left = max(0.0, min(float(left), self.confirm_seconds))
+                action = dict(action)
+                action["expires_at"] = iso_ms(now + left)
+                self.world.upsert_action(action)
+                self._arm(action["action_id"], now + left)
 
     # ---------- the hook interface ----------
     def propose(self, world, target_host, forecast_id, requested_by, mode=None):
@@ -96,6 +127,8 @@ class ContainmentService:
                     self._check_transition(graph, host_id, state, mode)
                 elif state == "contained":
                     raise HookError("already_contained", "%s is already contained." % self._name(graph, host_id), 409)
+                elif state == "shadowed":
+                    raise HookError("shadowed", "%s is shadowed to the decoy. Use Cut channel to end the engagement." % self._name(graph, host_id), 409)
                 previous_states.append({"host_id": host_id, "state": state})
             return self._propose_action(graph, targets, forecast_id, requested_by, "contain", playbook, previous_states, mode=mode)
 
@@ -154,12 +187,11 @@ class ContainmentService:
         # without mode can still apply _signed_action(..., mode) via setdefault().
         if mode is not None:
             action["mode"] = mode
+        deadline = self._wall() + self.confirm_seconds
+        action["expires_at"] = iso_ms(deadline)
         self._validate(dict(action))
         self.world.upsert_action(action)
-        timer = threading.Timer(self.confirm_seconds, self._expire, args=(action["action_id"],))
-        timer.daemon = True
-        self._pending[action["action_id"]] = {"timer": timer}
-        timer.start()
+        self._arm(action["action_id"], deadline)
         names = ", ".join(self._name(graph, host_id) for host_id in targets)
         if operation == "release":
             verb = "Release of"
@@ -278,6 +310,13 @@ class ContainmentService:
             self._pending.clear()
 
     # ---------- internals ----------
+    def _arm(self, action_id, deadline):
+        """Start the expiry timer for a pending action so it fires at the absolute deadline (epoch seconds)."""
+        timer = threading.Timer(max(0.0, deadline - self._wall()), self._expire, args=(action_id,))
+        timer.daemon = True
+        self._pending[action_id] = {"timer": timer, "deadline": deadline}
+        timer.start()
+
     def _graph(self):
         graph = self.hooks.get("graph")
         if graph is None:
@@ -295,6 +334,9 @@ class ContainmentService:
             return
         if state == "contained":
             raise HookError("already_contained", "%s is already contained." % self._name(graph, host_id), 409)
+        if mode == "contain" and state == "shadowed":
+            # A shadowed host's attacker is talking to the decoy; plain containment would skip the channel cut.
+            raise HookError("shadowed", "%s is shadowed to the decoy. Use Cut channel to end the engagement." % self._name(graph, host_id), 409)
         if state not in CONTAIN_ALLOWED_STATES:
             raise HookError("invalid_state", "%s cannot be contained from state '%s'." % (self._name(graph, host_id), state), 409)
 

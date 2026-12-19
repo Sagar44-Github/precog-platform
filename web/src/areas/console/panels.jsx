@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
+import { blockingPendingAction, isGoneError, pendingBlockReason, timedCall } from '../../shared/confirm-clock.js'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ApiError, api, apiGet, apiPost } from '../../shared/api.js'
@@ -6,7 +7,7 @@ import { POLL_INTERVAL_MS } from '../../shared/usePolling.js'
 import { CollapsibleSection } from '../../shared/components.jsx'
 import { AccuracyCounter, AttackPath2D, ForecastBars, SeverityBadge, StateChip } from '../../shared/operational-widgets.jsx'
 import { AlertVolumeChart, ForecastAccuracyChart } from '../charts/index.jsx'
-import { availableHostActions, CHANNEL_DIRECTION_META, CHANNEL_KIND_META, CHANNEL_ROUTE_META, channelFeedUrl, chooseReplayScenario, CONTAIN_COPY, containmentTargetForecastId, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, didReplayReset, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatTime, hostName, initialChannelFeed, initialContain, initialEngagementSession, replayButtons, replaySnapshot, replayWord, resolveForecastOutcome, sceneSummary, shouldResetContainFlow, SPEEDS, summarizeAuditVerify, threatLevel, timelineMarks } from './logic.js'
+import { actionToCancelOnReset, availableHostActions, CHANNEL_DIRECTION_META, CHANNEL_KIND_META, CHANNEL_ROUTE_META, channelFeedUrl, chooseReplayScenario, CONTAIN_COPY, containmentTargetForecastId, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, didReplayReset, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatTime, hostName, initialChannelFeed, initialContain, initialEngagementSession, replayButtons, replaySnapshot, replayWord, resolveForecastOutcome, sceneSummary, shouldResetContainFlow, SPEEDS, summarizeAuditVerify, threatLevel, timelineMarks } from './logic.js'
 import '../../shared/security-widgets.css'
 import { HandshakePanel, PacketInspector } from './ChannelInspector.jsx'
 import { SecurityChecks } from './SecurityChecks.jsx'
@@ -128,19 +129,21 @@ function HostStateBadge({ state }) {
   return <StateChip state={state} />
 }
 
-export function ContainmentConfirmDialog({ mode, name, step, secondsLeft, confirmButtonRef, onConfirm, onCancel }) {
+export function ContainmentConfirmDialog({ mode, name, step, secondsLeft, message = '', blockedReason = '', confirmButtonRef, onConfirm, onCancel }) {
   const copy = CONTAIN_COPY[mode] || CONTAIN_COPY.contain
   const buttonClass = { shadow: 'c-btn c-btn-shadow', cut: 'c-btn c-btn-cut', contain: 'c-btn c-btn-contain' }
+  const working = step === 'sending' || step === 'cancelling'
   return (
     <section className="c-dialog" role="dialog" aria-modal="true" aria-labelledby="contain-dialog-title" aria-describedby="contain-dialog-copy">
       <span className="c-dialog-kicker">SIMULATED RESPONSE · REVIEW REQUIRED</span>
       <h3 id="contain-dialog-title">{copy.title(name)}</h3>
       <p id="contain-dialog-copy">{copy.body}</p>
       <div className="c-dialog-actions">
-        <button ref={confirmButtonRef} type="button" className={buttonClass[mode] || 'c-btn c-btn-contain'} onClick={onConfirm} disabled={step === 'sending'}>{step === 'sending' ? 'Applying…' : copy.confirmLabel}</button>
-        <button type="button" className="c-btn" onClick={onCancel} disabled={step === 'sending'}>Cancel</button>
-        <span className="c-mono c-muted">Expires in {secondsLeft}s</span>
+        <button ref={confirmButtonRef} type="button" className={buttonClass[mode] || 'c-btn c-btn-contain'} onClick={onConfirm} disabled={working || Boolean(blockedReason)} title={blockedReason || undefined}>{step === 'sending' ? 'Applying…' : copy.confirmLabel}</button>
+        <button type="button" className="c-btn" onClick={onCancel} disabled={working}>{step === 'cancelling' ? 'Cancelling…' : 'Cancel'}</button>
+        <span className="c-mono c-muted" data-testid="contain-expiry">{Number.isFinite(secondsLeft) ? `Expires in ${secondsLeft}s` : 'Expiry not reported by the server'}</span>
       </div>
+      <p className="c-error" role="alert">{message || blockedReason}</p>
     </section>
   )
 }
@@ -160,7 +163,7 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true, ho
     : null
   const actions = useMemo(() => availableHostActions(targetHost, { includeContain }), [targetHost, includeContain])
   const name = targetHost ? targetHost.name : (resolvedHostId ? hostName(state, resolvedHostId) : '')
-  const open = flow.step === 'confirming' || flow.step === 'sending'
+  const open = flow.step === 'confirming' || flow.step === 'sending' || flow.step === 'cancelling'
   const trigger = useRef(null)
   const confirmButton = useRef(null)
   const proposing = useRef(false)
@@ -168,15 +171,49 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true, ho
   const flowGeneration = useRef(0)
   const prevReplayRef = useRef(replaySnapshot(state))
   const prevTargetRef = useRef({ hostId: targetHost?.host_id ?? null, state: targetHost?.state ?? null })
+  const flowRef = useRef(flow)
+  flowRef.current = flow
+  const onDoneRef = useRef(onDone)
+  onDoneRef.current = onDone
+  const noteId = useId()
+
+  // Cancel an action the UI is dropping on its own (target or permission change, unmount, a late proposal), so it is
+  // not left pending on the backend until it expires. A failure is shown; "already gone" is not a failure.
+  const cancelDropped = (actionId) => {
+    transport.cancelContainment(actionId).catch((e) => {
+      if (isGoneError(e)) return
+      const message = `The pending request ${actionId} could not be cancelled (${e?.message || 'unknown error'}). It stays pending until it expires.`
+      if (onDoneRef.current) onDoneRef.current({ kind: 'error', title: 'Cancel failed', message, status: 'SIMULATION' })
+      else dispatch({ type: 'error', message })
+    })
+  }
 
   const cancel = () => {
     if (flow.step !== 'confirming') return
     flowGeneration.current += 1
     proposing.current = false
-    if (flow.action) transport.cancelContainment(flow.action.action_id).catch(() => {})
+    if (!flow.action) {
+      dispatch({ type: 'reset' })
+      return
+    }
+    const generation = flowGeneration.current
     dispatch({ type: 'cancel' })
-    window.requestAnimationFrame(() => trigger.current?.focus())
+    transport.cancelContainment(flow.action.action_id)
+      .then(() => {
+        if (generation !== flowGeneration.current) return
+        dispatch({ type: 'cancelled' })
+        window.requestAnimationFrame(() => trigger.current?.focus())
+      })
+      .catch((e) => {
+        if (generation !== flowGeneration.current) return
+        dispatch({ type: 'cancelFailed', gone: isGoneError(e), message: `Could not cancel: ${e?.message || 'unknown error'}` })
+      })
   }
+
+  useEffect(() => () => {
+    const dropped = actionToCancelOnReset(flowRef.current)
+    if (dropped) cancelDropped(dropped)
+  }, [transport])
 
   useEffect(() => {
     const replayReset = didReplayReset(prevReplayRef.current, state)
@@ -195,10 +232,12 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true, ho
       replayReset,
       targetChanged,
     })) {
+      const dropped = actionToCancelOnReset(flow, { stateActions: state?.actions, replayReset })
       flowGeneration.current += 1
       proposing.current = false
       submitting.current = false
       dispatch({ type: 'reset' })
+      if (dropped) cancelDropped(dropped)
     }
   }, [flow, allowed, targetHost, resolvedHostId, actions, state])
 
@@ -207,8 +246,11 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true, ho
     let active = true
     const generation = flowGeneration.current
     proposing.current = true
-    executeProposeStep(transport, { targetHostId: flow.targetHostId, forecastId: flow.forecastId, requestedBy: 'console', mode: flow.mode })
-      .then((action) => { if (active && generation === flowGeneration.current) dispatch({ type: 'proposed', action }) })
+    timedCall(() => executeProposeStep(transport, { targetHostId: flow.targetHostId, forecastId: flow.forecastId, requestedBy: 'console', mode: flow.mode }))
+      .then(({ value: action, sentAt, receivedAt }) => {
+        if (active && generation === flowGeneration.current) dispatch({ type: 'proposed', action, sentAt, receivedAt })
+        else if (action?.action_id && action.status === 'pending_confirmation') cancelDropped(action.action_id)
+      })
       .catch((e) => { if (active && generation === flowGeneration.current) dispatch({ type: 'error', message: e.message }) })
       .finally(() => {
         if (generation === flowGeneration.current) proposing.current = false
@@ -220,7 +262,7 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true, ho
   }, [flow.step, flow.targetHostId, flow.forecastId, flow.mode, transport])
   useEffect(() => {
     if (flow.step !== 'confirming') return undefined
-    const timer = setInterval(() => dispatch({ type: 'tick' }), 1000)
+    const timer = setInterval(() => dispatch({ type: 'tick', now: Date.now() }), 250)
     return () => clearInterval(timer)
   }, [flow.step])
 
@@ -240,10 +282,11 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true, ho
 
   if (!actions.length) return null
 
-  const backendPending = Array.isArray(state?.actions) && state.actions.some(
-    (action) => action.status === 'pending_confirmation' && ((action.target_hosts && action.target_hosts.includes(targetHost.host_id)) || action.target_host === targetHost.host_id),
-  )
-  const busy = flow.step === 'proposing' || open || flow.step === 'sending' || backendPending
+  // The backend allows one pending request at a time, for any host: while one waits, every Propose and any other
+  // Confirm is disabled, with the reason in a tooltip and a note.
+  const blocking = blockingPendingAction(state?.actions, flow.action?.action_id)
+  const blockReason = blocking ? pendingBlockReason(hostName(state, blocking.target_host)) : ''
+  const busy = flow.step === 'proposing' || open || Boolean(blocking)
   const copy = CONTAIN_COPY[flow.mode] || CONTAIN_COPY.contain
 
   const startAction = (mode, event) => {
@@ -289,13 +332,15 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true, ho
             type="button"
             className={buttonClass[mode]}
             disabled={busy}
+            title={blocking ? blockReason : undefined}
+            aria-describedby={blocking && !open ? noteId : undefined}
             onClick={(event) => startAction(mode, event)}
           >
             {buttonLabel(mode)}
           </button>
         ))}
       </div>
-      {backendPending && !open && <p className="c-containment-note" role="status"><strong>Confirmation pending</strong><span>Finish or cancel the pending request for {name} before proposing another.</span></p>}
+      {blocking && !open && <p id={noteId} className="c-containment-note" role="status" title={blockReason}><strong>Confirmation pending</strong><span>{blockReason}</span></p>}
       <div className="c-error" role="alert">{flow.step === 'error' || flow.step === 'expired' ? flow.message : ''}</div>
       {open && typeof document !== 'undefined' && createPortal(
         <div className="c-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && flow.step === 'confirming') cancel() }}>
@@ -304,6 +349,8 @@ export function ConsoleContain({ state, client = api, onDone, allowed = true, ho
             name={name}
             step={flow.step}
             secondsLeft={flow.secondsLeft}
+            message={flow.step === 'confirming' ? flow.message : ''}
+            blockedReason={blocking ? blockReason : ''}
             confirmButtonRef={confirmButton}
             onConfirm={confirm}
             onCancel={cancel}

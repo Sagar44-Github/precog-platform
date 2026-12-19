@@ -1,3 +1,4 @@
+import { confirmDeadline, secondsUntil } from '../../shared/confirm-clock.js'
 // Pure helper functions for the 3D console (owner: VIZ). No React and no 3D here, so they are easy to test.
 // The phone area (GRAPH) has similar helpers, but the console keeps its own copy so the two areas never depend on each other's files.
 
@@ -371,8 +372,10 @@ export function resolveForecastOutcome(forecast, state, reeval = null) {
 }
 
 // ---------- containment flow for the console: propose, then confirm in a dialog ----------
-export const CONFIRM_SECONDS = 60
-export const initialContain = { step: 'idle', mode: 'contain', targetHostId: null, forecastId: null, action: null, message: '', secondsLeft: CONFIRM_SECONDS }
+// idle -> proposing -> confirming (dialog) -> sending -> done; Cancel goes confirming -> cancelling -> idle once the
+// backend has answered. The countdown runs to the backend's own expires_at (see shared/confirm-clock.js).
+export const initialContain = { step: 'idle', mode: 'contain', targetHostId: null, forecastId: null, action: null, message: '', deadline: null, secondsLeft: null }
+export const EXPIRED_MESSAGE = 'This request expired. Try again.'
 
 export const CONTAIN_COPY = {
   shadow: {
@@ -422,29 +425,42 @@ export function containReducer(state, event) {
             forecastId: event.forecastId ?? null,
           }
         : state
-    case 'proposed':
-      return state.step === 'proposing'
-        ? {
-            ...state,
-            step: 'confirming',
-            action: event.action,
-            mode: event.action?.mode || state.mode,
-            targetHostId: event.action?.target_host || state.targetHostId,
-            forecastId: event.action && Object.prototype.hasOwnProperty.call(event.action, 'forecast_id')
-              ? event.action.forecast_id
-              : state.forecastId,
-            secondsLeft: CONFIRM_SECONDS,
-            message: '',
-          }
-        : state
-    case 'tick': {
-      if (state.step !== 'confirming') return state
-      const left = state.secondsLeft - 1
-      return left <= 0 ? { ...state, step: 'expired', secondsLeft: 0, message: 'This request expired. Try again.' } : { ...state, secondsLeft: left }
+    case 'proposed': {
+      if (state.step !== 'proposing') return state
+      const deadline = confirmDeadline(event.action, event)
+      const secondsLeft = secondsUntil(deadline, Number.isFinite(event.receivedAt) ? event.receivedAt : Date.now())
+      const next = {
+        ...state,
+        step: 'confirming',
+        action: event.action,
+        mode: event.action?.mode || state.mode,
+        targetHostId: event.action?.target_host || state.targetHostId,
+        forecastId: event.action && Object.prototype.hasOwnProperty.call(event.action, 'forecast_id')
+          ? event.action.forecast_id
+          : state.forecastId,
+        deadline,
+        secondsLeft,
+        message: '',
+      }
+      return secondsLeft === 0 ? { ...next, step: 'expired', message: EXPIRED_MESSAGE } : next
     }
-    case 'confirm': return state.step === 'confirming' ? { ...state, step: 'sending' } : state
+    case 'tick': {
+      if (state.step !== 'confirming' || state.deadline == null) return state
+      const left = secondsUntil(state.deadline, Number.isFinite(event.now) ? event.now : Date.now())
+      if (left <= 0) return { ...state, step: 'expired', secondsLeft: 0, message: EXPIRED_MESSAGE }
+      return left === state.secondsLeft ? state : { ...state, secondsLeft: left }
+    }
+    case 'confirm': return state.step === 'confirming' ? { ...state, step: 'sending', message: '' } : state
     case 'confirmed': return state.step === 'sending' ? { ...state, step: 'done', action: event.action } : state
-    case 'cancel': return state.step === 'confirming' ? { ...initialContain } : state
+    case 'cancel': return state.step === 'confirming' ? { ...state, step: 'cancelling', message: '' } : state
+    case 'cancelled': return state.step === 'cancelling' ? { ...initialContain } : state
+    case 'cancelFailed':
+      if (state.step !== 'cancelling') return state
+      // Already gone on the backend (expired, executed, cancelled elsewhere): close and say so. Otherwise keep the
+      // dialog open with the error so the analyst can retry Cancel or still Confirm.
+      return event.gone
+        ? { ...initialContain, step: 'error', message: event.message || 'This request is no longer pending.' }
+        : { ...state, step: 'confirming', message: event.message || 'Could not cancel the request.' }
     case 'error': return { ...state, step: 'error', message: event.message || 'Something went wrong.' }
     case 'reset': return { ...initialContain }
     default: return state
@@ -491,6 +507,17 @@ export function shouldResetContainFlow(flow, {
     if (tracked && ['cancelled', 'expired', 'executed'].includes(tracked.status)) return true
   }
   return false
+}
+
+/** When an automatic reset (target or permission change, unmount) drops an open request, the action id that must be
+ * cancelled on the backend so it is not left pending until it expires; null when there is nothing to cancel. */
+export function actionToCancelOnReset(flow, { stateActions = null, replayReset = false } = {}) {
+  if (!flow || replayReset || flow.step !== 'confirming' || !flow.action?.action_id) return null
+  if (Array.isArray(stateActions)) {
+    const tracked = stateActions.find((item) => item?.action_id === flow.action.action_id)
+    if (tracked && tracked.status !== 'pending_confirmation') return null
+  }
+  return flow.action.action_id
 }
 
 export function containmentTargetForecastId(forecast, hostId) {

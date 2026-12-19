@@ -485,5 +485,5 @@ class GovernanceService:
 
 
 def register(ctx):
-    service = GovernanceService(ctx)
+    service = GovernanceService(ctx, confirm_seconds=getattr(getattr(ctx, "config", None), "containment_confirm_seconds", 60))
     ctx.flask_app.extensions["precog_governance"] = service

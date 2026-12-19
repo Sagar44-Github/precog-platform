@@ -212,6 +212,33 @@ test('pending backend confirmation disables duplicate action submissions in Cons
   assert.match(out, /<button[^>]*disabled[^>]*>Contain Web Server B/)
 })
 
+test('a pending action on any host disables Propose on every host, with the reason as a tooltip', () => {
+  const pendingState = {
+    ...state,
+    actions: [{ action_id: 'act-000002', target_host: 'host-a', mode: 'shadow', status: 'pending_confirmation' }],
+  }
+  const out = html(<ConsoleContain state={pendingState} hostId="server-b" />)
+  assert.match(out, /<button[^>]*disabled=""[^>]*title="A response for [^"]+ is waiting for confirmation\. The simulation allows one pending request at a time: confirm or cancel it first\."[^>]*>Shadow Web Server B/)
+  assert.match(out, /aria-describedby="[^"]+"/)
+  assert.match(out, /Confirmation pending/)
+  const clear = html(<ConsoleContain state={{ ...state, actions: [{ ...pendingState.actions[0], status: 'cancelled' }] }} hostId="server-b" />)
+  assert.doesNotMatch(clear, /<button[^>]*disabled/)
+  assert.doesNotMatch(clear, /Confirmation pending/)
+})
+
+test('the dialog shows the server countdown, a cancel in progress, a cancel error and a blocked Confirm', () => {
+  const cancelling = html(<ContainmentConfirmDialog mode="shadow" name="Web Server B" step="cancelling" secondsLeft={30} onConfirm={() => {}} onCancel={() => {}} />)
+  assert.match(cancelling, /<button[^>]*disabled[^>]*>Cancelling…/)
+  assert.match(cancelling, /<button[^>]*disabled[^>]*>Confirm shadow/)
+  const failed = html(<ContainmentConfirmDialog mode="shadow" name="Web Server B" step="confirming" secondsLeft={29} message="Could not cancel: Network error" onConfirm={() => {}} onCancel={() => {}} />)
+  assert.match(failed, /role="alert"[^>]*>Could not cancel: Network error/)
+  assert.doesNotMatch(failed, /<button[^>]*disabled/)
+  const blocked = html(<ContainmentConfirmDialog mode="cut" name="Web Server B" step="confirming" secondsLeft={10} blockedReason="A response for Workstation A is waiting for confirmation." onConfirm={() => {}} onCancel={() => {}} />)
+  assert.match(blocked, /<button[^>]*disabled=""[^>]*title="A response for Workstation A is waiting for confirmation\."[^>]*>Confirm cut/)
+  const unknown = html(<ContainmentConfirmDialog mode="shadow" name="Web Server B" step="confirming" secondsLeft={null} onConfirm={() => {}} onCancel={() => {}} />)
+  assert.match(unknown, /Expiry not reported by the server/)
+})
+
 test('confirmation dialog shows clear simulated wording for Shadow, Cut, and Contain and disables while sending', () => {
   const shadowDialog = html(<ContainmentConfirmDialog mode="shadow" name="Web Server B" step="confirming" secondsLeft={55} onConfirm={() => {}} onCancel={() => {}} />)
   assert.match(shadowDialog, /Shadow Web Server B\?/)

@@ -134,6 +134,18 @@
         "string",
         "null"
       ]
+    },
+    "expires_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO 8601 UTC time when a pending request expires (set when proposed; the UI counts down from it), or null for older records"
+    },
+    "server_time": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ISO 8601 UTC time the server sent this reply; clients pair it with expires_at so clock skew and network delay cannot shift the countdown"
     }
   },
   "required": [

@@ -132,7 +132,7 @@ def register_addons(flask_app, repo_root, nids, packages=ROLE_PACKAGES):
     contracts = Contracts(config.contracts_dir) if config.validate_contracts else None
     world = WorldState(contracts)
     hooks = Hooks()
-    signer = ActionSigner(os.getenv("SIGNING_KEY") or None)
+    signer = ActionSigner(os.getenv("SIGNING_KEY") or None, ttl_seconds=config.containment_confirm_seconds)
 
     for folder in ROLE_FOLDERS:
         path = str(config.repo_root / folder)

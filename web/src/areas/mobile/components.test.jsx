@@ -171,9 +171,23 @@ test('ContainFlow offers Shadow on non-contained host and Cut channel only when 
 test('ContainFlow disables a target that already has a pending backend confirmation', () => {
   const pendingState = { ...state, actions: [{ action_id: 'act-1', target_host: 'server-b', status: 'pending_confirmation' }] }
   const out = html(<ContainFlow state={pendingState} canContain />)
-  assert.match(out, /class="m-btn m-btn-contain" disabled="">Contain Web Server B/)
-  assert.match(out, /class="m-btn m-btn-shadow" disabled="">Shadow Web Server B/)
-  assert.match(out, /already awaiting confirmation/)
+  assert.match(out, /class="m-btn m-btn-contain" disabled="" title="A response for Web Server B is waiting for confirmation[^"]*">Contain Web Server B/)
+  assert.match(out, /class="m-btn m-btn-shadow" disabled="" title="[^"]*one pending request at a time[^"]*">Shadow Web Server B/)
+  assert.match(out, /waiting for confirmation/)
+})
+
+test('ContainFlow disables every host while any action is pending, not just its own target', () => {
+  const pendingState = { ...state, actions: [{ action_id: 'act-9', target_host: 'host-a', status: 'pending_confirmation' }] }
+  const out = html(<ContainFlow state={pendingState} hostId="server-b" canContain />)
+  assert.match(out, /<button[^>]*disabled=""[^>]*>(Contain|Shadow) Web Server B/)
+  assert.doesNotMatch(out, /<button type="button" class="m-btn m-btn-(contain|shadow)">/)
+})
+
+test('the confirmation sheet shows the backend countdown, or says when none was reported', () => {
+  assert.match(html(<ConfirmationSheet mode="shadow" targetName="Web Server B" secondsLeft={12} sending={false} onConfirm={() => {}} onCancel={() => {}} />), /12 s left/)
+  const none = html(<ConfirmationSheet mode="shadow" targetName="Web Server B" secondsLeft={null} sending={false} message="Could not cancel: offline" onConfirm={() => {}} onCancel={() => {}} />)
+  assert.match(none, /Expiry not reported by the server/)
+  assert.match(none, /role="alert"[^>]*>Could not cancel: offline/)
 })
 
 test('confirmation sheet clearly states simulated containment action for shadow and cut', () => {

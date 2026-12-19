@@ -25,7 +25,10 @@ __all__ = ["register", "ContainmentService", "AlertWatcher", "FcmSender", "LogSe
 
 
 def register(ctx):
-    seconds = float(os.environ.get("CONTAINMENT_CONFIRM_SECONDS", "60"))
+    # The same value the signer uses for token lifetimes (addons.config), so token, timer and UI countdown agree.
+    seconds = getattr(getattr(ctx, "config", None), "containment_confirm_seconds", None)
+    if seconds is None:
+        seconds = float(os.environ.get("CONTAINMENT_CONFIRM_SECONDS", "60"))
     ctx.hooks.register("containment", ContainmentService(ctx.world, ctx.hooks, confirm_seconds=seconds, contracts=ctx.contracts))
     ctx.hooks.register("push", PushHook(ctx.world))
     if os.environ.get("PUSH_WATCHER", "1").strip().lower() not in ("0", "false", "no", "off"):

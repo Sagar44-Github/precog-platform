@@ -235,21 +235,31 @@ def test_legacy_direct_contain_preserves_behavior_and_skips_cut_when_channel_non
     assert rig.channel.cut_calls == []
 
 
-def test_legacy_contain_cuts_when_host_was_shadowed_or_channel_open(rig):
+def test_contain_on_a_shadowed_host_is_refused_and_cut_is_the_way_out(rig):
     shadow = rig.service.propose(rig.world, "server-b", None, "console", mode="shadow")
     rig.service.confirm(rig.world, shadow["action_id"])
 
-    contain = rig.service.propose(rig.world, "server-b", None, "console", mode="contain")
-    done = rig.service.confirm(rig.world, contain["action_id"])
-    assert done["status"] == "executed"
+    for mode in ("contain", None):  # explicit mode and the legacy call without a mode (playbooks, governance)
+        with pytest.raises(HookError) as info:
+            rig.service.propose(rig.world, "server-b", None, "console", mode=mode)
+        assert info.value.status == 409 and info.value.code == "shadowed"
+        assert "Use Cut channel" in info.value.message
+    assert rig.graph.states["server-b"] == "shadowed"
+    assert rig.channel.cut_calls == []
+    assert not [a for a in rig.world.actions() if a["status"] == "pending_confirmation"]
+
+    cut = rig.service.propose(rig.world, "server-b", None, "console", mode="cut")
+    rig.service.confirm(rig.world, cut["action_id"])
     assert rig.graph.states["server-b"] == "contained"
     assert rig.channel.cut_calls == ["server-b"]
 
-    rig2_action = rig.service.propose(rig.world, "host-a", None, "console", mode="contain")
+
+def test_legacy_contain_cuts_when_the_channel_is_open(rig):
+    action = rig.service.propose(rig.world, "host-a", None, "console", mode="contain")
     rig.world.set_channel({"state": "open", "session_id": "sess-000001", "route": "real"})
-    rig.service.confirm(rig.world, rig2_action["action_id"])
+    rig.service.confirm(rig.world, action["action_id"])
     assert rig.graph.states["host-a"] == "contained"
-    assert rig.channel.cut_calls == ["server-b", "host-a"]
+    assert rig.channel.cut_calls == ["host-a"]
 
 
 def test_shadow_and_cut_succeed_gracefully_without_channel_hook(world, contracts):
@@ -281,16 +291,11 @@ def test_invalid_transitions_rejected_at_propose_and_confirm(rig):
     assert info.value.status == 409
     assert info.value.code == "already_shadowed"
 
-    # Route-style 4-arg propose (mode=None) -> _signed_action attaches mode="shadow" -> confirm rejects & cancels
-    route_action = rig.service.propose(rig.world, "server-b", None, "console")
-    route_action["mode"] = "shadow"
-    rig.world.upsert_action(route_action)
+    # Route-style 4-arg propose (mode=None) on the shadowed host is refused at propose time, before any action exists
     with pytest.raises(HookError) as info:
-        rig.service.confirm(rig.world, route_action["action_id"])
+        rig.service.propose(rig.world, "server-b", None, "console")
     assert info.value.status == 409
-    assert info.value.code == "already_shadowed"
-    stored = [a for a in rig.world.actions() if a["action_id"] == route_action["action_id"]][0]
-    assert stored["status"] == "cancelled"
+    assert info.value.code == "shadowed"
 
     # Cut to contained, then reject shadow, cut, and contain
     cut1 = rig.service.propose(rig.world, "server-b", None, "console", mode="cut")

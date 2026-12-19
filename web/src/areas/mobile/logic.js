@@ -1,3 +1,4 @@
+import { confirmDeadline, secondsUntil } from '../../shared/confirm-clock.js'
 // Pure functions for the phone containment UI (owner: GRAPH). No React or browser state; no colour codes.
 // "state" below is the world state the backend sends (contracts/schemas/world_state.schema.json).
 
@@ -169,26 +170,39 @@ export function containmentTargetKey(target) {
 }
 
 // idle -> proposing -> confirming (the sheet is open) -> sending -> done
-// A problem at any step goes to 'error'; the 60-second timer goes to 'expired'; Cancel goes back to 'idle'.
-export const CONFIRM_SECONDS = 60
+// A problem at any step goes to 'error'; reaching the backend's expires_at goes to 'expired' (the countdown comes from
+// the backend, see shared/confirm-clock.js); Cancel waits in 'cancelling' for the backend, then goes back to 'idle'.
 export const SLIDE_THRESHOLD = 0.8
 
-export const initialContain = { step: 'idle', mode: 'contain', action: null, message: '', secondsLeft: CONFIRM_SECONDS }
+export const initialContain = { step: 'idle', mode: 'contain', action: null, message: '', deadline: null, secondsLeft: null }
+const EXPIRED_MESSAGE = 'This request expired. Try again.'
 
 export function containReducer(state, event) {
   switch (event.type) {
     case 'tap': return state.step === 'idle' || state.step === 'error' || state.step === 'expired' || state.step === 'done'
       ? { ...initialContain, step: 'proposing', mode: event.mode || 'contain' } : state
-    case 'proposed': return state.step === 'proposing'
-      ? { ...state, step: 'confirming', action: event.action, mode: (event.action && event.action.mode) || state.mode, secondsLeft: CONFIRM_SECONDS, message: '' } : state
-    case 'tick': {
-      if (state.step !== 'confirming') return state
-      const left = state.secondsLeft - 1
-      return left <= 0 ? { ...state, step: 'expired', secondsLeft: 0, message: 'This request expired. Try again.' } : { ...state, secondsLeft: left }
+    case 'proposed': {
+      if (state.step !== 'proposing') return state
+      const deadline = confirmDeadline(event.action, event)
+      const secondsLeft = secondsUntil(deadline, Number.isFinite(event.receivedAt) ? event.receivedAt : Date.now())
+      const next = { ...state, step: 'confirming', action: event.action, mode: (event.action && event.action.mode) || state.mode, deadline, secondsLeft, message: '' }
+      return secondsLeft === 0 ? { ...next, step: 'expired', message: EXPIRED_MESSAGE } : next
     }
-    case 'confirm': return state.step === 'confirming' ? { ...state, step: 'sending' } : state
+    case 'tick': {
+      if (state.step !== 'confirming' || state.deadline == null) return state
+      const left = secondsUntil(state.deadline, Number.isFinite(event.now) ? event.now : Date.now())
+      if (left <= 0) return { ...state, step: 'expired', secondsLeft: 0, message: EXPIRED_MESSAGE }
+      return left === state.secondsLeft ? state : { ...state, secondsLeft: left }
+    }
+    case 'confirm': return state.step === 'confirming' ? { ...state, step: 'sending', message: '' } : state
     case 'confirmed': return state.step === 'sending' ? { ...state, step: 'done', action: event.action } : state
-    case 'cancel': return state.step === 'confirming' ? { ...initialContain } : state
+    case 'cancel': return state.step === 'confirming' ? { ...state, step: 'cancelling', message: '' } : state
+    case 'cancelled': return state.step === 'cancelling' ? { ...initialContain } : state
+    case 'cancelFailed':
+      if (state.step !== 'cancelling') return state
+      return event.gone
+        ? { ...initialContain, step: 'error', message: event.message || 'This request is no longer pending.' }
+        : { ...state, step: 'confirming', message: event.message || 'Could not cancel the request.' }
     case 'error': return { ...state, step: 'error', message: event.message || 'Something went wrong.' }
     case 'reset': return { ...initialContain }
     default: return state

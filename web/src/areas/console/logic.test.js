@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { availableHostActions, channelFeedMode, channelFeedUrl, chooseReplayScenario, CONFIRM_SECONDS, CONTAIN_COPY, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatDuration, formatTime, initialChannelFeed, initialContain, isEngagementActive, mergeChannelFeed, replayButtons, replayWord, resolveForecastOutcome, sceneSummary, summarizeAuditVerify, containmentTargetForecastId, didReplayReset, replaySnapshot, shouldResetContainFlow, threatLevel, timelineMarks } from './logic.js'
+import { actionToCancelOnReset, availableHostActions, channelFeedMode, channelFeedUrl, chooseReplayScenario, CONTAIN_COPY, containReducer, createChannelFeedPoller, createSessionEngagementPoller, deriveEngagementView, executeConfirmStep, executeProposeStep, formatAlertTechnique, formatDuration, formatTime, initialChannelFeed, initialContain, isEngagementActive, mergeChannelFeed, replayButtons, replayWord, resolveForecastOutcome, sceneSummary, summarizeAuditVerify, containmentTargetForecastId, didReplayReset, replaySnapshot, shouldResetContainFlow, threatLevel, timelineMarks } from './logic.js'
 
 const host = (id, name, state = 'normal') => ({ host_id: id, name, zone: 'user', state })
 const world = (states, over = {}) => ({ graph: { hosts: states.map((s, i) => host('h' + i, 'Host ' + i, s)) }, alerts: over.alerts || [], forecast: over.forecast || null })
@@ -54,16 +54,70 @@ test('times are HH:MM:SS and NIDS times count as UTC', () => {
 })
 
 test('the console containment flow: propose, confirm, done; cancel; expiry; errors', () => {
-  let s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: { action_id: 'a' } })
+  const t0 = Date.parse('2026-12-19T10:00:00.000Z')
+  const action = { action_id: 'a', expires_at: '2026-12-19T10:01:00.000Z', server_time: '2026-12-19T10:00:00.000Z' }
+  let s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action, sentAt: t0, receivedAt: t0 })
   assert.equal(s.step, 'confirming')
-  assert.equal(containReducer(s, { type: 'cancel' }).step, 'idle')
+  assert.equal(s.secondsLeft, 60)
+  const cancelling = containReducer(s, { type: 'cancel' })
+  assert.equal(cancelling.step, 'cancelling')
+  assert.equal(containReducer(cancelling, { type: 'cancelled' }).step, 'idle')
   const done = containReducer(containReducer(s, { type: 'confirm' }), { type: 'confirmed', action: { action_id: 'a' } })
   assert.equal(done.step, 'done')
-  for (let i = 0; i < CONFIRM_SECONDS; i += 1) s = containReducer(s, { type: 'tick' })
+  s = containReducer(s, { type: 'tick', now: t0 + 60_000 })
   assert.equal(s.step, 'expired')
   assert.equal(s.message, 'This request expired. Try again.')
   assert.equal(containReducer(initialContain, { type: 'error', message: 'No' }).message, 'No')
   assert.equal(containReducer(initialContain, { type: 'confirm' }).step, 'idle')
+})
+
+test('the countdown follows the backend deadline, not a fresh local timer', () => {
+  const t0 = Date.parse('2026-12-19T10:00:00.000Z')
+  // A duplicate proposal answers with the existing action: 18 s were already used, 42 s are left.
+  const old = { action_id: 'a', expires_at: '2026-12-19T10:00:42.000Z', server_time: '2026-12-19T10:00:00.000Z' }
+  let s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: old, sentAt: t0, receivedAt: t0 })
+  assert.equal(s.secondsLeft, 42)
+  // The client clock is 5 minutes fast and the request took 800 ms each way: still 42 s, measured from the midpoint.
+  const skew = 300_000
+  s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: old, sentAt: t0 + skew - 800, receivedAt: t0 + skew + 800 })
+  assert.equal(s.secondsLeft, 42)
+  s = containReducer(s, { type: 'tick', now: t0 + skew + 41_500 })
+  assert.equal(s.secondsLeft, 1)
+  assert.equal(containReducer(s, { type: 'tick', now: t0 + skew + 42_000 }).step, 'expired')
+  // An action whose time is already up opens as expired, never with a new window.
+  const gone = containReducer(containReducer(initialContain, { type: 'tap' }), {
+    type: 'proposed', action: { ...old, server_time: '2026-12-19T10:00:42.000Z' }, sentAt: t0, receivedAt: t0,
+  })
+  assert.equal(gone.step, 'expired')
+  // No expires_at from the server: no invented countdown, the backend's own expiry is awaited instead.
+  const unknown = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: { action_id: 'b' } })
+  assert.equal(unknown.secondsLeft, null)
+  assert.equal(containReducer(unknown, { type: 'tick', now: t0 + 10 ** 9 }), unknown)
+})
+
+test('a failed cancel keeps the dialog open with the error; an already-gone request closes with a message', () => {
+  const s = containReducer(containReducer(initialContain, { type: 'tap' }), { type: 'proposed', action: { action_id: 'a' } })
+  const cancelling = containReducer(s, { type: 'cancel' })
+  const failed = containReducer(cancelling, { type: 'cancelFailed', message: 'Could not cancel: Network error' })
+  assert.equal(failed.step, 'confirming')
+  assert.equal(failed.action.action_id, 'a')
+  assert.equal(failed.message, 'Could not cancel: Network error')
+  const gone = containReducer(cancelling, { type: 'cancelFailed', gone: true, message: 'Could not cancel: This request is already expired.' })
+  assert.equal(gone.step, 'error')
+  assert.equal(gone.action, null)
+  assert.equal(containReducer(s, { type: 'cancelled' }), s)
+})
+
+test('an automatic reset cancels the dropped request on the backend only when it is still pending there', () => {
+  const confirming = { ...initialContain, step: 'confirming', action: { action_id: 'act-7' } }
+  assert.equal(actionToCancelOnReset(confirming), 'act-7')
+  assert.equal(actionToCancelOnReset(confirming, { stateActions: [{ action_id: 'act-7', status: 'pending_confirmation' }] }), 'act-7')
+  assert.equal(actionToCancelOnReset(confirming, { stateActions: [{ action_id: 'act-7', status: 'expired' }] }), null)
+  assert.equal(actionToCancelOnReset(confirming, { replayReset: true }), null)
+  assert.equal(actionToCancelOnReset({ ...confirming, step: 'sending' }), null)
+  assert.equal(actionToCancelOnReset({ ...confirming, step: 'cancelling' }), null)
+  assert.equal(actionToCancelOnReset({ ...initialContain, step: 'proposing' }), null)
+  assert.equal(actionToCancelOnReset(null), null)
 })
 
 test('availableHostActions enforces valid actions per host state', () => {
@@ -89,6 +143,7 @@ test('containReducer prevents duplicate submissions while proposing, confirming,
   assert.equal(sending.step, 'sending')
   assert.equal(containReducer(sending, { type: 'confirm' }).step, 'sending')
   assert.equal(containReducer(sending, { type: 'cancel' }).step, 'sending')
+  assert.equal(containReducer(sending, { type: 'cancelled' }).step, 'sending')
 })
 
 test('containReducer syncs targetHostId and forecastId from proposed server action', () => {
