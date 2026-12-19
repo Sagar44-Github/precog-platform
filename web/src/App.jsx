@@ -6,6 +6,7 @@ import { LoadingState } from './shared/components.jsx'
 import { ThemeProvider } from './shared/theme-context.jsx'
 
 const ConsoleApp = lazy(() => import('./areas/console/index.jsx'))
+const RangeApp = lazy(() => import('./areas/console/range/RangeApp.jsx'))
 const LandingPage = lazy(() => import('./landing/LandingPage.jsx'))
 const IncidentsApp = lazy(() => import('./areas/incidents/index.jsx'))
 const ReplayStudioApp = lazy(() => import('./areas/replay/index.jsx'))
@@ -14,7 +15,6 @@ const TwinHostsApp = lazy(() => import('./areas/twin/index.jsx').then((module) =
 const TwinHostDetailApp = lazy(() => import('./areas/twin/index.jsx').then((module) => ({ default: module.HostDetailPage })))
 const ForecastsApp = lazy(() => import('./areas/precog/index.jsx').then((module) => ({ default: module.ForecastsPage })))
 const ForecastDetailApp = lazy(() => import('./areas/precog/index.jsx').then((module) => ({ default: module.ForecastDetailPage })))
-const WhatIfApp = lazy(() => import('./areas/precog/index.jsx').then((module) => ({ default: module.WhatIfPage })))
 const AnalyticsApp = lazy(() => import('./areas/precog/index.jsx').then((module) => ({ default: module.AnalyticsPage })))
 const ContainmentApp = lazy(() => import('./areas/containment/index.jsx'))
 const AlertsPage = lazy(() => import('./areas/ops/alerts.jsx'))
@@ -70,11 +70,13 @@ export default function App() {
         <Route path="/hosts/:id" element={<WorkspacePage><TwinHostDetailApp /></WorkspacePage>} />
         <Route path="/forecasts" element={<WorkspacePage><ForecastsApp /></WorkspacePage>} />
         <Route path="/forecasts/:id" element={<WorkspacePage><ForecastDetailApp /></WorkspacePage>} />
-        <Route path="/lab" element={<WorkspacePage><WhatIfApp /></WorkspacePage>} />
+        <Route path="/lab" element={<Navigate to="/console" replace />} />
         <Route path="/analytics" element={<WorkspacePage><AnalyticsApp /></WorkspacePage>} />
         <Route path="/containment" element={<WorkspacePage><ContainmentApp /></WorkspacePage>} />
         <Route path="/mobile/*" element={<WorkspacePage><MobileApp /></WorkspacePage>} />
-        <Route path="/console/*" element={<WorkspacePage><ConsoleApp /></WorkspacePage>} />
+        <Route path="/console-classic/*" element={<WorkspacePage><ConsoleApp /></WorkspacePage>} />
+        <Route path="/console" element={<WorkspacePage><RangeApp /></WorkspacePage>} />
+        <Route path="/console/*" element={<Navigate to="/console" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </UiPreferencesProvider>

@@ -20,10 +20,10 @@ export function CommandPalette({ open, onClose }) {
   const dialogRef = useRef(null)
 
   const commands = useMemo(() => [
-    { label: 'Open live console', detail: 'Go to the 3D replay console', icon: 'activity', keywords: 'workspace desktop', run: () => navigate('/console') },
+    { label: 'Open live console', detail: 'The 3D console: attack, defend, forecast, crypto and stego labs', icon: 'activity', keywords: 'workspace desktop console range 3d attack defend crypto stego', run: () => navigate('/console') },
+    { label: 'Open replay console', detail: 'The scripted dataset replay console', icon: 'play', keywords: 'classic console replay golden path', run: () => navigate('/console-classic') },
     { label: 'Open incident investigations', detail: 'Review correlated alerts and analyst notes', icon: 'shield', keywords: 'cases incident investigation', run: () => navigate('/incidents') },
     { label: 'Open Precog forecasts', detail: 'Review ranked estimates and their observed outcomes', icon: 'activity', keywords: 'forecast prediction explainability', run: () => navigate('/forecasts') },
-    { label: 'Open what-if lab', detail: 'Explore containment counterfactuals without changing the replay', icon: 'sliders', keywords: 'what if counterfactual containment', run: () => navigate('/lab') },
     { label: 'Open model analytics', detail: 'Review calibration and run held-out experiments', icon: 'clock', keywords: 'evaluation metrics model calibration', run: () => navigate('/analytics') },
     { label: 'Open response governance', detail: 'Preview and confirm simulation-only response playbooks', icon: 'shield', keywords: 'containment actions approvals releases playbooks', run: () => navigate('/containment') },
     { label: 'Open network twin', detail: 'Explore active workspace assets, paths and recorded states', icon: 'network', keywords: 'hosts topology digital twin', run: () => navigate('/twin') },
@@ -280,7 +280,7 @@ export default function AppShell({ children }) {
     : location.pathname.includes('/edit') || location.pathname.endsWith('/new') ? 'Scenario builder'
       : location.pathname.startsWith('/scenarios') ? 'Scenario library'
     : location.pathname.startsWith('/forecasts') ? (location.pathname.split('/').length > 2 ? 'Forecast explanation' : 'Precog forecasts')
-      : location.pathname.startsWith('/lab') ? 'What-if lab'
+      : location.pathname.startsWith('/console-classic') ? 'Replay console'
         : location.pathname.startsWith('/analytics') ? 'Model analytics'
       : location.pathname.startsWith('/containment') ? 'Response governance'
         : location.pathname.startsWith('/datasets') ? (location.pathname.endsWith('/compare') ? 'Dataset comparison' : location.pathname.endsWith('/upload') ? 'Dataset upload' : location.pathname.split('/').length > 2 ? 'Dataset details' : 'Dataset workspaces')
@@ -402,6 +402,9 @@ export default function AppShell({ children }) {
           <NavLink to="/console" end title="Live console" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
             <Icon name="activity" /><span>Live console</span>
           </NavLink>
+          <NavLink to="/console-classic" title="Replay console" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
+            <Icon name="play" /><span>Replay console</span>
+          </NavLink>
           <NavLink to="/incidents" title="Incidents" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
             <Icon name="shield" /><span>Incidents</span>{openIncidents > 0 && <b className="app-nav-count" aria-label={`${openIncidents} open incidents`}>{openIncidents}</b>}
           </NavLink>
@@ -423,9 +426,6 @@ export default function AppShell({ children }) {
           </NavLink>
           <NavLink to="/forecasts" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
             <Icon name="activity" /><span>Forecasts</span>
-          </NavLink>
-          <NavLink to="/lab" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
-            <Icon name="sliders" /><span>What-if lab</span>
           </NavLink>
           <NavLink to="/analytics" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
             <Icon name="clock" /><span>Analytics</span>

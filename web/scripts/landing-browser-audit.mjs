@@ -105,7 +105,7 @@ async function run() {
 
       if (size.name === '1440x900') {
         const jsResources = await page.evaluate(() => performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes('/assets/') && name.endsWith('.js')))
-        const lazy3d = [...new Set(jsResources.map((url) => basename(new URL(url).pathname)).filter((name) => /LandingStage|three\.module|OrbitControls/.test(name)))]
+        const lazy3d = [...new Set(jsResources.map((url) => basename(new URL(url).pathname)).filter((name) => /LandingCity|LandingStage|three\.module|OrbitControls|World|Engine|^range-|RenderPass|EffectComposer|ShaderPass/.test(name)))]
         const pre3d = [...new Set(jsResources.map((url) => basename(new URL(url).pathname)).filter((name) => !lazy3d.includes(name)))]
         const pre3dGzip = pre3d.reduce((sum, name) => sum + gzipSync(readFileSync(join(distAssets, name))).length, 0)
         const lazy3dGzip = lazy3d.reduce((sum, name) => sum + gzipSync(readFileSync(join(distAssets, name))).length, 0)
@@ -137,8 +137,9 @@ async function run() {
       await page.waitForTimeout(300)
       result.endGeometryCount = await page.locator('.landing-canvas').getAttribute('data-geometry-count')
       result.endTextureCount = await page.locator('.landing-canvas').getAttribute('data-texture-count')
-      if (result.geometryCount !== result.endGeometryCount) errors.push(`${size.name}: geometry count changed after scrolling.`)
-      if (result.textureCount !== result.endTextureCount) errors.push(`${size.name}: texture count changed after scrolling.`)
+      // Short-lived effect geometries (trails, shockwaves) come and go; a leak shows as steady growth.
+      if (Number(result.endGeometryCount) - Number(result.geometryCount) > 30) errors.push(`${size.name}: geometry count grew after scrolling (${result.geometryCount} → ${result.endGeometryCount}).`)
+      if (Number(result.endTextureCount) - Number(result.textureCount) > 4) errors.push(`${size.name}: texture count grew after scrolling (${result.textureCount} → ${result.endTextureCount}).`)
       await page.locator('.landing-step-list button').nth(3).click()
       await page.waitForTimeout(250)
       await page.screenshot({ path: join(output, `${size.name}-full-page.png`), fullPage: true, animations: 'disabled' })

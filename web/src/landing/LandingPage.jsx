@@ -8,7 +8,7 @@ import data from './data.generated.json'
 import { DEMO_STEPS, demoState, normalizeDemoStep } from './demoState.js'
 import './landing.css'
 
-const LandingStage = lazy(() => import('../three/LandingStage.jsx'))
+const LandingCity = lazy(() => import('../three/LandingCity.jsx'))
 const MODE_KEY = 'precog-landing-mode'
 
 function webgl2Available() {
@@ -179,12 +179,11 @@ export default function LandingPage() {
         <figure className={`landing-stage-wrap mode-${mode}`} id="demonstration" aria-label="Interactive 3D network replay">
           <div className="landing-stage-visual">
             {mode === 'full'
-              ? <Suspense fallback={<LiteDiagram activeStep={activeStep} />}><LandingStage key={theme} activeStep={activeStep} onSelectHost={(host) => setSelectedHostId(host.host_id)} onFailure={onFailure} /></Suspense>
+              ? <Suspense fallback={<LiteDiagram activeStep={activeStep} />}><LandingCity key={theme} activeStep={activeStep} onSelectHost={(host) => setSelectedHostId(host.host_id)} onFailure={onFailure} /></Suspense>
               : <LiteDiagram activeStep={activeStep} />}
             <div className="landing-scene-atmosphere" aria-hidden="true" />
             <div className="landing-stage-heading">
-              <span>LIVE NETWORK MODEL <i /> {data.simulation.hostsCount} demo hosts · {data.simulation.zones.length} network zones</span>
-              <span>DRAG TO ORBIT <b>↗</b></span>
+              <span>LIVE NETWORK MODEL <i /> {data.simulation.hostsCount} demo hosts · {data.simulation.zones.length} network zones · drag to orbit</span>
             </div>
             <div className="landing-intro">
               <p className="landing-kicker">PRECOG / GOLDEN PATH SIMULATION</p>

@@ -1,0 +1,852 @@
+// The console: a full-screen 3D cyber range with a thin HUD. The user drives both the attacker and the
+// defender (or one side against the automated adversary). All state lives on the server
+// (/api/x/range/*); this view plays the returned events as 3D effects. Everything is a labelled SIMULATION.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { api, ApiError, NetworkError } from '../../../shared/api.js'
+import { useAuth } from '../../../shared/AuthContext.jsx'
+import { useTheme } from '../../../shared/theme-context.jsx'
+import { Engine, webglSupport } from './engine/Engine.js'
+import { CameraRig } from './engine/cameraRig.js'
+import { insideBox, Picker } from './engine/picking.js'
+import { readPalette } from './engine/palette.js'
+import { initialQuality, QUALITY_ORDER } from './engine/quality.js'
+import { World } from './world/World.js'
+import { AuditRibbon } from './world/auditRibbon.js'
+import { CRYPTO_ORIGIN, CryptoStage } from './labs/CryptoStage.js'
+import { STEGO_ORIGIN, StegoStage } from './labs/StegoStage.js'
+import CryptoPanel from './labs/CryptoPanel.jsx'
+import StegoPanel from './labs/StegoPanel.jsx'
+import { ACTIONS_BY_ID, ATTACKER_ACTIONS, checkAction, DEFENDER_ACTIONS } from './logic/actions.js'
+import { GUIDE_STEPS, guideProgress } from './logic/guide.js'
+import { ConfirmDialog, EventDetail, HelpDialog, Minimap, RadialMenu, SessionDialog, Timeline, Toasts, ToolPalette, TopBar, ViewRail } from './hud/chrome.jsx'
+import { ForecastPanel, GraphicsPanel, HostPanel, ResultsPanel } from './hud/panels.jsx'
+import LiteMap from './hud/LiteMap.jsx'
+import { Glyph } from './hud/bits.jsx'
+import '../console.css'
+import './range.css'
+
+const TABS = [
+  { id: 'host', label: 'Host', glyph: 'target' },
+  { id: 'forecast', label: 'Forecast', glyph: 'radar' },
+  { id: 'crypto', label: 'Crypto', glyph: 'lock' },
+  { id: 'stego', label: 'Stego', glyph: 'image' },
+  { id: 'results', label: 'Results', glyph: 'layers' },
+  { id: 'graphics', label: 'Graphics', glyph: 'chip' },
+]
+const MAX_EVENTS = 800
+const CLOCK_MS = 1500
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+function readStored(key) {
+  try { return window.localStorage.getItem(`precog.range.${key}`) } catch { return null }
+}
+function writeStored(key, value) {
+  try { window.localStorage.setItem(`precog.range.${key}`, value) } catch { /* optional */ }
+}
+function isTyping(event) {
+  const t = event.target
+  return Boolean(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))
+}
+
+/** One-line plain-language summary of the network state, shown under the map like the replay console's. */
+function sceneSummary(session, network) {
+  const hosts = Object.entries(session.hosts || {})
+  const name = (id) => network.hosts.find((h) => h.id === id)?.name || id
+  const byState = (state) => hosts.filter(([, h]) => h.state === state).map(([id]) => name(id))
+  const parts = [`${network.hosts.length} hosts`]
+  const compromised = byState('compromised')
+  parts.push(compromised.length ? `${compromised.length} compromised: ${compromised.slice(0, 3).join(', ')}${compromised.length > 3 ? '…' : ''}` : 'none compromised')
+  const contained = byState('contained')
+  if (contained.length) parts.push(`${contained.length} contained`)
+  const top = session.forecast?.status === 'pending' ? session.forecast.targets?.[0] : null
+  if (top) parts.push(`forecast: ${name(top.host_id)} ${Math.round(top.confidence * 100)} %`)
+  return `${parts.join('. ')}.`
+}
+
+export default function RangeApp() {
+  const { readOnly } = useAuth()
+  const { theme } = useTheme()
+  const query = useMemo(() => new URLSearchParams(window.location.search), [])
+  const support = useMemo(() => webglSupport(), [])
+  const reducedMotion = useMemo(() => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), [])
+  const [lite, setLite] = useState(() => !support.webgl2 || query.get('lite') === '1' || (query.get('lite') !== '0' && readStored('lite') === '1'))
+  const [settings, setSettings] = useState(() => ({
+    quality: QUALITY_ORDER.includes(query.get('quality')) ? query.get('quality') : initialQuality({
+      ...support, cores: navigator.hardwareConcurrency || 4, mobile: Boolean(window.matchMedia?.('(pointer: coarse)').matches), reducedMotion,
+    }),
+    autoQuality: query.get('autoquality') !== '0',
+    material: 'pbr', debugView: 'lit', post: true, instancing: true, bounds: false, ribbon: true,
+  }))
+  const [presets, setPresets] = useState(null)
+  const [session, setSession] = useState(null)
+  const [network, setNetwork] = useState(null)
+  const [events, setEvents] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [selection, setSelection] = useState(null)
+  const [tab, setTab] = useState('host')
+  const [inspector, setInspector] = useState(true)
+  const [stage, setStage] = useState('world')
+  const [camera, setCamera] = useState('orbit')
+  const [hud, setHud] = useState({ fps: 0, cam: null })
+  const [running, setRunning] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [busy, setBusy] = useState(false)
+  const [verify, setVerify] = useState(null)
+  const [pending, setPending] = useState(null)
+  const [menu, setMenu] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [demoRunning, setDemoRunning] = useState(false)
+  const [toasts, setToasts] = useState([])
+  const [picked, setPicked] = useState(null)
+  const [scrubbed, setScrubbed] = useState(null)
+  const [stale, setStale] = useState(null)
+  const [trace, setTrace] = useState(null)
+  const [embed, setEmbed] = useState(null)
+  const [command, setCommand] = useState(null)
+  const [announce, setAnnounce] = useState('')
+  const [three, setThree] = useState(null)
+  const hostRef = useRef(null)
+  const appRef = useRef(null)
+  const gfx = useRef(null)
+  const lastSeq = useRef(0)
+  const queue = useRef([])
+  const live = useRef({})
+  const demoCancel = useRef(false)
+  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed }
+
+  const toast = useCallback((text, kind = 'info') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    setToasts((list) => [...list.slice(-3), { id, text, kind }])
+    setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), kind === 'error' ? 9000 : 5200)
+  }, [])
+
+  const fail = useCallback((err) => {
+    if (err instanceof NetworkError) {
+      setStale('Cannot reach the server. Showing the last known state and retrying every 5 seconds.')
+      setRunning(false)
+      return
+    }
+    if (err instanceof ApiError && err.code === 'no_session') {
+      setSession(null)
+      setDialog('session')
+      return
+    }
+    toast(err?.message || String(err), 'error')
+  }, [toast])
+
+  /** Merges a server state (and any events it carries) into the view; new events are queued for 3D playback. */
+  const ingest = useCallback((state, incoming = [], { play = true } = {}) => {
+    setStale(null)
+    if (!state) return
+    const { events: carried, network: net, ...rest } = state
+    const fresh = []
+    const seen = new Set()
+    for (const e of [...(incoming || []), ...(carried || [])]) {
+      if (e && e.seq > lastSeq.current && !seen.has(e.seq)) { seen.add(e.seq); fresh.push(e) }
+    }
+    fresh.sort((a, b) => a.seq - b.seq)
+    if (fresh.length) {
+      lastSeq.current = fresh[fresh.length - 1].seq
+      setEvents((old) => [...old, ...fresh].slice(-MAX_EVENTS))
+      if (play) queue.current.push(...fresh)
+      const last = [...fresh].reverse().find((e) => e.action !== 'tick')
+      if (last) setAnnounce(last.summary)
+    }
+    if (net) setNetwork(net)
+    live.current.session = rest
+    setSession(rest)
+  }, [])
+
+  const resetLocal = useCallback(() => {
+    lastSeq.current = 0
+    queue.current = []
+    setEvents([])
+    setSelection(null)
+    setScrubbed(null)
+    setVerify(null)
+    setPicked(null)
+    setRunning(false)
+    if (gfx.current) gfx.current.framedKey = null
+  }, [])
+
+  // ---------- boot ----------
+  useEffect(() => {
+    let cancelled = false
+    api.rangePresets().then((p) => { if (!cancelled) setPresets(p) }).catch(() => {})
+    const preset = query.get('preset')
+    const boot = preset
+      ? api.rangeCreate(preset, query.get('mode') || 'sandbox', Number(query.get('seed') ?? 1337))
+      : api.rangeSession(0, true)
+    boot.then((state) => {
+      if (cancelled) return
+      resetLocal()
+      ingest(state, [], { play: false })
+      if (query.get('guide') === '1') setGuideOpen(true)
+    }).catch((err) => {
+      if (cancelled) return
+      if (err instanceof ApiError && err.code === 'no_session') setDialog('session')
+      else fail(err)
+    }).finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [query, ingest, fail, resetLocal])
+
+  // ---------- 3D engine lifecycle ----------
+  const handlers = useRef({})
+  useEffect(() => {
+    if (lite || !hostRef.current) return undefined
+    let engine
+    let colors
+    try {
+      colors = readPalette()
+      engine = new Engine(hostRef.current, { quality: live.current.quality || settings.quality, reducedMotion, colors })
+    } catch (err) {
+      toast(`3D could not start (${err.message}). Showing the lite 2D map.`, 'error')
+      setLite(true)
+      return undefined
+    }
+    const world = new World(engine, colors, { onLabelClick: (pick) => handlers.current.pick?.(pick) })
+    const rig = new CameraRig(engine, { reducedMotion })
+    const crypto = new CryptoStage(world)
+    const stego = new StegoStage(world)
+    const ribbon = new AuditRibbon(world)
+    const g = { engine, world, rig, crypto, stego, ribbon, colors, framedKey: null, stageShown: 'world' }
+    engine.addSystem({ update: (dt) => rig.update(dt) })
+    engine.addSystem(world)
+    engine.addSystem(crypto)
+    engine.addSystem(stego)
+    engine.addSystem(ribbon)
+    g.picker = new Picker(engine, {
+      resolve: (hit) => (hit.object === ribbon.beads ? ribbon.resolve(hit) : world.resolveHit(hit)),
+      onHover: (item) => world.setHover(item && item.kind !== 'event' ? item : null),
+      onPick: (item) => handlers.current.pick?.(item),
+      onBox: (box) => handlers.current.box?.(box),
+      onContext: (item, event) => handlers.current.context?.(item, event),
+      onDouble: (item) => handlers.current.double?.(item),
+      setNavigation: (on) => { rig.controls.enabled = on && rig.mode === 'orbit' },
+    })
+    g.refreshTargets = () => g.picker.setTargets([...world.pickTargets(), ribbon.beads])
+    // The tool strip covers the left edge of the network view: centre the projection in the rest of it.
+    g.applyInsets = () => {
+      const stageBox = hostRef.current?.getBoundingClientRect()
+      const tools = document.querySelector('.rng-tools')?.getBoundingClientRect()
+      const left = stageBox && tools && stageBox.width > 700 ? Math.max(0, tools.right - stageBox.left) : 0
+      engine.setInsets({ left, right: 0 })
+    }
+    const offs = [
+      engine.on('autoquality', (level) => {
+        setSettings((s) => ({ ...s, quality: level }))
+        toast(`Frame rate under 30 FPS: quality lowered to ${level}.`, 'warn')
+      }),
+      engine.on('needs-network', () => handlers.current.refetchNetwork?.()),
+      engine.on('contextlost', () => { toast('The graphics context was lost. Switched to the lite 2D map.', 'error'); setLite(true) }),
+      engine.on('cameramode', (mode) => setCamera(mode)),
+      engine.on('rebuilt', () => { g.refreshTargets(); if (world.layout) ribbon.layout(world.layout.bounds) }),
+    ]
+    const timer = setInterval(() => {
+      const cam = engine.camera
+      const dir = cam.getWorldDirection(cam.position.clone())
+      const flat = Math.hypot(dir.x, dir.z) || 1
+      setHud({ fps: engine.stats?.fps || 0, cam: { x: cam.position.x, z: cam.position.z, dx: dir.x / flat, dz: dir.z / flat } })
+    }, 500)
+    // Read-only hook for the headless end-to-end tests (frame stats and host screen positions).
+    window.__precogRange = {
+      stats: () => ({ ...engine.stats, quality: engine.quality.level, camera: rig.mode, debugView: engine.debugView }),
+      // Page coordinates (the canvas is no longer at the page origin inside the app shell).
+      screenPoint: (id) => {
+        const p = world.nodePosition(id, 0.5)
+        if (!p) return null
+        const q = engine.project(p)
+        const r = engine.renderer.domElement.getBoundingClientRect()
+        return { ...q, x: q.x + r.left, y: q.y + r.top }
+      },
+      hosts: () => Object.keys(world.layout?.nodes || {}),
+      stage: () => ({ crypto: crypto.group.visible, stego: stego.group.visible, cryptoStep: crypto.index }),
+    }
+    gfx.current = g
+    setThree(g)
+    return () => {
+      clearInterval(timer)
+      offs.forEach((off) => off())
+      g.picker.dispose()
+      rig.dispose()
+      crypto.dispose()
+      stego.dispose()
+      ribbon.dispose()
+      world.dispose()
+      engine.dispose()
+      if (window.__precogRange) delete window.__precogRange
+      gfx.current = null
+      setThree(null)
+    }
+    // settings.quality is applied by the settings effect; the engine is rebuilt only for lite/theme changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lite, theme])
+
+  // Build the city whenever the network (or the engine) changes.
+  useEffect(() => {
+    const g = three
+    if (!g || !network) return
+    g.world.build(network)
+    g.applyInsets()
+    g.ribbon.layout(g.world.layout.bounds)
+    g.rig.setBounds(g.world.layout.bounds)
+    const key = `${network.preset || ''}:${network.seed ?? ''}:${network.hosts.length}`
+    if (g.framedKey !== key.split(':').slice(0, 2).join(':')) {
+      const first = g.framedKey === null && !g.introDone
+      g.framedKey = key.split(':').slice(0, 2).join(':')
+      const view = g.rig.overview()
+      if (first && !reducedMotion) {
+        const c = g.world.layout.bounds.center
+        g.rig.flyTo([c[0] - 60, 120, c[2] + 160], [c[0], 0, c[2]], { instant: true })
+        g.rig.flyTo(view.position, view.target, { duration: 2.6 })
+        g.introDone = true
+      } else if (g.stageShown === 'world') {
+        g.rig.flyTo(view.position, view.target, { instant: first })
+      }
+    }
+    if (g.world.instancing !== settings.instancing) g.world.setInstancing(settings.instancing)
+    if (settings.bounds) g.world.setShowBounds(true)
+    g.refreshTargets()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [three, network])
+
+  // Push session state into the scene, then play queued events with a small stagger.
+  useEffect(() => {
+    const g = three
+    if (!g || !session || !g.world.layout) return undefined
+    g.world.setForecastOverride(scrubbed ? (session.forecasts || []).find((f) => f.forecast_id === scrubbed) || null : null)
+    g.world.sync(session)
+    g.world.setSelection(live.current.selection)
+    g.rig.followTarget = g.world.attackerTarget || null
+    g.refreshTargets()
+    const batch = queue.current.splice(0)
+    const timers = batch.map((event, i) => setTimeout(() => { if (gfx.current === g) g.world.playEvent(event) }, i * 220))
+    return () => { /* timers finish on their own; the world guards against disposal */ void timers }
+  }, [three, session, network, scrubbed])
+
+  useEffect(() => { three?.ribbon.setEvents(events) }, [three, events, network])
+
+  // Keep the camera's centre in the part of the network view that the tool strip does not cover.
+  useEffect(() => {
+    const g = three
+    if (!g) return undefined
+    const apply = () => g.applyInsets()
+    apply()
+    window.addEventListener('resize', apply)
+    return () => window.removeEventListener('resize', apply)
+  }, [three, inspector, stage, session?.mode])
+  useEffect(() => { three?.world.setSelection(selection) }, [three, selection, network])
+
+  // Graphics settings.
+  useEffect(() => {
+    const g = three
+    if (!g) return
+    const e = g.engine
+    if (e.quality.level !== settings.quality) e.setQuality(settings.quality)
+    e.autoQualityEnabled = settings.autoQuality
+    e.postEnabled = settings.post
+    if (e.debugView !== settings.debugView) e.setDebugView(settings.debugView)
+    if (g.world.network) {
+      if (g.world.instancing !== settings.instancing) g.world.setInstancing(settings.instancing)
+      if (g.world.materialModel !== settings.material) g.world.setMaterialModel(settings.material)
+      if (g.world.showBounds !== settings.bounds) g.world.setShowBounds(settings.bounds)
+    }
+    g.ribbon.group.visible = settings.ribbon
+  }, [three, settings])
+
+  // Lab stages float above the city; the camera flies up to them.
+  useEffect(() => {
+    const g = three
+    if (!g) return
+    g.crypto.show(stage === 'crypto')
+    g.stego.show(stage === 'stego')
+    if (g.stageShown === stage) return
+    g.stageShown = stage
+    g.rig.setMode('orbit')
+    if (stage === 'crypto') {
+      const o = CRYPTO_ORIGIN
+      g.rig.flyTo([o[0] + 1, o[1] + 16, o[2] + 40], [o[0], o[1] + 2.5, o[2]], { duration: 1.8 })
+    } else if (stage === 'stego') {
+      const o = STEGO_ORIGIN
+      g.rig.flyTo([o[0] + 1, o[1] + 19, o[2] + 37], [o[0], o[1] + 2, o[2]], { duration: 1.8 })
+    } else if (g.world.layout) {
+      const view = g.rig.overview()
+      g.rig.flyTo(view.position, view.target, { duration: 1.6 })
+    }
+  }, [three, stage])
+
+  // ---------- clock ----------
+  useEffect(() => {
+    if (session && session.status !== 'active') setRunning(false)
+  }, [session])
+
+  const tickOnce = useCallback(async () => {
+    if (live.current.ticking) return
+    live.current.ticking = true
+    try {
+      const r = await api.rangeTick(1)
+      ingest(r.state, r.events)
+    } catch (err) {
+      fail(err)
+      setRunning(false)
+    } finally {
+      live.current.ticking = false
+    }
+  }, [ingest, fail])
+
+  useEffect(() => {
+    if (!running) return undefined
+    const id = setInterval(tickOnce, CLOCK_MS / speed)
+    return () => clearInterval(id)
+  }, [running, tickOnce, speed])
+
+  // The console fills the space under the app shell's header, so the 3D view and the panels fit the window.
+  useLayoutEffect(() => {
+    const el = appRef.current
+    if (!el) return undefined
+    const fit = () => { el.style.setProperty('--rng-top-offset', `${Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY))}px`) }
+    fit()
+    // Banners above the console (the data-scope strip) load after the first paint and change the offset.
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
+    const shell = el.closest('.app-shell-content') || el.parentElement
+    if (ro) { ro.observe(document.body); if (shell) for (const child of shell.children) if (child !== el && !child.contains(el)) ro.observe(child) }
+    const late = setTimeout(fit, 1500)
+    window.addEventListener('resize', fit)
+    return () => { window.removeEventListener('resize', fit); ro?.disconnect(); clearTimeout(late) }
+  }, [])
+
+  useEffect(() => {
+    if (!stale) return undefined
+    const id = setInterval(() => { api.rangeSession(lastSeq.current).then((s) => ingest(s)).catch(() => {}) }, 5000)
+    return () => clearInterval(id)
+  }, [stale, ingest])
+
+  // ---------- actions ----------
+  const runAction = useCallback(async (actionId, selectionOverride) => {
+    const meta = ACTIONS_BY_ID[actionId]
+    if (!meta) return null
+    const sel = selectionOverride === undefined ? live.current.selection : selectionOverride
+    const bulk = sel?.ids?.length > 1 && meta.target === 'host' && !meta.confirm ? sel.ids.map((id) => ({ kind: 'host', id })) : [sel]
+    setBusy(true)
+    let lastEvent = null
+    try {
+      for (const one of bulk) {
+        const check = checkAction(actionId, { session: live.current.session, network: live.current.network, selection: one, readOnly })
+        if (!check.enabled) {
+          if (bulk.length === 1) toast(`${meta.label}: ${check.reason}`, 'warn')
+          continue
+        }
+        const res = await api.rangeAction(meta.side, actionId, check.target, check.source ? { source: check.source } : {})
+        if (res.needs_confirmation) {
+          setPending({ ...res, receivedAt: Date.now() })
+          break
+        }
+        ingest(res.state, res.events)
+        lastEvent = res.event
+      }
+    } catch (err) {
+      fail(err)
+    } finally {
+      setBusy(false)
+    }
+    return lastEvent
+  }, [readOnly, ingest, fail, toast])
+
+  const confirmPending = useCallback(async () => {
+    const p = live.current.pending
+    setPending(null)
+    if (!p) return
+    try {
+      const r = await api.rangeConfirm(p.confirm_token)
+      ingest(r.state, r.events)
+    } catch (err) {
+      fail(err)
+    }
+  }, [ingest, fail])
+
+  const cancelPending = useCallback(() => {
+    const p = live.current.pending
+    setPending(null)
+    if (p) api.rangeCancel(p.confirm_token).catch(() => {})
+  }, [])
+
+  const verifyChain = useCallback(() => {
+    api.rangeAuditVerify().then((v) => {
+      setVerify(v)
+      toast(v.ok ? `Audit chain verified: ${v.entries} events, head ${String(v.head).slice(0, 12)}…` : `Audit chain broken at event ${v.broken_index}.`, v.ok ? 'ok' : 'error')
+    }).catch(fail)
+  }, [toast, fail])
+
+  // ---------- sessions ----------
+  const startSession = useCallback(async (preset, mode, seed) => {
+    setBusy(true)
+    try {
+      const s = await api.rangeCreate(preset, mode, seed)
+      resetLocal()
+      ingest(s, [], { play: true })
+      setDialog(null)
+      setStage('world')
+      toast(`New ${preset} city (seed ${seed}) in ${mode} mode.`, 'ok')
+      return s
+    } catch (err) {
+      fail(err)
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }, [resetLocal, ingest, fail, toast])
+
+  const saveSession = useCallback(async () => {
+    try {
+      const data = await api.rangeExport()
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `precog-range-${data.preset}-seed${data.seed}-tick${data.summary?.tick ?? 0}.json`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 2000)
+      toast(`Saved ${data.log.length} inputs (state digest ${data.state_digest.slice(0, 10)}…).`, 'ok')
+    } catch (err) {
+      fail(err)
+    }
+  }, [toast, fail])
+
+  const loadSession = useCallback(async (file) => {
+    try {
+      const data = JSON.parse(await file.text())
+      const s = await api.rangeImport(data)
+      resetLocal()
+      ingest(s, [], { play: false })
+      setDialog(null)
+      toast(`Replayed ${s.import.entries} inputs: state digest ${s.import.state_digest_matches ? 'matches the saved one' : 'DIFFERS from the saved one'}.`, s.import.state_digest_matches ? 'ok' : 'warn')
+    } catch (err) {
+      if (err instanceof SyntaxError) toast('That file is not valid JSON.', 'error')
+      else fail(err)
+    }
+  }, [resetLocal, ingest, fail, toast])
+
+  const resetSession = useCallback(async () => {
+    try {
+      const s = await api.rangeReset()
+      resetLocal()
+      ingest(s, [], { play: false })
+      setDialog(null)
+      toast('Session reset to tick 0 with the same city and seed.', 'ok')
+    } catch (err) {
+      fail(err)
+    }
+  }, [resetLocal, ingest, fail, toast])
+
+  const screenshot = useCallback(async () => {
+    const g = gfx.current
+    if (!g) return
+    const blob = await g.engine.screenshot()
+    if (!blob) { toast('Screenshot failed.', 'error'); return }
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `precog-range-${Date.now()}.png`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+    toast('Screenshot saved as PNG.', 'ok')
+  }, [toast])
+
+  const toggleLite = useCallback(() => {
+    if (!support.webgl2) { toast('This browser has no WebGL2, so only the lite 2D map is available.', 'warn'); return }
+    setLite((v) => { writeStored('lite', v ? '0' : '1'); return !v })
+  }, [support, toast])
+
+  // ---------- selection & picking ----------
+  const select = useCallback((item) => {
+    setMenu(null)
+    if (!item) { setSelection(null); return }
+    if (item.kind === 'event') { setPicked(item.id); return }
+    setSelection({ kind: item.kind, id: item.id })
+    setTab((t) => (t === 'host' || t === 'forecast' || t === 'graphics' ? t : 'host'))
+    setInspector(true)
+  }, [])
+
+  const focusOn = useCallback((id) => {
+    const g = gfx.current
+    const p = g?.world.nodePosition(id, 0.5)
+    if (p) g.rig.focus(p, 16)
+  }, [])
+
+  handlers.current = {
+    pick: (item) => select(item),
+    box: (box) => {
+      const g = gfx.current
+      if (!g) return
+      const ids = insideBox(g.world.screenPoints(), box)
+      if (!ids.length) return
+      setSelection({ kind: 'host', id: ids[0], ids })
+      setTab('host')
+      toast(`${ids.length} host${ids.length === 1 ? '' : 's'} selected. Host actions apply to every one.`, 'info')
+    },
+    context: (item, event) => {
+      if (!item || item.kind !== 'host' || !live.current.session) { setMenu(null); return }
+      setSelection({ kind: 'host', id: item.id })
+      setMenu({ x: event.clientX, y: event.clientY, selection: { kind: 'host', id: item.id } })
+    },
+    double: (item) => { if (item && (item.kind === 'host' || item.kind === 'infra')) focusOn(item.id) },
+    refetchNetwork: () => {
+      api.rangeSession(lastSeq.current, true).then((s) => ingest(s)).catch(fail)
+    },
+  }
+
+  const chooseTab = useCallback((id) => {
+    setTab(id)
+    setInspector(true)
+    if (id === 'crypto' || id === 'stego') setStage(id)
+    else if (id === 'host' || id === 'forecast') setStage('world')
+  }, [])
+
+  const chooseStage = useCallback((id) => {
+    setStage(id)
+    if (id === 'crypto' || id === 'stego') { setTab(id); setInspector(true) } else if (live.current.tab === 'crypto' || live.current.tab === 'stego') setTab('host')
+  }, [])
+
+  const setCameraMode = useCallback((mode) => {
+    const g = gfx.current
+    if (!g) return
+    if (mode !== 'orbit' && live.current.stage !== 'world') setStage('world')
+    g.rig.setMode(mode)
+  }, [])
+
+  const onMenu = useCallback((what) => {
+    if (what === 'session') setDialog('session')
+    else if (what === 'help') setDialog('help')
+    else if (what === 'guide') setGuideOpen((v) => !v)
+    else if (what === 'screenshot') screenshot()
+  }, [screenshot])
+
+  // ---------- keyboard ----------
+  useEffect(() => {
+    const onKey = (e) => {
+      if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
+      const L = live.current
+      if (L.menu || L.pending) return
+      if (L.dialog) { if (e.key === 'Escape') setDialog(null); return }
+      if (e.key === '?') { setDialog('help'); return }
+      const g = gfx.current
+      if (/^[1-9]$/.test(e.key)) {
+        const a = ATTACKER_ACTIONS.find((x) => x.key === e.key)
+        if (a) { e.preventDefault(); runAction(a.id) }
+        return
+      }
+      if (e.shiftKey) {
+        if (g?.rig.mode === 'fly') return
+        const d = DEFENDER_ACTIONS.find((x) => x.key === e.key.toUpperCase())
+        if (d) { e.preventDefault(); runAction(d.id) }
+        return
+      }
+      switch (e.key.toLowerCase()) {
+        case 'o': setCameraMode('orbit'); break
+        case 'v': setCameraMode('fly'); break
+        case 'g': setCameraMode('follow'); break
+        case 't': setCameraMode('tactical'); break
+        case 'k': setCameraMode('tour'); break
+        case 'f': if (L.selection?.id && (L.selection.kind === 'host' || L.selection.kind === 'infra')) focusOn(L.selection.id); break
+        case 'p': screenshot(); break
+        case 'l': toggleLite(); break
+        case ' ':
+          if (e.target?.tagName === 'BUTTON') return
+          e.preventDefault()
+          if (L.session?.status === 'active') tickOnce()
+          break
+        case 'escape': setSelection(null); setPicked(null); break
+        default: break
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [runAction, setCameraMode, focusOn, screenshot, toggleLite, tickOnce])
+
+  // ---------- guided demo ----------
+  const progress = guideProgress({ session, events, tab, stage, trace, embed })
+  const guideDo = useCallback(async (id) => {
+    const L = live.current
+    const s = L.session
+    const hosts = L.network?.hosts || []
+    switch (id) {
+      case 'start': await startSession('demo-6', 'sandbox', 1337); break
+      case 'access': {
+        const entry = L.network?.entry_points || []
+        const pick = hosts.find((h) => entry.includes(h.id) && h.type === 'workstation') || hosts.find((h) => entry.includes(h.id))
+        if (!pick) { toast('No entry point in this network.', 'warn'); break }
+        setSelection({ kind: 'host', id: pick.id })
+        const ev = await runAction('initial_access', { kind: 'host', id: pick.id })
+        if (ev && ev.result !== 'success') toast('The break-in failed this time (the chance is real). Press Do it again.', 'warn')
+        break
+      }
+      case 'forecast': chooseTab('forecast'); break
+      case 'shadow': {
+        const target = s?.forecast?.targets?.[0]?.host_id
+        if (!target) { toast('No open forecast: compromise a host first.', 'warn'); break }
+        setSelection({ kind: 'host', id: target })
+        await runAction('shadow', { kind: 'host', id: target })
+        break
+      }
+      case 'trap': {
+        const shadowed = Object.entries(s?.hosts || {}).find(([, h]) => h.state === 'shadowed')?.[0]
+        if (!shadowed) { toast('Shadow a host first.', 'warn'); break }
+        setSelection({ kind: 'host', id: shadowed })
+        await runAction('lateral_move', { kind: 'host', id: shadowed })
+        break
+      }
+      case 'c2': {
+        const from = s?.attacker?.position
+        await runAction('send_encrypted', from ? { kind: 'host', id: from } : null)
+        break
+      }
+      case 'tamper': {
+        const from = s?.attacker?.position
+        if (!from) { toast('The attacker needs a foothold.', 'warn'); break }
+        await runAction('inspect', { kind: 'host', id: from })
+        await sleep(400)
+        await runAction('send_encrypted', { kind: 'host', id: from })
+        break
+      }
+      case 'crypto': chooseStage('crypto'); setCommand({ id: 'encrypt', n: Date.now() }); break
+      case 'stego': chooseStage('stego'); setCommand({ id: 'embed', n: Date.now() }); break
+      case 'results': chooseTab('results'); break
+      default: break
+    }
+  }, [startSession, runAction, chooseTab, chooseStage, toast])
+
+  const playDemo = useCallback(async () => {
+    demoCancel.current = false
+    setDemoRunning(true)
+    try {
+      for (const step of GUIDE_STEPS) {
+        if (demoCancel.current) break
+        const L = live.current
+        if (step.done({ session: L.session, events: L.events, tab: L.tab, stage: L.stage, trace: L.trace, embed: L.embed })) continue
+        await guideDo(step.id)
+        await sleep(reducedMotion ? 600 : 2600)
+      }
+    } finally {
+      setDemoRunning(false)
+    }
+  }, [guideDo, reducedMotion])
+
+  const pickedEvent = picked ? events.find((e) => e.seq === picked) : null
+  const over = session && session.status !== 'active'
+  const g = three
+
+  return (
+    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
+      <TopBar session={session} network={network} presets={presets} busy={busy} running={running} onRun={() => setRunning((v) => !v)} onStep={tickOnce}
+        onStart={startSession} onReset={resetSession} speed={speed} onSpeed={setSpeed} stale={stale} readOnly={readOnly} />
+      {stale || readOnly ? (
+        <div className="rng-banners">
+          {stale ? <div className="rng-stale" role="status"><Glyph name="cycle" /> {stale}</div> : null}
+          {readOnly ? <div className="rng-stale is-info" role="status">Viewer account: you can watch and inspect, but not act.</div> : null}
+        </div>
+      ) : null}
+      <ViewRail stage={stage} onStage={chooseStage} camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))}
+        fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} />
+      <main className="c-centre rng-centre">
+        {!lite ? <div className="rng-stage" ref={hostRef} /> : <LiteMap network={network} session={session} selection={selection} onSelect={select} />}
+        <div className="c-map-heading rng-map-heading">
+          <div>
+            <span className="c-eyebrow">{stage === 'crypto' ? 'CRYPTO LAB / AES-256-GCM' : stage === 'stego' ? 'STEGO LAB / LSB-1' : `TACTICAL NETWORK VIEW / ${lite ? '2D' : '3D'}`}</span>
+            <h1>{stage === 'crypto' ? 'Cipher engine' : stage === 'stego' ? 'Image volume' : 'Attack surface'}</h1>
+          </div>
+          {network && session ? (
+            <div className="c-map-totals">
+              <span><b>{String(network.hosts.length).padStart(2, '0')}</b> ASSETS</span>
+              <span><b>{String(network.zones.length).padStart(2, '0')}</b> ZONES</span>
+              <span><b>{String(events.filter((e) => e.action !== 'tick').length).padStart(2, '0')}</b> EVENTS</span>
+            </div>
+          ) : null}
+        </div>
+        {stage === 'world' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} /> : null}
+        {session && network && stage === 'world' ? <p className="c-summary rng-summary">{sceneSummary(session, network)}</p> : null}
+        {!lite && g?.world?.layout && stage === 'world' ? <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 30)} /> : null}
+        <EventDetail event={pickedEvent} network={network} onClose={() => setPicked(null)} />
+        {guideOpen ? (
+          <section className="rng-guide" aria-label="Guided demo">
+            <header>
+              <h2><Glyph name="guide" /> Guided demo <small>{Math.min(progress.current, GUIDE_STEPS.length)}/{GUIDE_STEPS.length}</small></h2>
+              <button type="button" className="c-btn c-btn-icon" onClick={() => { demoCancel.current = true; setGuideOpen(false) }} aria-label="Close guided demo"><Glyph name="close" /></button>
+            </header>
+            <ol>
+              {progress.states.map((s, i) => (
+                <li key={s.id} className={`${s.complete ? 'is-done' : ''} ${i === progress.current ? 'is-current' : ''}`}>
+                  <span className="mark" aria-hidden="true">{s.complete ? <Glyph name="check" size={12} /> : i + 1}</span>
+                  <div>
+                    <b>{s.title}</b>
+                    {i === progress.current ? <p>{s.text}</p> : null}
+                    {i === progress.current ? <button type="button" className="rng-btn primary" disabled={busy || demoRunning || readOnly} onClick={() => guideDo(s.id)}>Do it</button> : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="rng-buttons">
+              <button type="button" className="rng-btn" onClick={demoRunning ? () => { demoCancel.current = true } : playDemo} disabled={readOnly}>
+                <Glyph name={demoRunning ? 'pause' : 'play'} /> {demoRunning ? 'Stop demo scenario' : 'Play demo scenario'}
+              </button>
+            </div>
+            <p className="rng-muted">The demo sends the same requests the buttons do. The dice are real, so a step can fail; press Do it again.</p>
+          </section>
+        ) : null}
+        {over ? (
+          <div className={`rng-gameover status-${session.status}`} role="status">
+            <span className="c-eyebrow">SESSION OVER / TICK {session.tick}</span>
+            <h2>{session.status === 'defender_won' ? 'Defender wins' : session.status === 'attacker_won' ? 'Attacker wins' : 'Session over'}</h2>
+            <p>{session.outcome}</p>
+            <p className="rng-muted">Score: attacker {session.score.attacker} · defender {session.score.defender} · precision@1 {session.metrics?.precision_at_1 === null || session.metrics?.precision_at_1 === undefined ? '—' : `${Math.round(session.metrics.precision_at_1 * 100)}%`}</p>
+            <div className="rng-buttons">
+              <button type="button" className="rng-btn primary" onClick={resetSession}>Play again</button>
+              <button type="button" className="rng-btn" onClick={() => setDialog('session')}>New city</button>
+              <button type="button" className="rng-btn" onClick={() => chooseTab('results')}>Results</button>
+            </div>
+          </div>
+        ) : null}
+        <Toasts toasts={toasts} onDismiss={(id) => setToasts((list) => list.filter((t) => t.id !== id))} />
+        {loading ? <div className="rng-loading" role="status"><span className="rng-spinner" aria-hidden="true" /> Building the network…</div> : null}
+      </main>
+      <aside className="c-right rng-inspector" aria-label="Inspector" data-focus={tab === 'forecast' && session?.forecast?.status === 'pending' ? 'true' : 'false'}>
+        <div className="rng-tabs" role="tablist" aria-label="Inspector tabs">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" id={`rng-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`rng-tabpanel-${t.id}`} className={tab === t.id ? 'is-on' : ''} onClick={() => chooseTab(t.id)}>
+              <Glyph name={t.glyph} size={13} /><span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="rng-tabpanels">
+          <div role="tabpanel" id="rng-tabpanel-host" aria-labelledby="rng-tab-host" hidden={tab !== 'host'}>
+            <HostPanel active={tab === 'host'} selection={selection} session={session} network={network} readOnly={readOnly} onAction={(id) => runAction(id)} />
+          </div>
+          <div role="tabpanel" id="rng-tabpanel-forecast" aria-labelledby="rng-tab-forecast" hidden={tab !== 'forecast'}>
+            <ForecastPanel active={tab === 'forecast'} session={session} network={network} scrubbed={scrubbed} onScrub={setScrubbed} />
+          </div>
+          <div role="tabpanel" id="rng-tabpanel-crypto" aria-labelledby="rng-tab-crypto" hidden={tab !== 'crypto'}>
+            <CryptoPanel active={tab === 'crypto'} stage={g?.crypto || null} onToast={toast} onTrace={setTrace} command={command} />
+          </div>
+          <div role="tabpanel" id="rng-tabpanel-stego" aria-labelledby="rng-tab-stego" hidden={tab !== 'stego'}>
+            <StegoPanel active={tab === 'stego'} stage={g?.stego || null} onToast={toast} onEmbed={setEmbed} command={command} />
+          </div>
+          <div role="tabpanel" id="rng-tabpanel-results" aria-labelledby="rng-tab-results" hidden={tab !== 'results'}>
+            <ResultsPanel active={tab === 'results'} session={session} />
+          </div>
+          <div role="tabpanel" id="rng-tabpanel-graphics" aria-labelledby="rng-tab-graphics" hidden={tab !== 'graphics'}>
+            {lite ? <p className="rng-empty">The Graphics Inspector needs the 3D view. Press 3D view in the console view bar to switch back.</p>
+              : <GraphicsPanel active={tab === 'graphics'} engine={g?.engine} world={g?.world} selection={selection} settings={settings} setSettings={setSettings} />}
+          </div>
+        </div>
+      </aside>
+      <Timeline session={session} events={events} onVerify={verifyChain} verify={verify}
+        onPickEvent={(seq) => setPicked((p) => (p === seq ? null : seq))} picked={picked} network={network} />
+      <RadialMenu menu={menu} session={session} network={network} readOnly={readOnly} onAction={(id) => runAction(id, menu?.selection)} onClose={() => setMenu(null)} />
+      <ConfirmDialog pending={pending} onConfirm={confirmPending} onCancel={cancelPending} />
+      <SessionDialog open={dialog === 'session'} presets={presets} current={session} onStart={startSession} onClose={() => setDialog(null)}
+        onSave={saveSession} onLoad={loadSession} onReset={resetSession} canClose={Boolean(session)} />
+      <HelpDialog open={dialog === 'help'} onClose={() => setDialog(null)} />
+      <div className="sr-only" aria-live="polite">{announce}</div>
+    </div>
+  )
+}

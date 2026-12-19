@@ -46,7 +46,7 @@ function ErrorNotice({ children }) {
 }
 
 function EmptyCases() {
-  return <div className="incident-empty"><div className="incident-empty-glyph"><Icon name="shield" size={25} /></div><h2>No incidents match these filters</h2><p>Clear a filter or run a scripted scenario to create an investigation timeline.</p><Link to="/console">Open replay console <Icon name="chevron" size={15} /></Link></div>
+  return <div className="incident-empty"><div className="incident-empty-glyph"><Icon name="shield" size={25} /></div><h2>No incidents match these filters</h2><p>Clear a filter or run a scripted scenario to create an investigation timeline.</p><Link to="/console-classic">Open replay console <Icon name="chevron" size={15} /></Link></div>
 }
 
 function IncidentList() {
@@ -83,7 +83,7 @@ function IncidentList() {
   const summary = incidentStats(data.items)
   return (
     <>
-      <PageHeading eyebrow="CASE MANAGEMENT · LIVE REPLAY" title="Incident investigations" description="Related scripted alerts become one case with evidence, attack path, forecast outcome and analyst decisions." actions={<><Link to="/alerts" className="incident-button incident-button-quiet">Alert explorer</Link><Link to="/console" className="incident-button incident-button-primary"><Icon name="play" size={15} /> Run a replay</Link></>} />
+      <PageHeading eyebrow="CASE MANAGEMENT · LIVE REPLAY" title="Incident investigations" description="Related scripted alerts become one case with evidence, attack path, forecast outcome and analyst decisions." actions={<><Link to="/alerts" className="incident-button incident-button-quiet">Alert explorer</Link><Link to="/console-classic" className="incident-button incident-button-primary"><Icon name="play" size={15} /> Run a replay</Link></>} />
       <div className="incident-kpis" aria-label="Incident summary">
         <div><span>VISIBLE CASES</span><b>{data.total}</b><small>matching the current view</small></div>
         <div><span>HIGH SEVERITY</span><b>{summary.high}</b><small>requires analyst review</small></div>
@@ -180,15 +180,15 @@ function IncidentDetail() {
           <div className="incident-summary-row"><span>Opened</span><time>{incident.created_at?.replace('T', ' ').replace('Z', ' UTC')}</time></div>
           <div className="incident-summary-row"><span>Techniques</span><span>{incident.techniques.map((item) => item.technique_id).join(', ') || '—'}</span></div>
           {incident.containment_basis && <p className="incident-basis"><b>Contained in simulation:</b> {incident.containment_basis}</p>}
-          {incident.compromised_hosts?.length > 0 && <div className="incident-host-list"><span>COMPROMISED HOSTS</span>{incident.compromised_hosts.map((host) => <Link key={host} to={`/console?host=${encodeURIComponent(host)}`}>{host}</Link>)}</div>}
+          {incident.compromised_hosts?.length > 0 && <div className="incident-host-list"><span>COMPROMISED HOSTS</span>{incident.compromised_hosts.map((host) => <Link key={host} to={`/console-classic?host=${encodeURIComponent(host)}`}>{host}</Link>)}</div>}
           <Link className="incident-button incident-button-quiet" to={`/containment?incident=${encodeURIComponent(incident.incident_id)}&host=${encodeURIComponent(incident.forecasts?.[0]?.targets?.[0]?.host_id || incident.affected_hosts?.[0] || '')}`}>Open response playbooks ↗</Link>
           {canAnnotate && <div className="incident-status-controls">{incident.status !== 'closed' ? <button type="button" disabled={busy} onClick={() => changeStatus('closed')}>Close with reason</button> : <button type="button" disabled={busy} onClick={() => changeStatus('reopened')}>Reopen with reason</button>}</div>}
           {!canAnnotate && <p className="incident-readonly">Viewer access is read-only. Ask an analyst to add notes or change case status.</p>}
         </section>
         <section className="incident-panel incident-path-panel">
-          <div className="incident-panel-head"><div><p className="incident-eyebrow">ATTACK PATH · 2D VIEW</p><h2>Hosts in this case</h2></div><Link to="/console">Open network twin <Icon name="chevron" size={14} /></Link></div>
+          <div className="incident-panel-head"><div><p className="incident-eyebrow">ATTACK PATH · 2D VIEW</p><h2>Hosts in this case</h2></div><Link to="/console-classic">Open network twin <Icon name="chevron" size={14} /></Link></div>
           <div className="incident-path-visual" aria-label={`Incident host path: ${path.join(' to ')}`}>
-            {path.map((host, index) => <div className="incident-path-stop" key={`${host}-${index}`}><Link to={`/console?host=${encodeURIComponent(host)}`} className={incident.compromised_hosts?.includes(host) ? 'is-compromised' : ''}><span>{String(index + 1).padStart(2, '0')}</span><b>{host}</b><small>{incident.compromised_hosts?.includes(host) ? 'COMPROMISED' : 'OBSERVED'}</small></Link>{index < path.length - 1 && <i aria-hidden="true" />}</div>)}
+            {path.map((host, index) => <div className="incident-path-stop" key={`${host}-${index}`}><Link to={`/console-classic?host=${encodeURIComponent(host)}`} className={incident.compromised_hosts?.includes(host) ? 'is-compromised' : ''}><span>{String(index + 1).padStart(2, '0')}</span><b>{host}</b><small>{incident.compromised_hosts?.includes(host) ? 'COMPROMISED' : 'OBSERVED'}</small></Link>{index < path.length - 1 && <i aria-hidden="true" />}</div>)}
             {!path.length && <p>No host path has been recorded yet.</p>}
           </div>
           <p className="incident-sim-note">Path is reconstructed from this replay’s graph events. It represents the six-host demo network.</p>

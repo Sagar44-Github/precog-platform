@@ -97,9 +97,9 @@ export default function TopologyExplorerPage() {
   if (loggedOut) return <Navigate to="/login" replace />
   const pageHeading = <header className="topology-page-heading">
     <div><p className="ops-eyebrow">NETWORK / TOPOLOGY EXPLORER</p><h2>Topology explorer</h2><p className="topology-description">Inspect simulated attack surface, forecast estimates and host state across the active workspace.</p></div>
-    <div className="topology-heading-meta"><span className="topology-sim-label">SIMULATION ONLY</span><Link className="ops-button ops-button-secondary" to="/console">Live console</Link></div>
+    <div className="topology-heading-meta"><span className="topology-sim-label">SIMULATION ONLY</span><Link className="ops-button ops-button-secondary" to="/console-classic">Replay console</Link></div>
   </header>
-  if (!state) return <main className="topology-page"><StaleBanner stale={stale} />{pageHeading}{error ? <div className="topology-error" role="alert"><b>Topology unavailable</b><span>{error}</span><Link to="/console">Return to live console</Link></div> : <div className="topology-loading"><LoadingState /></div>}</main>
+  if (!state) return <main className="topology-page"><StaleBanner stale={stale} />{pageHeading}{error ? <div className="topology-error" role="alert"><b>Topology unavailable</b><span>{error}</span><Link to="/console-classic">Return to the replay console</Link></div> : <div className="topology-loading"><LoadingState /></div>}</main>
 
   function downloadSnapshot() {
     if (actualMode === '3d') {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../shared/api.js'
 import { EmptyState, LoadingState } from '../../shared/components.jsx'
@@ -26,7 +26,7 @@ export function ForecastsPage() {
   if (!forecasts && !error) return <LoadingState />
   const resolved = (forecasts || []).filter((item) => item.status === 'hit' || item.status === 'miss')
   return <main className="precog-page">
-    <PageHeader eyebrow="PRECOG / FORECAST QUEUE" title="Predicted next moves" copy="Inspect each model estimate, compare it with what the replay did next, and open the inputs behind the ranking." action={<Link className="precog-button" to="/lab">Open what-if lab ↗</Link>} />
+    <PageHeader eyebrow="PRECOG / FORECAST QUEUE" title="Predicted next moves" copy="Inspect each model estimate, compare it with what the replay did next, and open the inputs behind the ranking." action={<Link className="precog-button" to="/console">Open the 3D cyber range ↗</Link>} />
     <ErrorNote>{error}</ErrorNote>
     <div className="precog-metrics"><Metric label="FORECASTS IN SESSION" value={forecasts?.length ?? '—'} note="Current replay" /><Metric label="RESOLVED" value={resolved.length} note="Observed next move available" /><Metric label="PRECISION @ 1" value={metrics?.precision_at_1 == null ? '—' : `${(metrics.precision_at_1 * 100).toFixed(1)}%`} note="Live session estimate" /><Metric label="PRECISION @ 3" value={metrics?.precision_at_3 == null ? '—' : `${(metrics.precision_at_3 * 100).toFixed(1)}%`} note="Trivial with at most 3 candidates" /></div>
     <section className="precog-section"><div className="precog-section-head"><div><p className="precog-eyebrow">REPLAY EVIDENCE</p><h2>Forecast history</h2></div><span>{forecasts?.length || 0} records</span></div>
@@ -65,36 +65,6 @@ export function ForecastDetailPage() {
 
 function RankingList({ title, items }) { return <div className="precog-baseline"><h3>{title}</h3>{items.map((item) => <div key={item.host_id}><span>#{item.rank} {item.host_id}</span><Confidence value={item.confidence} /></div>)}</div> }
 function ModelNote({ card }) { return <aside className="precog-model-note"><b>ESTIMATE BASIS</b><p>{card.data_source} · {card.training_sequences} scripted training sequences · {card.network_hosts} demo hosts · {card.held_out_forecasts} held-out forecasts. P@3 is trivial here because each step has at most three candidates.</p><small>{card.limitations.join(' ')}</small></aside> }
-
-export function WhatIfPage() {
-  const [topology, setTopology] = useState(null)
-  const [source, setSource] = useState('host-a')
-  const [contain, setContain] = useState([])
-  const [result, setResult] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(() => { api.topology().then(setTopology).catch((cause) => setError(cause.message)) }, [])
-  const candidates = useMemo(() => topology?.feasible_edges.filter((edge) => edge.from_host === source).map((edge) => edge.to_host) || [], [source, topology])
-  useEffect(() => { setContain((selected) => selected.filter((id) => candidates.includes(id))); setResult(null) }, [candidates.join('|')])
-  const run = async (event) => {
-    event.preventDefault(); setBusy(true); setError(''); setResult(null)
-    try { setResult(await api.whatIf({ from_host: source, host_states: { [source]: 'compromised' }, contain_hosts: contain })) }
-    catch (cause) { setError(cause.message) } finally { setBusy(false) }
-  }
-  return <main className="precog-page">
-    <PageHeader eyebrow="PRECOG / COUNTERFACTUAL SANDBOX" title="What changes if we contain?" copy="Try a hypothetical response against the same transition model. This request is read-only and does not alter the active replay or forecast." />
-    <div className="precog-lab-layout"><form className="precog-section precog-lab-form" onSubmit={run}><div className="precog-section-head"><div><p className="precog-eyebrow">SCENARIO INPUT</p><h2>Choose a compromised source</h2></div><span>SIMULATION ONLY</span></div>
-      <label>Hypothetical attacker host<select value={source} onChange={(event) => setSource(event.target.value)}>{(topology?.hosts || []).map((host) => <option key={host.host_id} value={host.host_id}>{host.name} · {host.host_id}</option>)}</select></label>
-      <fieldset><legend>Hosts to hypothetically contain</legend>{candidates.length ? candidates.map((hostId) => { const host = topology.hosts.find((item) => item.host_id === hostId); return <label className="precog-check-row" key={hostId}><input type="checkbox" checked={contain.includes(hostId)} onChange={(event) => setContain((value) => event.target.checked ? [...value, hostId] : value.filter((item) => item !== hostId))} /><span><b>{host.name}</b><small>{hostId}</small></span></label> }) : <p className="precog-muted">No one-hop candidates for this host.</p>}</fieldset>
-      <button className="precog-button precog-button-primary" disabled={busy || !topology}>{busy ? 'Calculating…' : 'Compare hypothetical forecasts'}</button><ErrorNote>{error}</ErrorNote><p className="precog-muted">Projections renormalize over remaining feasible hosts. Containment interrupts legitimate use in the simulation too.</p>
-    </form>
-    <section className="precog-section precog-lab-result"><div className="precog-section-head"><div><p className="precog-eyebrow">COUNTERFACTUAL RESULT</p><h2>Forecast before and after</h2></div></div>
-      {!result ? <EmptyState>Choose a source and optional targets to see how the ranked estimate changes.</EmptyState> : <><div className="precog-removal"><b>{(result.removed_probability_share * 100).toFixed(1)}%</b><span>of the original model probability was assigned to the contained targets</span></div><div className="precog-compare-forecasts"><ForecastProjection title="Before hypothetical containment" data={result.before} /><ForecastProjection title="After hypothetical containment" data={result.after} /></div><p className="precog-muted">Live forecast remains {result.live_forecast?.forecast_id || 'unchanged'}; this sandbox did not update it.</p><p className="precog-honesty">{result.basis}</p></>}
-    </section></div>
-  </main>
-}
-
-function ForecastProjection({ title, data }) { return <article className="precog-projection"><h3>{title}</h3>{data.targets.length ? data.targets.map((item) => <div key={item.host_id}><span>#{item.rank} {item.host_id}</span><Confidence value={item.confidence} /></div>) : <p className="precog-muted">No candidates remain.</p>}<small>Candidates: {data.candidates.join(', ') || 'none'}</small></article> }
 
 export function AnalyticsPage() {
   const [overview, setOverview] = useState(null)

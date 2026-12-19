@@ -104,7 +104,7 @@ function StudioPage() {
           </div>
           {!canOperate && <p className="replay-role-note">Viewer access is read-only. An analyst or admin can control replays.</p>}
           <div className="replay-run-meta"><span>RUN ID</span><strong>{active?.run_id || runs[0]?.run_id || '—'}</strong><span>POSITION</span><strong>{status.position} / {maxPosition}</strong><span>EVENTS</span><strong>{selectedScenario?.events ?? '—'}</strong></div>
-          {status.state === 'waiting_for_decision' && <div className="replay-decision-callout" role="status"><b>Decision point</b><span>Open the live console to propose and confirm simulated containment, then return here.</span><Link to="/console">Open console ↗</Link></div>}
+          {status.state === 'waiting_for_decision' && <div className="replay-decision-callout" role="status"><b>Decision point</b><span>Open the live console to propose and confirm simulated containment, then return here.</span><Link to="/console-classic">Open console ↗</Link></div>}
         </div>
 
         <div className="replay-panel replay-timeline-panel">

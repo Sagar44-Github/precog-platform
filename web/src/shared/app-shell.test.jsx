@@ -18,6 +18,8 @@ test('the desktop shell provides workspace navigation and a permanent simulation
   const html = render(<AppShell><div>console content</div></AppShell>)
   assert.match(html, /Workspace navigation/)
   assert.match(html, /Live console/)
+  assert.match(html, /Replay console/)
+  assert.doesNotMatch(html, /What-if lab/)
   assert.match(html, /Monitoring &amp; Operations/)
   assert.match(html, /aria-haspopup="menu"/)
   assert.match(html, /Hosts &amp; assets/)
@@ -39,7 +41,7 @@ test('the desktop shell provides workspace navigation and a permanent simulation
 
 test('the command palette exposes replay, navigation, and theme actions', () => {
   const html = render(<CommandPalette open onClose={() => {}} permissions={{ can_run_replay: true }} />)
-  for (const label of ['Open live console', 'Open alert explorer', 'Open session reports', 'Open dataset workspaces', 'Compare datasets', 'Choose and start a replay', 'Switch to light theme']) {
+  for (const label of ['Open live console', 'Open replay console', 'Open alert explorer', 'Open session reports', 'Open dataset workspaces', 'Compare datasets', 'Choose and start a replay', 'Switch to light theme']) {
     assert.match(html, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   }
   assert.doesNotMatch(html, /mobile SOC|phone PWA/i)

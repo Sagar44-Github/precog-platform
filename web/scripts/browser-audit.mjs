@@ -41,10 +41,9 @@ const routeSpecs = [
   ['host-detail', '/app/hosts/host-a'],
   ['forecasts', '/app/forecasts'],
   ['forecast-detail', '/app/forecasts/fc-000001'],
-  ['whatif-lab', '/app/lab'],
   ['analytics-lab', '/app/analytics'],
   ['response-governance', '/app/containment'],
-  ['console', '/app/console'],
+  ['console-classic', '/app/console-classic'],
 ]
 const report = { browser: 'Playwright Chromium (SwiftShader)', modes: {} }
 const expectedEvents = []
@@ -117,7 +116,7 @@ async function checkViewport(page, mode, routeName, path, size) {
   if (routeName === 'response-governance') await page.getByRole('heading', { name: 'Response governance' }).waitFor({ timeout: 12000 }).catch(() => {})
   if (routeName === 'incidents') await page.locator('.incident-filter-grid label').first().waitFor({ timeout: 12000 }).catch(() => {})
   if (routeName === 'asset-directory') await page.locator('.virtual-table-window > .virtual-table-row').first().waitFor({ timeout: 12000 }).catch(() => {})
-  if (routeName === 'console') {
+  if (routeName === 'console-classic') {
     await page.locator('.c-app').waitFor({ timeout: 8000 }).catch(() => {})
     await page.waitForFunction(() => document.querySelector('.c-scene canvas'), null, { timeout: 15000 }).catch(() => {})
   }
@@ -163,8 +162,8 @@ async function checkViewport(page, mode, routeName, path, size) {
     if (undersized.length) failures.push(`mobile primary touch targets below 44px: ${undersized.map(({ label, width, height }) => `${label || 'control'} ${width}x${height}`).join(', ')}`)
   }
   if (!state.hasSimulationLabel) failures.push('SIMULATION label missing')
-  if (routeName === 'console' && state.canvasCount === 0) failures.push('3D canvas is missing')
-  if (routeName === 'console' && !state.hasCommandTrigger) failures.push('command palette trigger is missing')
+  if (routeName === 'console-classic' && state.canvasCount === 0) failures.push('3D canvas is missing')
+  if (routeName === 'console-classic' && !state.hasCommandTrigger) failures.push('command palette trigger is missing')
   if (routeName === 'incidents' && state.readingSizes.incidentFilterLabel !== null && state.readingSizes.incidentFilterLabel < 14) failures.push('incident filter labels are below the 14px reading minimum')
   if (routeName === 'asset-directory' && state.readingSizes.assetTableRow !== null && state.readingSizes.assetTableRow < 13) failures.push('asset table rows are below the 13px reading minimum')
   if (routeName === 'network-twin' && size.width < 760 && state.readingSizes.twinLiteHostName !== null && state.readingSizes.twinLiteHostName < 14) failures.push('Lite-view host names are below the 14px reading minimum')
@@ -181,7 +180,7 @@ async function checkViewport(page, mode, routeName, path, size) {
   }
   if (!['login', 'landing'].includes(routeName) && !state.hasSidebar) failures.push('shared navigation sidebar is missing')
   if (routeName === 'landing' && !await page.locator('.landing-stage-visual').count()) failures.push('public landing page did not render its demonstration stage')
-  if (['login', 'landing', 'alerts', 'alert-detail', 'reports', 'report-detail', 'incidents', 'incident-detail', 'replay-studio', 'scenario-library', 'scenario-builder', 'scenario-edit', 'run-history', 'run-detail', 'run-compare', 'network-twin', 'asset-directory', 'host-detail', 'forecasts', 'forecast-detail', 'whatif-lab', 'analytics-lab', 'response-governance'].includes(routeName)) {
+  if (['login', 'landing', 'alerts', 'alert-detail', 'reports', 'report-detail', 'incidents', 'incident-detail', 'replay-studio', 'scenario-library', 'scenario-builder', 'scenario-edit', 'run-history', 'run-detail', 'run-compare', 'network-twin', 'asset-directory', 'host-detail', 'forecasts', 'forecast-detail', 'analytics-lab', 'response-governance'].includes(routeName)) {
     await page.addScriptTag({ path: join(repoRoot, 'web', 'node_modules', 'axe-core', 'axe.min.js') })
     const accessibility = await page.evaluate(async () => {
       const result = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })
@@ -200,13 +199,13 @@ async function checkViewport(page, mode, routeName, path, size) {
     check.screenshot = screenshot
     await page.screenshot({ path: join(screenshotOverride, screenshot), animations: 'disabled' })
   }
-  if (routeName === 'console' || routeName === 'network-twin') {
+  if (routeName === 'console-classic' || routeName === 'network-twin') {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.waitForFunction((currentRoute) => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      && (currentRoute !== 'console' || document.querySelector('.c-scene')?.dataset.reducedMotion === 'true'), routeName, { timeout: 1500 }).catch(() => {})
+      && (currentRoute !== 'console-classic' || document.querySelector('.c-scene')?.dataset.reducedMotion === 'true'), routeName, { timeout: 1500 }).catch(() => {})
     check.reducedMotion = await page.evaluate((currentRoute) => {
       const nav = document.querySelector('.app-nav-link')
-      const scene = currentRoute === 'console' ? document.querySelector('.c-scene') : null
+      const scene = currentRoute === 'console-classic' ? document.querySelector('.c-scene') : null
       return {
         mediaMatches: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         navTransitionDuration: nav ? getComputedStyle(nav).transitionDuration : null,
@@ -214,7 +213,7 @@ async function checkViewport(page, mode, routeName, path, size) {
       }
     }, routeName)
     if (check.reducedMotion.navTransitionDuration !== '0s') failures.push('reduced-motion preference did not disable navigation transitions')
-    if (routeName === 'console' && check.reducedMotion.scenePreference !== 'true') failures.push('reduced-motion preference did not reach the 3D scene')
+    if (routeName === 'console-classic' && check.reducedMotion.scenePreference !== 'true') failures.push('reduced-motion preference did not reach the 3D scene')
     await page.emulateMedia({ reducedMotion: 'no-preference' })
   }
   if (failures.length) check.failure = failures.join('; ')
@@ -261,7 +260,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
     await page.locator('#login-password').fill(password)
     await page.locator('button[type="submit"]').click()
     await page.waitForURL('**/app/console', { timeout: 15000 })
-    await page.locator('.app-shell').waitFor({ timeout: 15000 })
+    await page.locator('.rng-app').waitFor({ timeout: 15000 })
 
     const scenarioId = `user-browser-audit-${mode}`
     await page.goto(`${base}/app/scenarios/new`, { waitUntil: 'domcontentloaded' })
@@ -330,7 +329,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
 
     if (mode === 'live') {
       try {
-        await page.goto(`${base}/app/console`, { waitUntil: 'domcontentloaded' })
+        await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
         await page.locator('.c-app').waitFor({ timeout: 8000 })
         await postJson('/api/x/replay/start', { scenario_id: 'golden-path', speed: 8 })
         await page.waitForFunction(async () => {
@@ -346,7 +345,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
       }
     } else {
       try {
-        await page.goto(`${base}/app/console`, { waitUntil: 'domcontentloaded' })
+        await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
         await page.locator('.c-app').waitFor({ timeout: 8000 })
         const sampleSignature = await page.evaluate(async () => {
           const response = await fetch('/api/x/forecasts')
@@ -397,7 +396,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
           : path
         const check = await checkViewport(page, mode, routeName, `${base}${route}`, size)
         const failures = check.failure ? [check.failure] : []
-        if (routeName === 'console' && size.width >= 1024) {
+        if (routeName === 'console-classic' && size.width >= 1024) {
           const canvas = page.locator('canvas').first()
           if (await canvas.count()) {
             const bounds = await canvas.boundingBox()
@@ -415,7 +414,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
             check.canvas = { rendered: false, bodyText: await page.locator('body').innerText() }
             failures.push('3D canvas is missing at desktop width')
           }
-        } else if (routeName === 'console') {
+        } else if (routeName === 'console-classic') {
           check.canvas = { rendered: true, width: size.width, viewport: size.name }
         }
         if (routeName === 'network-twin' && size.width >= 1024) {
@@ -510,7 +509,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
         errors.push('sample mode did not provide an incident id for the note flow')
       }
       await page.setViewportSize({ width: 1440, height: 900 })
-      await page.goto(`${base}/app/console`, { waitUntil: 'domcontentloaded' })
+      await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
       try {
         await page.getByRole('button', { name: /Search commands/ }).waitFor({ timeout: 10000 })
         await page.keyboard.press('Control+k')
@@ -520,7 +519,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
         await page.waitForURL('**/app/alerts')
         report.shellInteractions = { commandPaletteNavigation: 'Ctrl+K search and Enter opened the alert explorer' }
 
-        await page.goto(`${base}/app/console`, { waitUntil: 'domcontentloaded' })
+        await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
         await page.getByRole('button', { name: /Search commands/ }).waitFor({ timeout: 10000 })
         await page.keyboard.press('Control+k')
         await page.getByRole('option', { name: /Switch to light theme/ }).click()
@@ -546,7 +545,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
         await page.keyboard.press('Enter')
         await page.waitForURL('**/app/alerts')
         await page.goBack()
-        await page.waitForURL('**/app/console')
+        await page.waitForURL('**/app/console-classic')
         await page.goForward()
         await page.waitForURL('**/app/alerts')
         await page.locator('.app-brand').click()
@@ -570,7 +569,7 @@ async function runMode(browser, mode, port, dbDir, errors) {
 
     if (mode === 'live' && liveReplayStarted) {
       await page.setViewportSize({ width: 1440, height: 900 })
-      await page.goto(`${base}/app/console`, { waitUntil: 'domcontentloaded' })
+      await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
       await page.getByRole('button', { name: /^Contain / }).click({ timeout: 15000 })
       await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
       await page.waitForFunction(async () => {
