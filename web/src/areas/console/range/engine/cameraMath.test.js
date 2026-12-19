@@ -61,3 +61,22 @@ test('the look-at point is clamped to the city plus a margin', () => {
   assert.deepEqual(clampTarget([500, -500], bounds, 10), [50, -35])
   assert.deepEqual(clampTarget([0, 0], bounds, 10), [0, 0])
 })
+
+test('frameBounds with a top inset fits the city below the overlay', () => {
+  const bounds = { center: [0, 0, 0], radius: 30, minX: -30, maxX: 30, minZ: -20, maxZ: 20 }
+  const plain = frameBounds(bounds, { fovDeg: 45, aspect: 1.6 })
+  const inset = frameBounds(bounds, { fovDeg: 45, aspect: 1.6, insetTop: 0.35 })
+  const dist = (v) => Math.hypot(v.position[0] - v.target[0], v.position[1] - v.target[1], v.position[2] - v.target[2])
+  assert.ok(dist(inset) > dist(plain) * 1.2, 'pulls back to fit the smaller free area')
+  assert.ok(Math.hypot(inset.target[0], inset.target[2]) > 1, 'moves the target so the city sits lower')
+  assert.equal(inset.target[1], 0)
+  // The target slides away from the camera (opposite to the view direction on the ground).
+  const toCam = [plain.position[0] - plain.target[0], plain.position[2] - plain.target[2]]
+  assert.ok(inset.target[0] * toCam[0] + inset.target[2] * toCam[1] < 0)
+  const top = frameBounds(bounds, { fovDeg: 45, aspect: 1.6, elevationDeg: 90, insetTop: 0.35 })
+  assert.ok(top.target[2] < 0, 'top-down: the target moves north')
+  assert.deepEqual(frameBounds(bounds, { insetTop: 0 }), frameBounds(bounds, {}))
+  // The pitch (angle of the camera-to-target line) stays at the Map elevation.
+  const off = [inset.position[0] - inset.target[0], inset.position[1], inset.position[2] - inset.target[2]]
+  assert.ok(Math.abs((Math.atan2(off[1], Math.hypot(off[0], off[2])) * 180) / Math.PI - MAP_ELEVATION) < 0.01)
+})

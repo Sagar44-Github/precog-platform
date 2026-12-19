@@ -18,14 +18,26 @@ cd web; npm run build; cd ..
 ```
 
 Open `http://127.0.0.1:5000/app/console`, sign in, and pick **Demo network (6 hosts)** in **Sandbox** mode.
+Switch the console view bar from **Simple** to **Advanced**: the demo uses the full tool strip and the Crypto and
+Stego tabs. (Simple is the default for first-time users: a goal banner, a few suggested actions, fewer controls.)
 Use the **High** quality preset on a laptop GPU (Medium on integrated graphics).
+
+- **First visit.** The 30-second Welcome tour starts by itself. Press **Skip tour** or **Esc** before the
+  audience arrives. To show it again, or to reset for the next audience: **(?)** → **Reset tour progress**.
+- **Hands-free opening (optional).** **(?)** → tick **Presenter mode** → **Start** the **Red team** tour. It plays
+  all nine attacker actions in a fixed-seed sandbox and ends in the Crypto Lab and the Stego Lab, every step
+  labelled as a simulation, with larger text for a projector. **Esc** stops it at any step; **Back** goes back.
+- **Camera.** Drag pans, right-drag (or Alt+drag) rotates, the wheel zooms towards the cursor, WASD/arrows pan.
+  **Fit view**, **Top-down** and **Reset camera** sit in the bottom-right corner, with the minimap toggle.
+- **Layout.** If the map is cluttered, **Arrange layout** (bottom-right) lets you drag hosts and districts; it
+  changes only the picture, never the simulation, and **Reset layout** puts everything back.
 
 ## 1. The city (30 s)
 
 > "This is a digital twin of a small office network, generated from a seed. Each district is a network zone.
 > Red is what happened, violet is what Precog predicts, teal is what the defender did."
 
-- Right-click **Workstation A** → the action ring → **Initial access**. A red light trail runs in from the
+- Right-click **Workstation A** (click without dragging; a right-drag rotates) → the action ring → **Initial access**. A red light trail runs in from the
   internet globe. If the break-in works, a breach crystal and heat haze appear over the host.
 - Precog's violet cones fan out from the foothold with % labels. Those labels are the model's
   probabilities, and the Forecast tab lists the same numbers.
@@ -42,7 +54,7 @@ Use the **High** quality preset on a laptop GPU (Medium on integrated graphics).
 
 ## 3. Crypto Lab (2–3 min)
 
-Click **Crypto Lab** in the left palette. The camera flies up to the cipher engine.
+Click **Crypto Lab** in the console view bar. The camera flies up to the cipher engine.
 
 1. **Encrypt & trace.** The pipeline shows the timing of each stage: X25519 key pairs, the shared secret,
    HKDF, then AES-GCM. The green badge **verified against library** means the traced ciphertext and tag are

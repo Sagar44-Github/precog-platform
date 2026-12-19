@@ -36,10 +36,12 @@ export function startBackend(dir) {
   const env = {
     ...process.env,
     SECRET_KEY: randomBytes(32).toString('hex'), ADMIN_PASSWORD: password,
-    DATABASE_URL: `sqlite:///${join(dir, 'ux.sqlite').replaceAll('\\', '/')}`, DATA_MODE: 'sample',
+    DATABASE_URL: `sqlite:///${join(dir, 'ux.sqlite').replaceAll('\\', '/')}`, DATA_MODE: process.env.UX_DATA_MODE || 'sample',
     PRECOG_DATA_DIR: join(dir, 'data'), HOST: '127.0.0.1', PORT: String(port), WEB_DIST: join(repoRoot, 'web', 'dist'),
     COOKIE_SECURE: '0', AUTO_TRAIN_MODEL: '1', VALIDATE_CONTRACTS: '1', PUSH_WATCHER: '0',
   }
+  // UX_WEB_DIST=bundle serves the hosted Flask bundle (lead-core/backend/web_dist) instead of web/dist.
+  if (process.env.UX_WEB_DIST === 'bundle') delete env.WEB_DIST
   const python = process.env.PYTHON || join(repoRoot, '.venv', 'Scripts', 'python.exe')
   const child = spawn(python, ['lead-core/backend/run_app.py'], { cwd: repoRoot, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   let log = ''

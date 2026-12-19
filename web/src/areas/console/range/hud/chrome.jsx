@@ -265,7 +265,7 @@ export function Minimap({ layout, session, camera, onJump, tickKey, open = true,
   }, [layout, session, camera, onJump, tickKey, open])
   return (
     <div className={`rng-minimap-wrap${open ? '' : ' is-collapsed'}`}>
-      <button type="button" className="rng-minimap-toggle" aria-expanded={open} aria-label={open ? 'Hide the minimap' : 'Show the minimap'} title={open ? 'Hide the minimap' : 'Show the minimap'} onClick={onToggle}>
+      <button type="button" className="rng-minimap-toggle" aria-expanded={open} aria-label={open ? 'Hide minimap' : 'Map: show the minimap'} title={open ? 'Hide the minimap' : 'Show the minimap'} onClick={onToggle}>
         <Glyph name="map" size={12} /><span>{open ? 'Hide' : 'Map'}</span>
       </button>
       {open ? <canvas ref={ref} className="rng-minimap" width={120} height={120} aria-label="Minimap: click to fly the camera there" /> : null}

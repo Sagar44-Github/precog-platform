@@ -138,7 +138,7 @@ export class CameraRig {
     if (this.mode !== 'map' && this.mode !== 'tactical') this.setMode('map', { instant: true, keepView: true })
     const offset = this.camera.position.clone().sub(this.controls.target).toArray()
     const azimuth = reset ? MAP_AZIMUTH : (yawOf(offset) * 180) / Math.PI
-    const view = frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: this.mode === 'tactical' ? 90 : MAP_ELEVATION, azimuthDeg: azimuth })
+    const view = frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: this.mode === 'tactical' ? 90 : MAP_ELEVATION, azimuthDeg: azimuth, insetTop: this.insetTop() })
     this.flyTo(view.position, view.target, { instant, duration: 0.9 })
     return view
   }
@@ -156,8 +156,13 @@ export class CameraRig {
   }
 
   /** Standard framing for the whole city at the Map tilt, fitted to the free screen area between the HUD panels. */
+  /** Fraction of the view height covered at the top by overlays (set by the app; 0 when unknown). */
+  insetTop() {
+    try { return Number(this.insetProvider?.()) || 0 } catch { return 0 }
+  }
+
   overview() {
-    return frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: MAP_ELEVATION, azimuthDeg: MAP_AZIMUTH })
+    return frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: MAP_ELEVATION, azimuthDeg: MAP_AZIMUTH, insetTop: this.insetTop() })
   }
 
   setMode(mode, { instant = false, keepView = false } = {}) {

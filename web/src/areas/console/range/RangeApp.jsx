@@ -239,6 +239,13 @@ export default function RangeApp() {
     const ribbon = new AuditRibbon(world)
     const g = { engine, world, rig, crypto, stego, ribbon, colors, framedKey: null, stageShown: 'world' }
     engine.addSystem({ update: (dt) => rig.update(dt) })
+    // Fit view frames the city below the Simple-mode goal banner, not under it.
+    rig.insetProvider = () => {
+      const banner = document.querySelector('.rng-goal > div')
+      const stage = hostRef.current?.getBoundingClientRect()
+      if (!banner || !stage?.height) return 0
+      return Math.max(0, (banner.getBoundingClientRect().bottom + 12 - stage.top) / stage.height)
+    }
     engine.addSystem(world)
     engine.addSystem(crypto)
     engine.addSystem(stego)

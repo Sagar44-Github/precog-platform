@@ -1,0 +1,309 @@
+{
+  "tag": "after",
+  "started": "2026-12-19T11:51:37.714Z",
+  "gpu": true,
+  "runs": [
+    {
+      "theme": "light",
+      "viewport": "1366x768",
+      "state": "idle",
+      "file": "after-light-1366x768-idle.png",
+      "background": [
+        232,
+        232,
+        232
+      ],
+      "nodes": 15,
+      "minNodeContrast": 5.48,
+      "medianNodeContrast": 7.04,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 1,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.004,
+        "minContrast": 6.3
+      },
+      "fps": 59.5,
+      "drawCalls": 71,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "light",
+      "viewport": "1366x768",
+      "state": "mid-attack",
+      "file": "after-light-1366x768-mid-attack.png",
+      "background": [
+        236,
+        236,
+        236
+      ],
+      "nodes": 15,
+      "minNodeContrast": 3.75,
+      "medianNodeContrast": 6.82,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 5,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.004,
+        "minContrast": 6.33
+      },
+      "fps": 54.1,
+      "drawCalls": 277,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "light",
+      "viewport": "1366x768",
+      "state": "shadowed",
+      "file": "after-light-1366x768-shadowed.png",
+      "background": [
+        236,
+        236,
+        236
+      ],
+      "nodes": 15,
+      "minNodeContrast": 3.78,
+      "medianNodeContrast": 6.85,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 7,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.004,
+        "minContrast": 6.33
+      },
+      "fps": 56.7,
+      "drawCalls": 285,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "light",
+      "viewport": "1920x1080",
+      "state": "idle",
+      "file": "after-light-1920x1080-idle.png",
+      "background": [
+        232,
+        232,
+        232
+      ],
+      "nodes": 15,
+      "minNodeContrast": 5.32,
+      "medianNodeContrast": 7.87,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 1,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.001,
+        "minContrast": 6.3
+      },
+      "fps": 56.3,
+      "drawCalls": 71,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "light",
+      "viewport": "1920x1080",
+      "state": "mid-attack",
+      "file": "after-light-1920x1080-mid-attack.png",
+      "background": [
+        236,
+        236,
+        236
+      ],
+      "nodes": 15,
+      "minNodeContrast": 5.5,
+      "medianNodeContrast": 8.44,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 5,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.001,
+        "minContrast": 6.33
+      },
+      "fps": 36.4,
+      "drawCalls": 277,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "light",
+      "viewport": "1920x1080",
+      "state": "shadowed",
+      "file": "after-light-1920x1080-shadowed.png",
+      "background": [
+        236,
+        236,
+        236
+      ],
+      "nodes": 15,
+      "minNodeContrast": 5.51,
+      "medianNodeContrast": 8.3,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 7,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.001,
+        "minContrast": 6.33
+      },
+      "fps": 38.7,
+      "drawCalls": 285,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "dark",
+      "viewport": "1366x768",
+      "state": "idle",
+      "file": "after-dark-1366x768-idle.png",
+      "background": [
+        0,
+        0,
+        0
+      ],
+      "nodes": 15,
+      "minNodeContrast": 7.54,
+      "medianNodeContrast": 11.49,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 1,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.004,
+        "minContrast": 8.07
+      },
+      "fps": 59.5,
+      "drawCalls": 74,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "dark",
+      "viewport": "1366x768",
+      "state": "mid-attack",
+      "file": "after-dark-1366x768-mid-attack.png",
+      "background": [
+        0,
+        0,
+        0
+      ],
+      "nodes": 15,
+      "minNodeContrast": 8.51,
+      "medianNodeContrast": 12.68,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 5,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.004,
+        "minContrast": 8.07
+      },
+      "fps": 58.1,
+      "drawCalls": 250,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "dark",
+      "viewport": "1366x768",
+      "state": "shadowed",
+      "file": "after-dark-1366x768-shadowed.png",
+      "background": [
+        0,
+        0,
+        0
+      ],
+      "nodes": 15,
+      "minNodeContrast": 8.7,
+      "medianNodeContrast": 11.71,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 7,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.004,
+        "minContrast": 8.07
+      },
+      "fps": 55.8,
+      "drawCalls": 258,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "dark",
+      "viewport": "1920x1080",
+      "state": "idle",
+      "file": "after-dark-1920x1080-idle.png",
+      "background": [
+        0,
+        0,
+        0
+      ],
+      "nodes": 15,
+      "minNodeContrast": 8.98,
+      "medianNodeContrast": 14.65,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 1,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.001,
+        "minContrast": 8.07
+      },
+      "fps": 49.7,
+      "drawCalls": 74,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "dark",
+      "viewport": "1920x1080",
+      "state": "mid-attack",
+      "file": "after-dark-1920x1080-mid-attack.png",
+      "background": [
+        0,
+        0,
+        0
+      ],
+      "nodes": 15,
+      "minNodeContrast": 10.01,
+      "medianNodeContrast": 14.78,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 5,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.001,
+        "minContrast": 8.07
+      },
+      "fps": 36,
+      "drawCalls": 250,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "theme": "dark",
+      "viewport": "1920x1080",
+      "state": "shadowed",
+      "file": "after-dark-1920x1080-shadowed.png",
+      "background": [
+        0,
+        0,
+        0
+      ],
+      "nodes": 15,
+      "minNodeContrast": 9.41,
+      "medianNodeContrast": 16.52,
+      "nodesBelow3": [],
+      "labels": {
+        "visible": 7,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.001,
+        "minContrast": 8.07
+      },
+      "fps": 46.8,
+      "drawCalls": 258,
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    }
+  ],
+  "consoleErrors": [],
+  "failures": []
+}

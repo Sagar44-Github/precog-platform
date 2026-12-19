@@ -41,8 +41,8 @@
 .rng-session-control .c-btn-icon .rng-glyph { display: block; margin: auto; }
 .rng-scores { display: inline-flex; gap: 6px; }
 .rng-score { padding: 3px 7px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface-sunken); color: var(--text-muted); font: 600 11px var(--font-mono); white-space: nowrap; }
-.rng-score.side-attacker { color: var(--state-compromised); border-color: color-mix(in srgb, var(--state-compromised) 45%, var(--border)); }
-.rng-score.side-defender { color: var(--state-contained); border-color: color-mix(in srgb, var(--state-contained) 45%, var(--border)); }
+.rng-score.side-attacker { color: color-mix(in srgb, var(--state-compromised) 72%, var(--text)); border-color: color-mix(in srgb, var(--state-compromised) 45%, var(--border)); }
+.rng-score.side-defender { color: color-mix(in srgb, var(--state-contained) 62%, var(--text)); border-color: color-mix(in srgb, var(--state-contained) 45%, var(--border)); }
 
 /* console view rail additions */
 .rng-rail { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -200,7 +200,9 @@
 .rng-event.tone-predicted .rng-glyph { color: var(--forecast-text); }
 .rng-event.tone-defended { border-left-color: var(--state-contained); border-left-style: double; border-left-width: 3px; }
 .rng-event.tone-defended .rng-glyph { color: var(--state-contained); }
-.rng-event.result-failure, .rng-event.result-miss { opacity: 0.7; }
+/* failed and missed moves read as quieter without opacity, which would drop the small text below 4.5:1 */
+.rng-event.result-failure, .rng-event.result-miss { border-style: dashed; background: transparent; }
+.rng-event.result-failure b, .rng-event.result-miss b { color: var(--text-muted); font-weight: 500; }
 .rng-event:hover { border-color: var(--border-strong); }
 .rng-event.is-active { border-color: var(--accent); }
 .rng-event-detail { left: 150px; bottom: 14px; width: min(460px, calc(100% - 380px)); padding: 12px 14px; font-size: 12px; z-index: 7; background: var(--surface-raised); }
@@ -539,7 +541,10 @@
 /* goal banner: replaces the heading in Simple mode */
 .rng-goal > div { max-width: min(560px, 100%); padding: 10px 14px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-m); background: var(--surface); pointer-events: auto; }
 .rng-app .rng-goal h1 { margin: 3px 0 4px; font-size: 18px; letter-spacing: -0.02em; }
-.rng-goal p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+/* the goal banner is the console's reading copy: 14px, the app's reading minimum. The shell sizes every p as
+   max(--text-sm, 1em) !important, so the size is set on the banner box and the paragraphs inherit it. */
+.rng-goal > div { font-size: 14px; }
+.rng-goal p { margin: 0; color: var(--text-muted); line-height: 1.45; }
 .rng-goal .rng-goal-next { margin-top: 6px; color: var(--text); }
 .rng-goal .rng-goal-next .rng-glyph { color: var(--accent); vertical-align: -1px; }
 
@@ -591,3 +596,5 @@
 .rng-top .rng-session-control .c-select-scenario { width: 128px; }
 .rng-rail .rng-select[aria-label='Camera mode'] { width: 104px; }
 .rng-rail .rng-ui-toggle button { padding: 0 9px; }
+/* text-safe versions of the state colours (WCAG 4.5:1 on the panels in both themes) */
+.rng-app .c-map-totals span:nth-child(3) b { color: color-mix(in srgb, var(--severity-medium) 62%, var(--text)); }

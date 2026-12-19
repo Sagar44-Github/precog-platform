@@ -70,20 +70,41 @@ export function clampTarget([x, z], bounds, margin = 10) {
 }
 
 /** Framing for the whole city: { position, target } arrays. Top-down when elevation is 90. */
-export function frameBounds(bounds, { fovDeg = 45, aspect = 1.6, elevationDeg = MAP_ELEVATION, azimuthDeg = MAP_AZIMUTH } = {}) {
+/**
+ * insetTop: the fraction of the view height covered by overlays at the top (the Simple-mode goal banner). The city
+ * is fitted into the free part below it and its centre moved to the middle of that part.
+ */
+export function frameBounds(bounds, { fovDeg = 45, aspect = 1.6, elevationDeg = MAP_ELEVATION, azimuthDeg = MAP_AZIMUTH, insetTop = 0 } = {}) {
   const { center } = bounds
+  const f = Math.max(0, Math.min(0.45, insetTop || 0))
+  const free = 1 - f
+  const fitFov = (2 * Math.atan(Math.tan(rad(fovDeg / 2)) * free) * 180) / Math.PI
+  const fitAspect = aspect / free
   const r = Math.max(bounds.radius || 12, 12)
   const width = Math.max(24, (bounds.maxX ?? center[0] + r) - (bounds.minX ?? center[0] - r))
   const depth = Math.max(24, (bounds.maxZ ?? center[2] + r) - (bounds.minZ ?? center[2] - r))
   const target = [center[0], 0, center[2]]
   if (elevationDeg >= 89.9) {
-    const halfV = rad(fovDeg / 2)
-    const halfH = Math.atan(Math.tan(halfV) * aspect)
+    const halfV = rad(fitFov / 2)
+    const halfH = Math.atan(Math.tan(halfV) * fitAspect)
     const h = Math.max((width / 2 + 6) / Math.tan(halfH), (depth / 2 + 6) / Math.tan(halfV), 24)
-    // A hair south of straight down, so the view keeps north at the top of the screen.
-    return { position: [center[0], h, center[2] + h * 1e-4], target }
+    // North of the centre by the inset, so the city sits in the free part; a hair south of straight down keeps
+    // north at the top of the screen.
+    target[2] -= f * h * Math.tan(rad(fovDeg / 2))
+    return { position: [target[0], h, target[2] + h * 1e-4], target }
   }
-  const d = fitDistance({ width, depth }, { fovDeg, aspect, elevationDeg }) * 1.04
-  const dir = viewDirection(elevationDeg, azimuthDeg)
-  return { position: [target[0] + dir[0] * d, dir[1] * d, target[2] + dir[2] * d], target }
+  // With an inset, the camera sits higher over the city by the inset's angle and still looks down at elevationDeg, so
+  // the view keeps its pitch while the city's centre drops by that angle into the free part of the screen.
+  const tiltDeg = f > 0 ? (Math.atan(f * Math.tan(rad(fovDeg / 2))) * 180) / Math.PI : 0
+  const seenFrom = Math.min(85, elevationDeg + tiltDeg)
+  const d = fitDistance({ width, depth }, { fovDeg: fitFov, aspect: fitAspect, elevationDeg: seenFrom }) * 1.04
+  const dir = viewDirection(seenFrom, azimuthDeg)
+  const position = [target[0] + dir[0] * d, dir[1] * d, target[2] + dir[2] * d]
+  if (f > 0) {
+    // The target is where the camera's line of sight, at elevationDeg below the horizon, meets the ground.
+    const reach = position[1] / Math.tan(rad(elevationDeg))
+    const g = Math.hypot(dir[0], dir[2]) || 1
+    return { position, target: [position[0] - (dir[0] / g) * reach, 0, position[2] - (dir[2] / g) * reach] }
+  }
+  return { position, target }
 }

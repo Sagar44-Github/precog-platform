@@ -148,13 +148,16 @@ async function cameraSection(page) {
     await settle(page, 1600)
     const reset = await cameraState(page)
     assert(reset.mode === 'map' && Math.abs(90 - reset.polar - 55) < 3, `reset tilt ${(90 - reset.polar).toFixed(1)}`)
-    const center = await page.evaluate(() => window.__precogRange.internals().world.layout.bounds.center)
-    assert(Math.hypot(reset.target[0] - center[0], reset.target[2] - center[2]) < 1, 'reset is not centred')
+    // Reset frames the whole city: the overview view, which aims below the Simple-mode goal banner when it is shown
+    // (engine/cameraMath.test.js covers that framing); without the banner it aims at the city centre.
+    const view = await page.evaluate(() => window.__precogRange.internals().rig.overview())
+    assert(Math.hypot(reset.target[0] - view.target[0], reset.target[2] - view.target[2]) < 1, 'reset does not frame the city')
     await page.keyboard.down('d'); await page.waitForTimeout(500); await page.keyboard.up('d')
     await page.getByRole('button', { name: 'Fit view' }).click()
     await settle(page, 1600)
     const fit = await cameraState(page)
-    assert(Math.hypot(fit.target[0] - center[0], fit.target[2] - center[2]) < 1, 'fit is not centred')
+    // D pans without turning, so Fit (which keeps the heading) lands on the same overview framing as Reset.
+    assert(Math.hypot(fit.target[0] - view.target[0], fit.target[2] - view.target[2]) < 1, 'fit does not frame the city')
   })
   await check('camera: double-click a host focuses it', async () => {
     const pt = await page.evaluate(() => window.__precogRange.screenPoint('host-a'))

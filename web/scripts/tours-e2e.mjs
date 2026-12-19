@@ -38,6 +38,16 @@ const counter = async (page) => {
 }
 const progress = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('precog.range.tours') || 'null'))
 const CONSOLE = `${base}/app/console?quality=low&autoquality=0`
+const repoRoot = resolve(webRoot, '..')
+
+/** axe-core, WCAG 2.1 A and AA, on the whole page as it is now. Returns violation ids with their node counts. */
+async function axe(page) {
+  if (!(await page.evaluate(() => Boolean(window.axe)))) await page.addScriptTag({ path: join(repoRoot, 'web', 'node_modules', 'axe-core', 'axe.min.js') })
+  return page.evaluate(async () => {
+    const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })
+    return r.violations.map((v) => `${v.id}(${v.impact}) x${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`)
+  })
+}
 
 async function openMenu(page) {
   await page.getByRole('button', { name: 'Help and tours' }).click()
@@ -121,7 +131,23 @@ async function run() {
         assert((await counter(page))?.[0] === 1, 'not at step 1')
         assert(await page.locator('.tour-spot').count() === 1, 'no spotlight')
         assert(/simulation/i.test(await pop(page).innerText()), 'step 1 does not say simulation')
+        const v = await axe(page)
+        assert(!v.length, `axe with the tour open: ${v.join(' ; ')}`)
         return runToEnd(page, theme, 'welcome')
+      })
+      await check(`${theme}: axe finds nothing in the Tours menu, Simple mode or Advanced mode`, async () => {
+        await page.waitForTimeout(800)
+        const simple = await axe(page)
+        await openMenu(page)
+        const menu = await axe(page)
+        await page.keyboard.press('Escape')
+        await page.getByRole('group', { name: 'Interface' }).getByRole('button', { name: 'Advanced' }).click()
+        await page.waitForTimeout(800)
+        const advanced = await axe(page)
+        await page.getByRole('group', { name: 'Interface' }).getByRole('button', { name: 'Simple' }).click()
+        const all = [...simple.map((x) => `simple: ${x}`), ...menu.map((x) => `menu: ${x}`), ...advanced.map((x) => `advanced: ${x}`)]
+        assert(!all.length, all.join(' ; '))
+        return 'WCAG 2.1 A/AA'
       })
       await check(`${theme}: after finishing, a reload does not start it again`, async () => {
         await page.reload({ waitUntil: 'domcontentloaded' })
