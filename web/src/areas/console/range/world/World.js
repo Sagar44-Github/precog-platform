@@ -1007,7 +1007,7 @@ export class World {
   _readObstacles(dom) {
     const base = dom.getBoundingClientRect()
     const app = dom.closest('.rng-app') || document
-    return [...app.querySelectorAll('.rng-tools, .rng-minimap-wrap, .rng-map-heading > div:first-child, .c-map-totals, .rng-summary')]
+    return [...app.querySelectorAll('.rng-tools, .rng-corner, .rng-hint, .rng-map-heading > div:first-child, .c-map-totals, .rng-summary')]
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 0 && r.height > 0)
       .map((r) => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }))

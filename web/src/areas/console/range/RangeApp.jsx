@@ -6,7 +6,7 @@ import { api, ApiError, NetworkError } from '../../../shared/api.js'
 import { useAuth } from '../../../shared/AuthContext.jsx'
 import { useTheme } from '../../../shared/theme-context.jsx'
 import { Engine, webglSupport } from './engine/Engine.js'
-import { CameraRig } from './engine/cameraRig.js'
+import { CameraRig, CONTROL_MODES } from './engine/cameraRig.js'
 import { insideBox, Picker } from './engine/picking.js'
 import { readPalette } from './engine/palette.js'
 import { initialQuality, QUALITY_ORDER } from './engine/quality.js'
@@ -18,7 +18,7 @@ import CryptoPanel from './labs/CryptoPanel.jsx'
 import StegoPanel from './labs/StegoPanel.jsx'
 import { ACTIONS_BY_ID, ATTACKER_ACTIONS, checkAction, DEFENDER_ACTIONS } from './logic/actions.js'
 import { GUIDE_STEPS, guideProgress } from './logic/guide.js'
-import { ConfirmDialog, EventDetail, HelpDialog, Minimap, RadialMenu, SessionDialog, Timeline, Toasts, ToolPalette, TopBar, ViewRail } from './hud/chrome.jsx'
+import { ConfirmDialog, EventDetail, HelpDialog, Minimap, RadialMenu, SessionDialog, Timeline, Toasts, ToolPalette, TopBar, ViewRail, CameraControls, CameraHint } from './hud/chrome.jsx'
 import { ForecastPanel, GraphicsPanel, HostPanel, ResultsPanel } from './hud/panels.jsx'
 import LiteMap from './hud/LiteMap.jsx'
 import { Glyph } from './hud/bits.jsx'
@@ -88,7 +88,8 @@ export default function RangeApp() {
   const [tab, setTab] = useState('host')
   const [inspector, setInspector] = useState(true)
   const [stage, setStage] = useState('world')
-  const [camera, setCamera] = useState('orbit')
+  const [camera, setCamera] = useState('map')
+  const [hintOpen, setHintOpen] = useState(() => readStored('hint-camera') !== 'done')
   const [hud, setHud] = useState({ fps: 0, cam: null })
   const [running, setRunning] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -228,7 +229,7 @@ export default function RangeApp() {
       onBox: (box) => handlers.current.box?.(box),
       onContext: (item, event) => handlers.current.context?.(item, event),
       onDouble: (item) => handlers.current.double?.(item),
-      setNavigation: (on) => { rig.controls.enabled = on && rig.mode === 'orbit' },
+      setNavigation: (on) => { rig.controls.enabled = on && CONTROL_MODES.has(rig.mode) },
       near: () => (live.current.stage === 'world' ? world.screenPoints() : []),
     })
     g.refreshTargets = () => g.picker.setTargets([...world.pickTargets(), ribbon.beads])
@@ -377,7 +378,8 @@ export default function RangeApp() {
     g.stego.show(stage === 'stego')
     if (g.stageShown === stage) return
     g.stageShown = stage
-    g.rig.setMode('orbit')
+    // The network opens in the Map camera; the labs orbit their bench.
+    g.rig.setMode(stage === 'world' ? 'map' : 'orbit', { keepView: true })
     if (stage === 'crypto') {
       const o = CRYPTO_ORIGIN
       g.rig.flyTo([o[0] + 1, o[1] + 16, o[2] + 40], [o[0], o[1] + 2.5, o[2]], { duration: 1.8 })
@@ -657,12 +659,14 @@ export default function RangeApp() {
         return
       }
       switch (e.key.toLowerCase()) {
+        case 'm': setCameraMode('map'); break
         case 'o': setCameraMode('orbit'); break
+        case 'home': gfx.current?.rig.fit(); break
         case 'v': setCameraMode('fly'); break
         case 'g': setCameraMode('follow'); break
         case 't': setCameraMode('tactical'); break
         case 'k': setCameraMode('tour'); break
-        case 'f': if (L.selection?.id && (L.selection.kind === 'host' || L.selection.kind === 'infra')) focusOn(L.selection.id); break
+        case 'f': if (L.selection?.id && (L.selection.kind === 'host' || L.selection.kind === 'infra')) focusOn(L.selection.id); else gfx.current?.rig.fit(); break
         case 'p': screenshot(); break
         case 'l': toggleLite(); break
         case ' ':
@@ -779,7 +783,13 @@ export default function RangeApp() {
         </div>
         {stage === 'world' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} /> : null}
         {session && network && stage === 'world' ? <p className="c-summary rng-summary">{sceneSummary(session, network)}</p> : null}
-        {!lite && g?.world?.layout && stage === 'world' ? <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 30)} open={mapOpen} onToggle={() => setMapOpen((v) => { writeStored('minimap', v ? 'closed' : 'open'); return !v })} /> : null}
+        {!lite && g?.world?.layout && stage === 'world' ? (
+          <div className="rng-corner">
+            <CameraControls onZoom={(f) => g.rig.zoom(f)} onFit={() => g.rig.fit()} onTop={() => setCameraMode(camera === 'tactical' ? 'map' : 'tactical')} onReset={() => g.rig.reset()} top={camera === 'tactical'} />
+            <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 30)} open={mapOpen} onToggle={() => setMapOpen((v) => { writeStored('minimap', v ? 'closed' : 'open'); return !v })} />
+          </div>
+        ) : null}
+        {!lite && stage === 'world' && camera === 'map' && hintOpen ? <CameraHint onClose={() => { writeStored('hint-camera', 'done'); setHintOpen(false) }} /> : null}
         <EventDetail event={pickedEvent} network={network} onClose={() => setPicked(null)} />
         {guideOpen ? (
           <section className="rng-guide" aria-label="Guided demo">

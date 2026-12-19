@@ -99,12 +99,10 @@ export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality,
       ))}
       <span className="rng-rail-fill" />
       {!lite ? (
-        <div className="rng-rail-group" role="group" aria-label="Camera mode">
+        <label className="rng-rail-group rng-quality" title={CAMERA_MODES.find((m) => m.id === camera)?.text}>
           <span className="c-rail-caption">CAMERA</span>
-          {CAMERA_MODES.map((m) => (
-            <button key={m.id} type="button" className="c-rail-btn rng-rail-compact" aria-pressed={camera === m.id} title={`${m.label} (${m.key}) — ${m.text}`} onClick={() => onCamera(m.id)}>{m.short}</button>
-          ))}
-        </div>
+          <select className="rng-select" aria-label="Camera mode" value={camera} onChange={(e) => onCamera(e.target.value)}>{CAMERA_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+        </label>
       ) : null}
       {!lite ? (
         <label className="rng-rail-group rng-quality" title="Rendering quality">
@@ -258,6 +256,35 @@ export function Minimap({ layout, session, camera, onJump, tickKey, open = true,
       </button>
       {open ? <canvas ref={ref} className="rng-minimap" width={120} height={120} aria-label="Minimap: click to fly the camera there" /> : null}
     </div>
+  )
+}
+
+/** Map camera buttons, beside the minimap: zoom, fit, top-down, reset. */
+export function CameraControls({ onZoom, onFit, onTop, onReset, top }) {
+  return (
+    <div className="rng-camctl" role="group" aria-label="Camera controls">
+      <button type="button" onClick={() => onZoom(0.7)} aria-label="Zoom in" title="Zoom in (+)"><Glyph name="plus" size={14} /></button>
+      <button type="button" onClick={() => onZoom(1.45)} aria-label="Zoom out" title="Zoom out (-)"><Glyph name="minus" size={14} /></button>
+      <button type="button" onClick={onFit} aria-label="Fit view" title="Fit view: every district on screen (F or Home)"><Glyph name="fit" size={14} /></button>
+      <button type="button" onClick={onTop} aria-label="Top-down" aria-pressed={Boolean(top)} title="Top-down: look straight down (T)"><Glyph name="topdown" size={14} /></button>
+      <button type="button" onClick={onReset} aria-label="Reset camera" title="Reset camera: back to the default map view"><Glyph name="reset" size={14} /></button>
+    </div>
+  )
+}
+
+/** First-visit note on moving around the map. Dismissed once, remembered. */
+export function CameraHint({ onClose }) {
+  return (
+    <aside className="rng-hint" aria-label="Map controls">
+      <b>Moving around the map</b>
+      <ul>
+        <li><kbd>Drag</kbd> moves the map. <kbd>Wheel</kbd> zooms where you point.</li>
+        <li><kbd>Right-drag</kbd> or <kbd>Alt</kbd>+drag rotates. <kbd>Q</kbd> <kbd>E</kbd> too.</li>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows move. <kbd>F</kbd> fits everything.</li>
+        <li>Double-click a host to focus it.</li>
+      </ul>
+      <button type="button" className="c-btn" onClick={onClose}>Got it</button>
+    </aside>
   )
 }
 

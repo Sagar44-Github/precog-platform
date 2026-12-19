@@ -89,6 +89,7 @@ export class Picker {
   }
 
   _down(event) {
+    if (event.button === 2) { this.rightDown = { x: event.clientX, y: event.clientY }; return }
     if (event.button !== 0) return
     const p = this._ndc(event)
     this.down = { ...p, shift: event.shiftKey, t: performance.now() }
@@ -114,6 +115,10 @@ export class Picker {
 
   _context(event) {
     event.preventDefault()
+    // Right-drag rotates the Map camera; only a right-click without movement opens the action ring.
+    const r = this.rightDown
+    this.rightDown = null
+    if (r && Math.hypot(event.clientX - r.x, event.clientY - r.y) > 5) return
     this.onContext?.(this.pickAt(event), event)
   }
 

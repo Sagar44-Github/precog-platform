@@ -1,16 +1,23 @@
 // Camera modes with smooth transitions. Orientation blends with quaternion slerp (no gimbal flips),
-// position with eased interpolation. Modes: orbit, fly, follow (attacker), tactical (top-down), tour (cinematic).
+// position with eased interpolation. Modes: map (default: drag pans the ground), orbit, fly, follow (attacker),
+// tactical (true top-down), tour (cinematic). Pure maths lives in cameraMath.js.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { createPath, easeInOutCubic } from './curves.js'
+import { clampTarget, dollyOffset, frameBounds, groundPan, MAP_AZIMUTH, MAP_ELEVATION, MAP_MAX_POLAR, MAP_MIN_POLAR, rotateOffset, viewDirection, yawOf } from './cameraMath.js'
 
 export const CAMERA_MODES = [
+  { id: 'map', label: 'Map', short: 'Map', key: 'M', text: 'Drag to move the map, wheel to zoom where you point, right-drag or Alt+drag to rotate. WASD or arrows move, Q/E rotate, +/- zoom, F fits.' },
   { id: 'orbit', label: 'Orbit', short: 'Orbit', key: 'O', text: 'Drag to orbit, right-drag to pan, wheel to zoom.' },
   { id: 'fly', label: 'Fly-through', short: 'Fly', key: 'V', text: 'WASD to move, Q/E down/up, drag to look, Shift for speed.' },
   { id: 'follow', label: 'Follow attacker', short: 'Follow', key: 'G', text: 'The camera chases the attacker\u2019s current position.' },
-  { id: 'tactical', label: 'Tactical', short: 'Tactical', key: 'T', text: 'Top-down map view of every district.' },
+  { id: 'tactical', label: 'Top-down', short: 'Top-down', key: 'T', text: 'Straight down on every district. Drag to move, wheel to zoom.' },
   { id: 'tour', label: 'Cinematic tour', short: 'Tour', key: 'K', text: 'A flight path around the city on a Catmull-Rom curve.' },
 ]
+
+/** Modes driven by OrbitControls (mouse, touch, wheel); the others drive the camera themselves. */
+export const CONTROL_MODES = new Set(['map', 'orbit', 'tactical'])
+const MAP_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'])
 
 export class CameraRig {
   constructor(engine, { reducedMotion = false } = {}) {
@@ -18,7 +25,7 @@ export class CameraRig {
     this.camera = engine.camera
     this.dom = engine.renderer.domElement
     this.reducedMotion = reducedMotion
-    this.mode = 'orbit'
+    this.mode = 'map'
     this.bounds = { center: [0, 0, 0], radius: 40, minX: -40, maxX: 40, minZ: -40, maxZ: 40 }
     this.transition = null
     this.followTarget = null
@@ -32,7 +39,32 @@ export class CameraRig {
     this.controls.minDistance = 4
     this.controls.maxDistance = 420
     this.controls.screenSpacePanning = false
-    this._onKeyDown = (e) => { if (this.mode === 'fly' && !isTyping(e)) this.keys.add(e.code) }
+    this._configure('map')
+    this._onKeyDown = (e) => {
+      if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (this.mode === 'fly') this.keys.add(e.code)
+      else if ((this.mode === 'map' || this.mode === 'tactical') && MAP_KEYS.has(e.code) && !e.shiftKey) {
+        this.keys.add(e.code)
+        if (e.code.startsWith('Arrow')) e.preventDefault()
+      }
+    }
+    // Alt+left-drag rotates in Map mode: swap the left button before OrbitControls sees the press.
+    this._onAltDown = (e) => {
+      if (e.target !== this.dom || this.mode !== 'map') return
+      this.controls.mouseButtons.LEFT = e.altKey ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN
+    }
+    // Trackpad two-finger swipe (horizontal component, no pinch) pans instead of zooming.
+    this._onWheel = (e) => {
+      if (e.target !== this.dom || (this.mode !== 'map' && this.mode !== 'tactical') || e.ctrlKey || e.deltaMode !== 0) return
+      if (Math.abs(e.deltaX) < 1 || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 0.5) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      const t = this.controls.target
+      const offset = this.camera.position.clone().sub(t).toArray()
+      const scale = Math.hypot(...offset) * 0.0016
+      const [dx, dz] = groundPan(yawOf(offset), e.deltaX * scale, -e.deltaY * scale, 1)
+      this.pan(dx, dz)
+    }
     this._onKeyUp = (e) => this.keys.delete(e.code)
     this._onDown = (e) => { if (this.mode === 'fly' && e.button === 0) { this.look.dragging = true; this.look.x = e.clientX; this.look.y = e.clientY } }
     this._onMove = (e) => {
@@ -45,9 +77,76 @@ export class CameraRig {
     this._onUp = () => { this.look.dragging = false }
     window.addEventListener('keydown', this._onKeyDown)
     window.addEventListener('keyup', this._onKeyUp)
+    window.addEventListener('blur', this._onBlur = () => this.keys.clear())
+    window.addEventListener('pointerdown', this._onAltDown, true)
+    window.addEventListener('wheel', this._onWheel, { capture: true, passive: false })
     this.dom.addEventListener('pointerdown', this._onDown)
     window.addEventListener('pointermove', this._onMove)
     window.addEventListener('pointerup', this._onUp)
+  }
+
+  /** Mouse, touch and limits per mode. Map: left pans the ground, right rotates, wheel zooms toward the cursor. */
+  _configure(mode) {
+    const c = this.controls
+    if (mode === 'map' || mode === 'tactical') {
+      c.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
+      c.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }
+      c.screenSpacePanning = false
+      c.zoomToCursor = true
+      c.enableRotate = mode === 'map'
+      c.minPolarAngle = mode === 'tactical' ? 0 : THREE.MathUtils.degToRad(MAP_MIN_POLAR)
+      c.maxPolarAngle = mode === 'tactical' ? 0 : THREE.MathUtils.degToRad(MAP_MAX_POLAR)
+      c.dampingFactor = 0.12
+      c.minDistance = 6
+    } else {
+      c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+      c.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }
+      c.zoomToCursor = false
+      c.enableRotate = true
+      c.minPolarAngle = 0
+      c.maxPolarAngle = Math.PI * 0.49
+      c.dampingFactor = 0.08
+      c.minDistance = 4
+    }
+  }
+
+  /** Moves camera and look-at point together across the ground. */
+  pan(dx, dz) {
+    this.controls.target.x += dx
+    this.controls.target.z += dz
+    this.camera.position.x += dx
+    this.camera.position.z += dz
+    this._clamp()
+  }
+
+  _clamp() {
+    const t = this.controls.target
+    const [x, z] = clampTarget([t.x, t.z], this.bounds, Math.max(10, (this.bounds.radius || 30) * 0.3))
+    if (x !== t.x || z !== t.z) this.pan(x - t.x, z - t.z)
+  }
+
+  /** Zoom in (factor < 1) or out (factor > 1) toward the look-at point. */
+  zoom(factor, { instant = false } = {}) {
+    const t = this.controls.target
+    const offset = dollyOffset(this.camera.position.clone().sub(t).toArray(), factor, this.controls.minDistance, this.controls.maxDistance)
+    const position = [t.x + offset[0], t.y + offset[1], t.z + offset[2]]
+    this.flyTo(position, t.toArray(), { duration: 0.35, instant })
+  }
+
+  /** Frames every district. Keeps the current rotation in Map mode; straight down in Top-down. */
+  fit({ instant = false, reset = false } = {}) {
+    if (this.mode !== 'map' && this.mode !== 'tactical') this.setMode('map', { instant: true, keepView: true })
+    const offset = this.camera.position.clone().sub(this.controls.target).toArray()
+    const azimuth = reset ? MAP_AZIMUTH : (yawOf(offset) * 180) / Math.PI
+    const view = frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: this.mode === 'tactical' ? 90 : MAP_ELEVATION, azimuthDeg: azimuth })
+    this.flyTo(view.position, view.target, { instant, duration: 0.9 })
+    return view
+  }
+
+  /** Back to the default Map view of the whole city. */
+  reset({ instant = false } = {}) {
+    this.setMode('map', { instant: true, keepView: true })
+    return this.fit({ instant, reset: true })
   }
 
   setBounds(bounds) {
@@ -56,35 +155,20 @@ export class CameraRig {
     this.controls.maxDistance = Math.max(120, bounds.radius * 4)
   }
 
-  /**
-   * Standard framing for the whole city: the camera looks down at about 34° and backs off until the city's
-   * width fits the horizontal field of view of the free screen area (between the HUD panels) and its
-   * foreshortened depth fits the vertical one.
-   */
+  /** Standard framing for the whole city at the Map tilt, fitted to the free screen area between the HUD panels. */
   overview() {
-    const { center, radius } = this.bounds
-    const r = Math.max(radius, 12)
-    const width = Math.max(24, (this.bounds.maxX ?? center[0] + r) - (this.bounds.minX ?? center[0] - r))
-    const depth = Math.max(24, (this.bounds.maxZ ?? center[2] + r) - (this.bounds.minZ ?? center[2] - r))
-    const dir = new THREE.Vector3(0.38, 0.72, 0.98).normalize()
-    const elevation = Math.asin(dir.y)
-    const halfV = THREE.MathUtils.degToRad(this.camera.fov / 2)
-    const aspect = this.engine.freeAspect?.() || this.camera.aspect || 1.6
-    const halfH = Math.atan(Math.tan(halfV) * aspect)
-    const fitWidth = (width / 2 + 10) / Math.tan(halfH)
-    const fitDepth = ((depth / 2) * Math.sin(elevation) + 6) / Math.tan(halfV)
-    const d = Math.max(fitWidth, fitDepth, 26) * 1.06
-    const target = new THREE.Vector3(center[0], 0, center[2])
-    const position = target.clone().addScaledVector(dir, d)
-    return { position: position.toArray(), target: target.toArray() }
+    return frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: MAP_ELEVATION, azimuthDeg: MAP_AZIMUTH })
   }
 
-  setMode(mode, { instant = false } = {}) {
+  setMode(mode, { instant = false, keepView = false } = {}) {
     if (!CAMERA_MODES.some((m) => m.id === mode)) return
     const previous = this.mode
     this.mode = mode
-    this.controls.enabled = mode === 'orbit'
-    if (mode === 'orbit' && previous !== 'orbit') {
+    this.keys.clear()
+    this._configure(mode)
+    this.controls.mouseButtons.LEFT = mode === 'orbit' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN
+    this.controls.enabled = CONTROL_MODES.has(mode)
+    if (CONTROL_MODES.has(mode) && !CONTROL_MODES.has(previous)) {
       const dir = new THREE.Vector3()
       this.camera.getWorldDirection(dir)
       const target = this.camera.position.clone().add(dir.multiplyScalar(30))
@@ -96,10 +180,16 @@ export class CameraRig {
       this.look.yaw = e.y
       this.look.pitch = e.x
     }
-    if (mode === 'tactical') {
-      const { center, radius } = this.bounds
-      const h = Math.max(radius * 2.1, 40)
-      this.flyTo([center[0], h, center[2] + h * 0.03], [center[0], 0, center[2]], { instant })
+    if (mode === 'tactical' && !keepView) {
+      const view = frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: 90 })
+      this.flyTo(view.position, view.target, { instant })
+    }
+    if (mode === 'map' && previous === 'tactical' && !keepView) {
+      // Tilt back up to the Map angle around the same point and distance.
+      const t = this.controls.target
+      const d = this.camera.position.distanceTo(t)
+      const dir = viewDirection(MAP_ELEVATION, MAP_AZIMUTH)
+      this.flyTo([t.x + dir[0] * d, dir[1] * d, t.z + dir[2] * d], t.toArray(), { instant })
     }
     if (mode === 'tour') this.tourT = 0
     this.engine.emit('cameramode', mode)
@@ -123,6 +213,13 @@ export class CameraRig {
 
   focus(point, distance = 14) {
     const p = new THREE.Vector3(...point)
+    if (this.mode === 'map' || this.mode === 'tactical') {
+      // Keep the current tilt and rotation; just move in.
+      const dir = this.camera.position.clone().sub(this.controls.target).normalize()
+      if (this.mode === 'tactical') dir.set(0, 1, 1e-4).normalize()
+      this.flyTo(p.clone().addScaledVector(dir, distance).toArray(), point)
+      return
+    }
     const dir = this.camera.position.clone().sub(p).setY(0)
     if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1)
     dir.normalize().multiplyScalar(distance)
@@ -161,8 +258,10 @@ export class CameraRig {
       }
       return
     }
-    if (this.mode === 'orbit') {
+    if (CONTROL_MODES.has(this.mode)) {
+      if ((this.mode === 'map' || this.mode === 'tactical') && this.keys.size) this._keyboard(dt)
       this.controls.update()
+      this._clamp()
     } else if (this.mode === 'fly') {
       const speed = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 40 : 14) * dt
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch, this.look.yaw, 0, 'YXZ'))
@@ -192,8 +291,30 @@ export class CameraRig {
     }
   }
 
+  /** WASD / arrows pan along the view, Q/E rotate, +/- zoom; speed scales with distance. */
+  _keyboard(dt) {
+    const k = this.keys
+    const t = this.controls.target
+    let offset = this.camera.position.clone().sub(t).toArray()
+    const dist = Math.hypot(...offset)
+    const right = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0)
+    const forward = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0)
+    if (right || forward) {
+      const [dx, dz] = groundPan(yawOf(offset), right, forward, dist * 0.8 * dt)
+      this.pan(dx, dz)
+    }
+    const spin = this.mode === 'map' ? (k.has('KeyQ') ? 1 : 0) - (k.has('KeyE') ? 1 : 0) : 0
+    const zoom = (k.has('Equal') || k.has('NumpadAdd') ? -1 : 0) + (k.has('Minus') || k.has('NumpadSubtract') ? 1 : 0)
+    if (spin) offset = rotateOffset(offset, spin * 1.4 * dt)
+    if (zoom) offset = dollyOffset(offset, 1 + zoom * 1.6 * dt, this.controls.minDistance, this.controls.maxDistance)
+    if (spin || zoom) this.camera.position.set(t.x + offset[0], t.y + offset[1], t.z + offset[2])
+  }
+
   dispose() {
     this.controls.dispose()
+    window.removeEventListener('blur', this._onBlur)
+    window.removeEventListener('pointerdown', this._onAltDown, true)
+    window.removeEventListener('wheel', this._onWheel, { capture: true })
     window.removeEventListener('keydown', this._onKeyDown)
     window.removeEventListener('keyup', this._onKeyUp)
     this.dom.removeEventListener('pointerdown', this._onDown)

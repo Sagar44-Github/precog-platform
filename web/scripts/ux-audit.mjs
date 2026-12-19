@@ -195,7 +195,7 @@ async function main() {
     for (const theme of THEMES) {
       for (const viewport of VIEWPORTS) {
         const context = await browser.newContext({ viewport, serviceWorkers: 'block' })
-        await context.addInitScript((t) => { try { localStorage.setItem('precog-color-theme', t) } catch { /* ignore */ } }, theme)
+        await context.addInitScript((t) => { try { localStorage.setItem('precog-color-theme', t); localStorage.setItem('precog.range.hint-camera', 'done'); localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'] })) } catch { /* ignore */ } }, theme)
         const page = await context.newPage()
         page.on('console', (m) => { if (m.type() === 'error') report.consoleErrors.push(`${theme} ${viewport.width}: ${m.text().slice(0, 200)}`) })
         page.on('pageerror', (e) => report.consoleErrors.push(`${theme} ${viewport.width} pageerror: ${String(e.message).slice(0, 200)}`))

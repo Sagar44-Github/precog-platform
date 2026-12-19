@@ -211,7 +211,18 @@
 .rng-event-detail.tone-predicted { border-left: 2px dashed var(--forecast); }
 
 /* ---------- minimap: 120 x 120 in the corner, collapsible ---------- */
-.rng-minimap-wrap { position: absolute; right: 12px; bottom: 12px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.rng-corner { position: absolute; right: 12px; bottom: 12px; z-index: 5; display: flex; align-items: flex-end; gap: 8px; }
+.rng-minimap-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+/* Map camera buttons */
+.rng-camctl { display: flex; flex-direction: column; gap: 3px; }
+.rng-camctl button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--text); cursor: pointer; }
+.rng-camctl button:hover, .rng-camctl button:focus-visible { border-color: var(--text-muted); }
+.rng-camctl button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+/* First-visit camera hint */
+.rng-hint { position: absolute; right: 12px; top: 84px; z-index: 6; width: 268px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface); color: var(--text); font-size: 12px; box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 12%, transparent); }
+.rng-hint b { display: block; margin-bottom: 4px; font-size: 13px; }
+.rng-hint ul { margin: 0 0 8px; padding-left: 16px; color: var(--text-muted); line-height: 1.5; }
+.rng-hint kbd { padding: 0 4px; border: 1px solid var(--border); border-radius: 3px; background: var(--surface-sunken); color: var(--text); font: 10px var(--font-mono); }
 .rng-minimap { display: block; width: 120px; height: 120px; padding: 0; cursor: crosshair; border: 1px solid var(--border); border-radius: var(--radius-m); background: var(--surface-sunken); }
 .rng-minimap-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--text-muted); font: 500 11px var(--font-ui); cursor: pointer; }
 .rng-minimap-toggle:hover, .rng-minimap-toggle:focus-visible { color: var(--text); border-color: var(--border-strong, var(--text-muted)); }
@@ -475,7 +486,7 @@
   .c-app.rng-app { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto; }
   .rng-centre.c-centre { height: clamp(500px, 62vh, 680px); }
   .rng-inspector.c-right { max-height: none; min-height: 320px; border-top: 1px solid var(--border); }
-  .rng-minimap-wrap { display: none; }
+  .rng-corner { display: none; }
   .rng-help-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 620px) {
