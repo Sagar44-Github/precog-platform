@@ -530,6 +530,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
    did. The scene keeps the console's palette: black ground, neutral greys, the accent blue for links. The 3D engine
    reads every colour below through getComputedStyle; scene code holds no colour literals. */
 :root {
+  /* Chart series, in this order and never reused for a meaning. Checked for colour-blind separation on both surfaces;
+     in light mode slots 2 to 5 are under 3:1, so charts also carry a legend and a table. */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
   --range-happened: var(--state-compromised);
   --range-predicted: var(--forecast);
   --range-defended: var(--state-contained);
@@ -573,6 +580,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 :root[data-theme="light"] {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
   --range-encrypted: hsl(40 86% 40%);
   --range-sky-top: hsl(0 0% 88%);
   --range-sky-horizon: hsl(0 0% 98%);

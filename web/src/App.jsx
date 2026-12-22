@@ -30,6 +30,7 @@ const DatasetsPage = lazy(() => import('./areas/datasets/index.jsx'))
 const DatasetDetailPage = lazy(() => import('./areas/datasets/index.jsx').then((module) => ({ default: module.DatasetDetailPage })))
 const DatasetComparePage = lazy(() => import('./areas/datasets/index.jsx').then((module) => ({ default: module.DatasetComparePage })))
 const DatasetUploadPage = lazy(() => import('./areas/datasets/upload.jsx'))
+const CryptoLabPage = lazy(() => import('./areas/labs/crypto/CryptoPage.jsx'))
 const MobileApp = lazy(() => import('./areas/mobile/index.jsx'))
 import { UiPreferencesProvider } from './shared/ui-preferences.jsx'
 
@@ -76,6 +77,7 @@ export default function App() {
         <Route path="/mobile/*" element={<RequireAuth><Suspense fallback={<LoadingState />}><MobileApp /></Suspense></RequireAuth>} />
         <Route path="/console-classic/*" element={<WorkspacePage><ConsoleApp /></WorkspacePage>} />
         <Route path="/console" element={<WorkspacePage><RangeApp /></WorkspacePage>} />
+        <Route path="/console/crypto/:section?" element={<WorkspacePage><CryptoLabPage /></WorkspacePage>} />
         <Route path="/console/*" element={<Navigate to="/console" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

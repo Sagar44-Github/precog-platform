@@ -40,8 +40,14 @@ RUN_ID = re.compile(r"^RUN-[0-9]{6}$")
 MAX_WRITE_BYTES = 32768
 # Lab endpoints with their own body limits (the range import carries a whole session log; stego takes a PNG upload).
 LARGE_JSON_LIMITS = {"precog_addons.range_import": 1024 * 1024}
-LAB_MULTIPART_ENDPOINTS = {"precog_addons.lab_stego_embed_upload", "precog_addons.lab_stego_extract_upload"}
-LAB_UPLOAD_MAX_BYTES = 640 * 1024
+# Lab endpoints that take a file, and the largest request each accepts.
+LAB_UPLOAD_LIMITS = {
+    "precog_addons.lab_stego_embed_upload": 640 * 1024,
+    "precog_addons.lab_stego_extract_upload": 640 * 1024,
+    "precog_addons.lab_crypto_compare_upload": 13 * 1024 * 1024,
+    "precog_addons.lab_crypto_file_lock": 257 * 1024 * 1024,
+    "precog_addons.lab_crypto_file_unlock": 258 * 1024 * 1024,
+}
 
 
 def _ctx():
@@ -106,15 +112,17 @@ def _protect_cookie_writes():
     if not current_user.is_authenticated:
         return None  # protected views return the existing JSON 401 response
     is_upload_preview = request.endpoint == "precog_addons.workspace_upload_preview"
-    is_lab_upload = request.endpoint in LAB_MULTIPART_ENDPOINTS
+    lab_upload_limit = LAB_UPLOAD_LIMITS.get(request.endpoint)
+    is_lab_upload = lab_upload_limit is not None
     if (is_upload_preview or is_lab_upload) and request.mimetype != "multipart/form-data":
         raise ApiError("multipart_required", "Upload the file using multipart/form-data.", 415)
     if not (is_upload_preview or is_lab_upload) and not request.is_json:
         raise ApiError("json_required", "Send writes as application/json.", 415)
     if is_upload_preview and request.content_length is not None and request.content_length > current_app.extensions.get("precog_upload_max_bytes", 0) + 256 * 1024:
         raise ApiError("request_too_large", "Upload exceeds the configured file-size limit.", 413)
-    if is_lab_upload and request.content_length is not None and request.content_length > LAB_UPLOAD_MAX_BYTES:
-        raise ApiError("request_too_large", "Lab uploads are limited to 640 KB.", 413)
+    if is_lab_upload and request.content_length is not None and request.content_length > lab_upload_limit:
+        shown = "%d MB" % (lab_upload_limit >> 20) if lab_upload_limit >= 1 << 20 else "%d KB" % (lab_upload_limit >> 10)
+        raise ApiError("request_too_large", "Uploads to this lab are limited to %s." % shown, 413)
     json_limit = LARGE_JSON_LIMITS.get(request.endpoint, MAX_WRITE_BYTES)
     if not (is_upload_preview or is_lab_upload) and request.content_length is not None and request.content_length > json_limit:
         raise ApiError("request_too_large", "The JSON request is larger than %d KB." % (json_limit // 1024), 413)
@@ -2098,6 +2106,7 @@ def replay_scenario_save():
     return jsonify(scenario), 201
 
 from .lab import routes as _lab_routes  # noqa: E402,F401  (registers the lab, range and results routes on bp)
+from .lab import workshop_routes as _workshop_routes  # noqa: E402,F401  (the full-page Crypto Lab and Stego Lab)
 from .lab import lab_status as _lab_status  # noqa: E402
 
 

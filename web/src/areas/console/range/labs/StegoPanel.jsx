@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, ApiError } from '../../../../shared/api.js'
 import { ChartCanvas, download, fmt, Glyph, Tex } from '../hud/bits.jsx'
 import { sweepCsv } from '../logic/exporters.js'
-import { LiveChannelCard } from './LiveChannel.jsx'
+import { LiveChannelCard } from '../../../labs/crypto/LiveChannel.jsx'
 
 export default function StegoPanel({ stage, onToast, active, onEmbed, command }) {
   const [cover, setCover] = useState('city')

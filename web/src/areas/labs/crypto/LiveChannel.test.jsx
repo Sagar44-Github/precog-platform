@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { latestTap, LiveChannelCard, tapRows } from './LiveChannel.jsx'
-import { NOT_RECORDED } from '../../ChannelInspector.jsx'
+import { NOT_RECORDED } from '../../console/ChannelInspector.jsx'
 
 const opened = { event_id: 'ch-000001', session_id: 'ses-1', kind: 'opened', route: 'real', cipher_suite: 'X25519-HKDF-SHA256-AES-256-GCM', key_fingerprint: '0123456789abcdef' }
 const command = { event_id: 'ch-000002', session_id: 'ses-1', kind: 'command', route: 'real', nonce_hex: '000000010000000000000001', aad: 'ses-1|attacker_to_target|1', cipher_preview: 'ab'.repeat(24), ciphertext_length: 52, ciphertext_len: 52, cipher_suite: 'X25519-HKDF-SHA256-AES-256-GCM' }

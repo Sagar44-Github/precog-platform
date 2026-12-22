@@ -5,7 +5,8 @@ scans, attacks or enforcement. Every response carries `"simulation": true`.
 
 All routes are under `/api/x`, need a logged-in session, and follow the usual add-on rules:
 writes need the `X-Precog-Request: 1` header and a JSON body of at most 32 KB. The exceptions are
-`/range/import` (1 MB JSON) and the two stego upload routes (multipart, PNG up to 512 KB and 256×256 px).
+`/range/import` (1 MB JSON) and the upload routes (multipart), each with its own limit in `LAB_UPLOAD_LIMITS`
+(`addons/routes.py`).
 Errors come back as `{"error": {"code", "message", "details?"}}`.
 
 The numbers come from real code paths:
@@ -20,11 +21,41 @@ The numbers come from real code paths:
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/lab/crypto/encrypt` | `plaintext` (≤ 4096 bytes), `session_id?`, `direction?` (`attacker_to_target`/`target_to_attacker`), `seed?` (1–64 chars, deterministic keys) | `lab_crypto_trace`: stages and timings, key schedule, all 14 rounds × 4 operations with state matrices for up to 4 blocks, GHASH steps, LaTeX equations (symbolic + numeric), entropy and histogram |
+| POST | `/lab/crypto/encrypt` | `plaintext` (≤ 16384 bytes), `session_id?`, `direction?` (`attacker_to_target`/`target_to_attacker`), `seed?` (1–64 chars, deterministic keys) | `lab_crypto_trace`: stages and timings, key schedule, all 14 rounds × 4 operations with state matrices for up to 4 blocks, GHASH steps, LaTeX equations (symbolic + numeric), entropy and histogram |
 | POST | `/lab/crypto/decrypt` | `trace_id` | Library decrypt, traced inverse cipher, and a keystream check against the counter block |
 | POST | `/lab/crypto/tamper` | `trace_id`, `bits` (list of 1–64 bit positions), `target` (`ciphertext`/`tag`/`aad`/`nonce`) | Authentication failure (`InvalidTag`), flipped-bit diff, expected-vs-received tag, avalanche statistics |
 | POST | `/lab/crypto/rotate` | `trace_id` | New key generation, proof that the old ciphertext fails under the new key, and a re-encryption |
 | POST | `/lab/crypto/benchmark` | `sizes?` (list), `runs?` (3–400) | mean/std/min/max/median per size, throughput in MB/s, entropy, handshake cost |
+
+### Crypto Lab page (`/app/console/crypto`)
+
+Code: `addons/lab/crypto_attacks.py` (attacks), `crypto_tools.py` (comparison, file lock, passwords, signatures),
+`pictures.py` (sample pictures), `workshop_routes.py` (routes). Nothing is written to disk and nothing outside the
+request is attacked: every attack makes its own keys and messages. Keys appear only as fingerprints.
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/lab/pictures` | – | Six sample pictures (`tower`, `flower`: photos shipped with scikit-learn, CC BY 2.0, with credits; `badge`, `plan`, `terrain`, `city`: drawn by code) |
+| GET | `/lab/pictures/<name>` | `?side=32..1024` | The picture as PNG |
+| POST | `/lab/crypto/compare` | `picture` | The picture encrypted with AES-ECB, AES-CBC, AES-GCM and ChaCha20-Poly1305: PNG of each result (bare base64), repeated blocks, neighbour correlation, entropy, same-input test, and what happens to one changed bit |
+| POST | `/lab/crypto/compare-upload` | multipart `picture` (≤ 12 MB, ≤ 40 megapixels) | Same |
+| POST | `/lab/crypto/attacks/nonce-reuse` | `first`, `second`, `forged` (≤ 64 bytes each) | Recovers the second message and forges a third (GHASH key from two tags); the channel's own counter prevents it |
+| POST | `/lab/crypto/attacks/tamper` | `message`, `wanted` (same length, ≤ 64 bytes) | Bit-flipping against AES-CTR, AES-CBC, AES-CBC + HMAC, AES-GCM, ChaCha20-Poly1305 |
+| POST | `/lab/crypto/attacks/replay` | `message` | The same bytes delivered three times, with and without the channel's sequence check |
+| POST | `/lab/crypto/attacks/mitm` | `message`, `altered` | X25519 with and without signed public keys, safety numbers for both sides |
+| POST | `/lab/crypto/attacks/padding-oracle` | `message` (≤ 47 bytes) | Every question asked of the CBC padding oracle, byte by byte; the same attempt against AES-GCM |
+| POST | `/lab/crypto/files/lock` | multipart `file` (≤ 256 MB), `password` (≥ 4 characters) | The locked file as a stream; facts as JSON in the `X-Lab-Info` header |
+| POST | `/lab/crypto/files/unlock` | multipart `file`, `password` | The original file. `422 wrong_password` or `422 damaged_file` with `details: {block, blocks, reason}` |
+| POST | `/lab/crypto/passwords` | `password` | SHA-256, PBKDF2, bcrypt, scrypt and Argon2id measured on this server, with published graphics card speeds (sources in the answer; `null` where none is published) |
+| POST | `/lab/crypto/sign` | `message`, `new_key?` | Ed25519 signature, public key and SHA-256 of the text. The private key stays in memory, one per signed-in user |
+| POST | `/lab/crypto/verify` | `message`, `signature`, `public_key` | Whether the signature belongs to this text |
+| GET | `/lab/crypto/signatures` | – | Ed25519, ECDSA P-256 and RSA-3072: sizes and times |
+| GET | `/lab/crypto/speed` | – | MB/s of five ciphers for messages of 64 bytes to 4 MB |
+
+**Locked file format** (`PCF1`): 40-byte header (magic, key derivation, its memory and passes, block size, salt, nonce
+prefix), a 4-byte length and the encrypted name and size, then blocks of 1 MiB + 16-byte tag, sealed with AES-256-GCM.
+The header is authenticated with every block. Each block's nonce holds its number and whether it is the last one, so
+changed, missing and swapped blocks are all refused.
 
 ## Stego lab
 

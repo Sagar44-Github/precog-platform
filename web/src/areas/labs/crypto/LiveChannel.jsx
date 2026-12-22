@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
-import { api } from '../../../../shared/api.js'
-import { routeBadge, shown } from '../../ChannelInspector.jsx'
+import { api } from '../../../shared/api.js'
+import { routeBadge, shown } from '../../console/ChannelInspector.jsx'
 
 // The deception channel's real tap fields (graph_channel/tap.py), read from /api/x/channel/feed. The key is shown only
 // as the fingerprint the tap recorded on the session's "opened" event. Nothing here is invented: a missing field reads

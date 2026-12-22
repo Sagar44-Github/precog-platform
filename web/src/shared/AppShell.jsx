@@ -22,6 +22,7 @@ export function CommandPalette({ open, onClose }) {
 
   const commands = useMemo(() => [
     { label: 'Open live console', detail: 'The 3D console: attack, defend, forecast, crypto and stego labs', icon: 'activity', keywords: 'workspace desktop console range 3d attack defend crypto stego', run: () => navigate('/console') },
+    { label: 'Open Crypto Lab', detail: 'One message encrypted step by step, five attacks, file lock, passwords, signatures', icon: 'lock', keywords: 'encryption aes key exchange cipher ecb gcm hash signature attack', run: () => navigate('/console/crypto') },
     { label: 'Open replay console', detail: 'The scripted dataset replay console', icon: 'play', keywords: 'classic console replay golden path', run: () => navigate('/console-classic') },
     { label: 'Open incident investigations', detail: 'Review correlated alerts and analyst notes', icon: 'shield', keywords: 'cases incident investigation', run: () => navigate('/incidents') },
     { label: 'Open Precog forecasts', detail: 'Review ranked estimates and their observed outcomes', icon: 'activity', keywords: 'forecast prediction explainability', run: () => navigate('/forecasts') },
@@ -268,7 +269,7 @@ export default function AppShell({ children }) {
   const [activeWorkspace, setActiveWorkspace] = useState('')
   const [workspaceMessage, setWorkspaceMessage] = useState('')
   const [switchingWorkspace, setSwitchingWorkspace] = useState(false)
-  const pageTitle = location.pathname.startsWith('/alerts') ? 'Alert explorer'
+  const pageTitle = location.pathname.startsWith('/console/crypto') ? 'Crypto Lab' : location.pathname.startsWith('/alerts') ? 'Alert explorer'
     : location.pathname.startsWith('/reports') ? 'Session reports'
       : location.pathname.startsWith('/incidents') ? 'Incident investigations'
         : location.pathname.startsWith('/audit') ? 'Audit log'
@@ -334,7 +335,7 @@ export default function AppShell({ children }) {
   }
 
   const mobileLinks = [
-    ['/console', 'Live console', 'activity'], ['/incidents', 'Incidents', 'shield'],
+    ['/console', 'Live console', 'activity'], ['/console/crypto', 'Crypto Lab', 'lock'], ['/incidents', 'Incidents', 'shield'],
     ['/datasets', 'Datasets', 'layers'],
     ['/twin', 'Network twin', 'network'], ['/hosts', 'Hosts & assets', 'server'],
     ['/replay', 'Replay studio', 'play'], ['/scenarios', 'Scenarios', 'layers'],
@@ -404,6 +405,7 @@ export default function AppShell({ children }) {
           <NavLink to="/console" end title="Live console" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
             <Icon name="activity" /><span>Live console</span>
           </NavLink>
+          <NavLink to="/console/crypto" title="Crypto Lab" className={({ isActive }) => `app-nav-link is-sub${isActive ? ' is-active' : ''}`}><Icon name="lock" size={16} /><span>Crypto Lab</span></NavLink>
           <NavLink to="/console-classic" title="Replay console" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
             <Icon name="play" /><span>Replay console</span>
           </NavLink>
@@ -480,7 +482,7 @@ export default function AppShell({ children }) {
           <header><Link to="/" className="mobile-drawer-brand"><ThemeLogo className="brand-mark" /><b>Precog <strong>SOC</strong></b></Link><button type="button" className="icon-button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}><Icon name="close" /></button></header>
           <div className="mobile-drawer-scroll">
             <label className="mobile-workspace-switcher"><span>ACTIVE DATASET</span><select aria-label="Active dataset workspace" value={activeWorkspace} disabled={switchingWorkspace || !workspaces.length || role === 'viewer'} onChange={changeWorkspace}>{workspaces.map((item) => <option key={item.id} value={item.id} disabled={item.status === 'unavailable'}>{item.id}{item.status === 'unavailable' ? ' · unavailable' : ''}</option>)}</select>{role === 'viewer' && <small>Viewer role is read only.</small>}</label>
-            {mobileLinks.slice(0, 12).map(([to, label, icon]) => <NavLink key={to} to={to} className={({ isActive }) => `mobile-drawer-link${isActive ? ' is-active' : ''}`}><Icon name={icon} size={19} /><span>{label}</span>{to === '/incidents' && openIncidents > 0 && <b className="app-nav-count">{openIncidents}</b>}{to === '/containment' && pendingResponses > 0 && <b className="app-nav-count">{pendingResponses}</b>}</NavLink>)}
+            {mobileLinks.slice(0, 13).map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/console'} className={({ isActive }) => `mobile-drawer-link${isActive ? ' is-active' : ''}`}><Icon name={icon} size={19} /><span>{label}</span>{to === '/incidents' && openIncidents > 0 && <b className="app-nav-count">{openIncidents}</b>}{to === '/containment' && pendingResponses > 0 && <b className="app-nav-count">{pendingResponses}</b>}</NavLink>)}
             <button type="button" className="mobile-drawer-link mobile-ops-toggle" aria-expanded={mobileOpsOpen} onClick={() => setMobileOpsOpen((open) => !open)}><Icon name="system" size={19} /><span>Monitoring &amp; Operations</span><Icon className="mobile-ops-chevron" name="chevron" size={16} /></button>
             {mobileOpsOpen && <div className="mobile-ops-links">{MONITORING_LINKS.map(({ to, label, icon }) => <NavLink key={to} to={to} className={({ isActive }) => `mobile-drawer-link${isActive ? ' is-active' : ''}`}><Icon name={icon} size={18} /><span>{label}</span></NavLink>)}</div>}
             <NavLink to="/settings" className={({ isActive }) => `mobile-drawer-link mobile-settings-link${isActive ? ' is-active' : ''}`}><Icon name="settings" size={19} /><span>Settings</span></NavLink>

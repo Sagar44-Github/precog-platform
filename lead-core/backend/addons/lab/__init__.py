@@ -7,7 +7,7 @@ def lab_status():
     Returns {name: "available"} or {name: "unavailable: <reason>"}; nothing is run or simulated.
     """
     checks = {
-        "lab.crypto": ("addons.lab.crypto_lab", "graph_channel.crypto"),
+        "lab.crypto": ("addons.lab.crypto_lab", "addons.lab.crypto_tools", "addons.lab.crypto_attacks", "graph_channel.crypto"),
         "lab.stego": ("addons.lab.stego_lab", "graph_channel.lsb", "detect_events.stego"),
         "lab.range_engine": ("addons.lab.range_engine", "addons.lab.netgen"),
         "lab.results_export": ("addons.lab.routes",),

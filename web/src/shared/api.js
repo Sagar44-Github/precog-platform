@@ -68,6 +68,34 @@ export async function apiUpload(path, file, fields = {}, fileField = 'file') {
   return data
 }
 
+/**
+ * Sends a file and gets a file back: resolves { blob, info } (info comes from the X-Lab-Info header). Large files are
+ * never read into the page; onProgress gets 0 to 1 while the file is being sent.
+ */
+export function apiFile(path, file, fields = {}, { field = 'file', onProgress } = {}) {
+  return new Promise((resolve, reject) => {
+    const form = new FormData()
+    form.append(field, file, file.name || 'file')
+    for (const [key, value] of Object.entries(fields)) if (value !== undefined && value !== null) form.append(key, String(value))
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', path)
+    xhr.responseType = 'blob'
+    xhr.setRequestHeader('X-Precog-Request', '1')
+    xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress?.(event.loaded / event.total) }
+    xhr.onerror = () => reject(new NetworkError('Cannot reach the server.'))
+    xhr.onload = async () => {
+      if (xhr.status < 400) {
+        resolve({ blob: xhr.response, info: JSON.parse(xhr.getResponseHeader('X-Lab-Info') || '{}') })
+        return
+      }
+      let info = {}
+      try { info = JSON.parse(await xhr.response.text()).error || {} } catch { /* not JSON */ }
+      reject(new ApiError(xhr.status, info.code || `http_${xhr.status}`, info.message || 'The server answered with an error.', info.details || null))
+    }
+    xhr.send(form)
+  })
+}
+
 // Named helpers, one per backend endpoint the screens need. Names match docs: TRD section 11.
 export const api = {
   health: () => apiGet('/api/x/health'),
@@ -182,6 +210,18 @@ export const api = {
   cryptoTamper: (traceId, bits, target = 'ciphertext') => apiPost('/api/x/lab/crypto/tamper', { trace_id: traceId, bits, target }),
   cryptoRotate: (traceId) => apiPost('/api/x/lab/crypto/rotate', { trace_id: traceId }),
   cryptoBenchmark: (sizes, runs = 50) => apiPost('/api/x/lab/crypto/benchmark', { sizes, runs }),
+  labPictures: () => apiGet('/api/x/lab/pictures'),
+  labPictureUrl: (id, side = 640) => `/api/x/lab/pictures/${encodeURIComponent(id)}?side=${side}`,
+  cryptoCompare: (picture) => apiPost('/api/x/lab/crypto/compare', { picture }),
+  cryptoCompareUpload: (file) => apiUpload('/api/x/lab/crypto/compare-upload', file, {}, 'picture'),
+  cryptoAttack: (kind, input = {}) => apiPost(`/api/x/lab/crypto/attacks/${encodeURIComponent(kind)}`, input),
+  cryptoLockFile: (file, password, onProgress) => apiFile('/api/x/lab/crypto/files/lock', file, { password }, { onProgress }),
+  cryptoUnlockFile: (file, password, onProgress) => apiFile('/api/x/lab/crypto/files/unlock', file, { password }, { onProgress }),
+  cryptoPasswords: (password) => apiPost('/api/x/lab/crypto/passwords', { password }),
+  cryptoSign: (message, newKey = false) => apiPost('/api/x/lab/crypto/sign', { message, new_key: newKey }),
+  cryptoVerify: (message, signature, publicKey) => apiPost('/api/x/lab/crypto/verify', { message, signature, public_key: publicKey }),
+  cryptoSignatures: () => apiGet('/api/x/lab/crypto/signatures'),
+  cryptoSpeed: () => apiGet('/api/x/lab/crypto/speed'),
   // Stego Lab (real graph_channel.lsb + detect_events.stego)
   stegoCovers: (size = 128) => apiGet(`/api/x/lab/stego/covers?size=${size}`),
   stegoEmbed: (input) => apiPost('/api/x/lab/stego/embed', input),

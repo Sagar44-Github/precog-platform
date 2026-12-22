@@ -73,7 +73,7 @@ export function Tex({ children, display = true, label }) {
       return ''
     }
   }, [children, display])
-  return <span className={display ? 'rng-tex rng-tex-block' : 'rng-tex'} aria-label={label || String(children)} dangerouslySetInnerHTML={{ __html: html }} />
+  return <span role="math" className={display ? 'rng-tex rng-tex-block' : 'rng-tex'} aria-label={label || String(children)} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
 export function cssVar(name, el = document.documentElement) {
@@ -81,7 +81,7 @@ export function cssVar(name, el = document.documentElement) {
 }
 
 /** Chart.js canvas whose colours come from CSS tokens. `build(tokens)` returns a Chart.js config. */
-export function ChartCanvas({ build, deps = [], height = 160, label }) {
+export function ChartCanvas({ build, deps = [], height = 160, label, fontSize = 10 }) {
   const ref = useRef(null)
   const chartRef = useRef(null)
   useEffect(() => {
@@ -90,19 +90,20 @@ export function ChartCanvas({ build, deps = [], height = 160, label }) {
       text: cssVar('--range-hud-text'), muted: cssVar('--range-hud-muted'), grid: cssVar('--range-hud-border'),
       happened: cssVar('--range-happened'), predicted: cssVar('--range-predicted'), defended: cssVar('--range-defended'),
       encrypted: cssVar('--range-encrypted'), conduit: cssVar('--range-conduit'), detected: cssVar('--range-detected'),
-      font: cssVar('--font-mono') || 'monospace',
+      font: cssVar('--font-mono') || 'monospace', ui: cssVar('--font-ui') || 'sans-serif', surface: cssVar('--surface'),
+      series: [1, 2, 3, 4, 5].map((n) => cssVar(`--series-${n}`)),
     }
     const config = build(tokens)
     if (!config) return undefined
     config.options = {
       responsive: true, maintainAspectRatio: false, animation: { duration: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 300 },
       ...config.options,
-      plugins: { legend: { labels: { color: tokens.muted, font: { family: tokens.font, size: 10 }, boxWidth: 10 } }, ...(config.options?.plugins || {}) },
+      plugins: { legend: { labels: { color: tokens.muted, font: { family: tokens.font, size: fontSize }, boxWidth: 10 } }, ...(config.options?.plugins || {}) },
     }
     for (const axis of Object.values(config.options.scales || {})) {
-      axis.ticks = { color: tokens.muted, font: { family: tokens.font, size: 10 }, ...(axis.ticks || {}) }
+      axis.ticks = { color: tokens.muted, font: { family: tokens.font, size: fontSize }, ...(axis.ticks || {}) }
       axis.grid = { color: tokens.grid, ...(axis.grid || {}) }
-      if (axis.title) axis.title = { color: tokens.muted, font: { family: tokens.font, size: 10 }, display: true, ...axis.title }
+      if (axis.title) axis.title = { color: tokens.muted, font: { family: tokens.font, size: fontSize }, display: true, ...axis.title }
     }
     chartRef.current = new Chart(ref.current, config)
     return () => { chartRef.current?.destroy(); chartRef.current = null }

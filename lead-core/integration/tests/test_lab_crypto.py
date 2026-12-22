@@ -59,7 +59,7 @@ def test_seeded_encryption_is_deterministic(logged_in):
 
 
 @pytest.mark.parametrize("body,status", [
-    ({"plaintext": ""}, 400), ({"plaintext": 5}, 400), ({"plaintext": "x" * 5000}, 413),
+    ({"plaintext": ""}, 400), ({"plaintext": 5}, 400), ({"plaintext": "x" * 20000}, 413),
     ({"plaintext": "x", "direction": "sideways"}, 400), ({"plaintext": "x", "seed": ""}, 400), ({"plaintext": "x", "seed": "s" * 65}, 400),
 ])
 def test_encrypt_rejects_bad_input(logged_in, body, status):

@@ -1,7 +1,7 @@
 // Crypto Lab HUD panel. Talks to /api/x/lab/crypto/* and drives the 3D CryptoStage.
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../../../shared/api.js'
-import { LiveChannelCard } from './LiveChannel.jsx'
+import { LiveChannelCard } from '../../../labs/crypto/LiveChannel.jsx'
 import { ChartCanvas, copyText, download, fmt, Glyph, hexGroups, Tex } from '../hud/bits.jsx'
 import { traceSteps } from './CryptoStage.js'
 import { benchmarkCsv, equationsLatex } from '../logic/exporters.js'

@@ -24,7 +24,7 @@ from collections import Counter, OrderedDict
 from ..errors import ApiError
 from . import aes_trace
 
-MAX_PLAINTEXT_BYTES = 4096
+MAX_PLAINTEXT_BYTES = 16384  # traced round by round; whole files go through crypto_tools.SealedFile
 TRACE_BLOCKS = 4
 MAX_TRACES_PER_USER = 32
 BENCH_SIZES = (16, 64, 256, 1024, 4096, 16384, 65536)

@@ -80,6 +80,11 @@ def generate_cover(kind, size, seed=7):
         raise ApiError("bad_request", "'cover' must be one of %s." % ", ".join(COVERS), 400)
     if size not in SIZES:
         raise ApiError("bad_request", "'size' must be one of %s." % ", ".join(map(str, SIZES)), 400)
+    return paint_cover(kind, size, seed)
+
+
+def paint_cover(kind, size, seed=7):
+    """The pixels of a computed cover, at any size."""
     rng = np.random.default_rng(seed + COVERS.index(kind) * 1000 + size)
     y, x = np.mgrid[0:size, 0:size] / max(size - 1, 1)
     if kind == "terrain":
