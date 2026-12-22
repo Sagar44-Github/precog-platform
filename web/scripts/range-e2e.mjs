@@ -8,7 +8,7 @@
 //   RANGE_E2E_VIDEO=1 node scripts/range-e2e.mjs              also record a video (slow under software WebGL)
 //   RANGE_E2E_GPU=1 node scripts/range-e2e.mjs                render on the GPU (headless) instead of SwiftShader
 //   RANGE_E2E_PERF_QUALITY=high,ultra                          quality presets the perf runs measure (default low,medium)
-import { chromium } from 'playwright'
+import { chromium, videoOptions } from './browser.mjs'
 import { PNG } from 'pngjs'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -179,7 +179,7 @@ async function main() {
   try {
     const health = await waitForBackend(proc)
     report.backend = { version: health.version || null, data_mode: health.data_mode }
-    context = await browser.newContext({ viewport, serviceWorkers: 'block', acceptDownloads: true, ...(process.env.RANGE_E2E_VIDEO === '1' ? { recordVideo: { dir: videos, size: { width: 960, height: 600 } } } : {}) })
+    context = await browser.newContext({ viewport, serviceWorkers: 'block', acceptDownloads: true, ...(process.env.RANGE_E2E_VIDEO === '1' ? await videoOptions(browser, { dir: videos, size: { width: 960, height: 600 } }) : {}) })
     // This suite covers the full console: run it in the Advanced interface, with first-visit notes and tours already seen.
     await context.addInitScript(() => { try { localStorage.setItem('precog.range.ui', 'advanced'); localStorage.setItem('precog.range.hint-camera', 'done'); localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'] })) } catch { /* ignore */ } })
     const page = await context.newPage()

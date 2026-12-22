@@ -5,7 +5,7 @@
 // 120 frames, three.js renderer.info). Writes web/e2e-artifacts/perf/perf.json and prints a Markdown table.
 //
 //   npm run build && node scripts/perf-presets.mjs          PERF_QUALITIES=low,medium,high  UX_GPU=0 (SwiftShader)
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { gzipSync } from 'node:zlib'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,7 +17,7 @@ const { base, GL_ARGS, login, startBackend, waitForBackend } = await import('./u
 
 const webRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const out = join(webRoot, 'e2e-artifacts', 'perf')
-const PRESETS = ['demo-6', 'office-40', 'enterprise-120', 'datacenter-150']
+const PRESETS = (process.env.PERF_PRESETS || 'demo-6,office-40,enterprise-120,datacenter-150').split(',')
 const QUALITIES = (process.env.PERF_QUALITIES || 'medium,high').split(',')
 const SETTLE_MS = 4000
 const SAMPLE_MS = 6000

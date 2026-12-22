@@ -1,7 +1,7 @@
 // Light-theme root-cause experiment (docs/ux/ROOT_CAUSES.md). Switches one suspect off at a time on the live
 // engine (through the read-only __precogRange.internals() test hook) and measures node-versus-background contrast.
 //   node scripts/ux-diagnose.mjs        prints a table and writes docs/ux/diagnosis.json
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'

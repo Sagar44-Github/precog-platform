@@ -101,8 +101,8 @@ so the camera never flips through a gimbal singularity when it flies from the ci
 | `particleMaterial` | all particles | point sprites drawn with signed-distance shapes: spark, lock glyph, shard, exfil dot, shield hex, mote |
 | `skyMaterial` | sky dome | gradient and procedural stars |
 | `GROUND_SHADER` | floor | anti-aliased grid from `fwidth`, distance fade, optional reflection |
-| `HEAT_SHADER` | burning hosts | screen-space refraction around up to 8 projected sources |
-| `FINISH_SHADER` | grade | vignette, chromatic aberration pulse on impacts, film grain |
+| `HEAT_SHADER` | burning hosts | screen-space refraction around up to 8 projected sources (off unless switched on) |
+| `FINISH_SHADER` | grade | vignette and chromatic aberration (both off unless switched on), film grain |
 
 ## 6. Curves
 
@@ -114,7 +114,7 @@ equal arc-length steps.
 
 ## 7. Particles
 
-`ParticleSystem` is one `Points` object with a ring buffer of up to 8,000 particles (preset dependent). Only
+`ParticleSystem` is one `Points` object with a ring buffer of up to 6,000 particles (preset dependent). Only
 the changed range is uploaded (`BufferAttribute.addUpdateRange`). Emitters: `burst`, `stream` along a path,
 and `ambient` motes over the city. Kinds are chosen per particle in the shader, so encrypted traffic flies as
 gold lock glyphs, a tampered packet shatters into red shards, and exfiltration streams small dots toward the
@@ -126,14 +126,20 @@ internet globe.
 heat distortion → `BokehPass` depth of field (Ultra) → finish grade → `OutputPass` → `FXAA` (Medium and High).
 Post-processing can be switched off in the Graphics tab to compare.
 
+**Calm by default.** Bloom (dark theme only) rests at strength 0.32 with threshold 0.74 and flashes briefly on
+events: a compromise, a shadow, a cut, a zone isolation and the outcome (`Engine.pulseAberration`, nothing with
+reduced motion). Vignette, chromatic aberration and heat distortion are off in every preset; **Graphics → Effects**
+has a switch for each (or `?fx=vignette,chromatic,heat` in the URL for a capture). The constants are `BLOOM` and
+`DEFAULT_EFFECTS` in `engine/quality.js`, pinned by `engine/calm.test.js`.
+
 ## 9. Quality and performance
 
 | Preset | Pixel ratio | Shadows | SSAO | Bloom | AA | Reflections | Particles |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Low | 0.75 | off | off | off | none | off | 600 |
-| Medium | 1 | 1024² | off | on | FXAA | off | 1,800 |
-| High | 1.25 | 2048² | on | on | FXAA | on | 4,000 |
-| Ultra | 2 | 4096² | on | on | TAA + DOF | on | 8,000 |
+| Low | 0.75 | off | off | off | none | off | 400 |
+| Medium | 1 | 1024² | off | on | FXAA | off | 1,200 |
+| High | 1.25 | 2048² | on | on | FXAA | on | 2,400 |
+| Ultra | 2 | 4096² | on | on | TAA + DOF | on | 6,000 |
 
 **Auto-downgrade.** When the average frame time stays below 30 FPS for 2 seconds, the engine drops one
 preset (3 s cooldown) and tells the user. It never raises the level on its own. The rule is a pure function
@@ -183,6 +189,20 @@ screenshot (P).
 
 Camera modes: orbit (O), fly-through with WASD/QE (V), follow the attacker (G), top-down tactical (T) and a
 cinematic Catmull-Rom tour (K).
+
+Labels (`world/labelLayout.js`): about six at a time in Smart mode, placed so they never overlap; the selected,
+hovered, compromised, shadowed and top-forecast hosts and the crown jewel always show and stay inside the view.
+The label mode is under **More** (⋯) in the view bar.
+
+**Focus view** (the ⤢ button in the view bar, or **Shift+F**): the 3D console alone, full screen, for a projector.
+The app's sidebar, header and strips are hidden; the scene fills the screen with the SIMULATION badge top-left.
+A slim floating bar holds the scenario controls (network, mode, Start, step, run/pause, reset, speed) and the view
+controls (Network, Crypto Lab, Stego Lab, camera mode, screenshot, inspector and timeline switches, **Always show
+controls**, help, More, **Exit focus view**). The bar fades after 3 s without mouse or key activity and comes back
+on any; it stays while a tour runs, a menu is open or the keyboard focus is in it. The action dock, the inspector
+(folded until a tab, a lab or a tour step needs it), the timeline and the status strip float over the scene.
+Esc, Shift+F or **Exit focus view** leave it; leaving browser fullscreen (Esc, F11) leaves it too. If the browser
+refuses fullscreen, Focus view still fills the window. It never turns itself on when the page loads.
 
 `prefers-reduced-motion` turns camera flights into cuts, stops the tour and shortens effects.
 

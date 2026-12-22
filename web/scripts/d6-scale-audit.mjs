@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'

@@ -9,7 +9,7 @@
 //
 // It starts a throwaway backend (random admin password, never printed; own SQLite and data folder), so the
 // developer's .env is never read. No mouse takeover: Playwright drives its own headless Chromium.
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { PNG } from 'pngjs'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -49,6 +49,8 @@ export function startBackend(dir) {
   let log = ''
   child.stdout.on('data', (c) => { log = (log + c).slice(-20000) })
   child.stderr.on('data', (c) => { log = (log + c).slice(-20000) })
+  // Whatever ends this script also ends its backend: a leftover one would keep the port with another password.
+  process.once('exit', () => { try { child.kill() } catch { /* already gone */ } })
   return { child, log: () => log }
 }
 
@@ -184,7 +186,10 @@ export async function login(page) {
   await page.locator('#login-username').fill('admin')
   await page.locator('#login-password').fill(password)
   await page.locator('button[type="submit"]').click()
-  await page.waitForURL('**/app/console', { timeout: 20000 })
+  await page.waitForURL('**/app/console', { timeout: 30000 }).catch(async (err) => {
+    const text = (await page.locator('body').innerText().catch(() => '')).slice(0, 400).replace(/\s+/g, ' ')
+    throw new Error(`sign-in did not reach the console (${err.message.split('\n')[0]}) at ${page.url()}: ${text}`)
+  })
 }
 
 export const GL_ARGS = gpu ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']
@@ -209,7 +214,7 @@ async function main() {
         await page.locator('#login-username').fill('admin')
         await page.locator('#login-password').fill(password)
         await page.locator('button[type="submit"]').click()
-        await page.waitForURL('**/app/console', { timeout: 20000 })
+        await page.waitForURL('**/app/console', { timeout: 60000 })
         const size = `${viewport.width}x${viewport.height}`
         const record = async (state) => {
           const m = await measure(page)

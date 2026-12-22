@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { PNG } from 'pngjs'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'

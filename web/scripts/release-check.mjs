@@ -4,7 +4,7 @@
 // classic console in light and dark themes with a non-blank canvas and no console errors.
 //
 //   node scripts/release-check.mjs           (writes web/e2e-artifacts/release/)
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { PNG } from 'pngjs'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -46,7 +46,7 @@ async function main() {
     const entry = (readFileSync(join(bundle, 'index.html'), 'utf8').match(/src="([^"]+index-[^"]+\.js)"/) || [])[1]
     check('/app/ serves the committed bundle (same entry script)', entry && served.includes(entry), entry)
     const assets = readdirSync(join(bundle, 'assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(bundle, 'assets', f), 'utf8')).join('\n')
-    for (const text of ['Expiry not reported by the server', 'Live channel frame', 'not recorded on this event']) {
+    for (const text of ['Expiry not reported by the server', 'Live channel frame', 'not recorded on this event', 'Exit focus view', 'Always show controls']) {
       check(`the bundle carries this release's text "${text}"`, assets.includes(text))
     }
     const errors = []

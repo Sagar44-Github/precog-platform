@@ -2,7 +2,7 @@
 // (ux-audit.mjs helpers), drives its own headless Chromium; never the user's mouse or screen.
 //   node scripts/ux-e2e.mjs                 all sections
 //   UX_ONLY=camera node scripts/ux-e2e.mjs  one section
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'

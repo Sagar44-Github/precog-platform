@@ -10,7 +10,7 @@
 //   node scripts/containment-e2e.mjs        (needs a fresh `npm run build`; writes web/e2e-artifacts/containment/)
 //
 // No mouse takeover: Playwright drives its own headless Chromium. The backend gets a random admin password.
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'

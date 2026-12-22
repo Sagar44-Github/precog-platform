@@ -8,7 +8,7 @@
 //
 //   node scripts/focus-e2e.mjs            (needs a fresh `npm run build`; writes web/e2e-artifacts/focus/)
 //   FOCUS_THEMES=dark node scripts/focus-e2e.mjs
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'

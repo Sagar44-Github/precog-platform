@@ -19,6 +19,10 @@ server makes the values below exact (session `ses-000001`, 13 audit entries at t
 session number and the entry count are higher; everything else is the same. If the welcome tour opens, press
 **Esc**. Close other tabs that poll the same server.
 
+On a projector, the **Live console** has a **Focus view**: press **Shift+F** (or the ⤢ button at the right of the
+view bar) to show only the 3D console, full screen, with a slim control bar that fades when you stop moving the
+mouse. **Esc**, **Shift+F** or **Exit focus view** bring the app back. The Replay console steps below do not use it.
+
 ## The 5 minutes
 
 | Time | Step | Click | What you should see |
@@ -58,8 +62,10 @@ Spare time, or questions about the cryptography: the appendix below shows the Cr
 ## Appendix A: the Labs in depth (3D cyber range, optional)
 
 Open **Live console**, pick **Demo network (6 hosts)** in **Sandbox**, switch **Simple** → **Advanced**, then the
-**Crypto Lab** or **Stego Lab** in the view bar. Use the **Medium** quality preset on integrated graphics and **High** on a
-discrete GPU (measured frame rates: `docs/graphics_techniques.md` §9).
+**Crypto Lab** or **Stego Lab** in the view bar (the quality select sits at its right, next to the FPS counter). Use the
+**Medium** quality preset on integrated graphics and **High** on a discrete GPU (measured frame rates:
+`docs/graphics_techniques.md` §9). For a projector press **Shift+F** first: the labs work the same in Focus view, and
+their panel opens on the right when you pick a lab.
 
 ### A.1 Crypto Lab in depth
 

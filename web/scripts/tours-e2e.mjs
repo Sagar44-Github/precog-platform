@@ -7,7 +7,7 @@
 // spotlight is on Start, while another replay is busy it is on the replay controls, and once golden-path-shadow runs
 // it moves to the feed by itself. Never an empty spotlight.
 // Usage: node scripts/tours-e2e.mjs   (TOURS_ONLY=welcome,red to run some tours; UX_GPU=0 for software WebGL)
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'

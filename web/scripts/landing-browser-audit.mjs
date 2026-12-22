@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { PNG } from 'pngjs'
 import { gzipSync } from 'node:zlib'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'

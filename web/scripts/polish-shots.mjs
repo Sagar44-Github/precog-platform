@@ -7,7 +7,7 @@
 //
 // It starts its own throwaway backend (ux-audit.mjs: random admin password, temp SQLite and data folder) and drives
 // a headless Chromium: no mouse takeover. Serve web/dist: run `npx vite build` first.
-import { chromium } from 'playwright'
+import { chromium } from './browser.mjs'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -165,6 +165,7 @@ async function run() {
           await page.locator('#rng-tab-host').click()
           await focus.first().click()
           await page.waitForTimeout(1500)
+          await page.mouse.move(viewport.width / 2, viewport.height / 3) // the control bar fades after 3 s idle
           await record('focus')
           await page.keyboard.press('Escape')
         }

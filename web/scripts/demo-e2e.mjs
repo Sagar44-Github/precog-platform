@@ -15,7 +15,7 @@
 //   DEMO_THEMES=dark node scripts/demo-e2e.mjs
 //
 // No mouse takeover: Playwright drives its own headless Chromium. The backend gets a random admin password.
-import { chromium } from 'playwright'
+import { chromium, videoOptions } from './browser.mjs'
 import { PNG } from 'pngjs'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -83,7 +83,8 @@ function channelItem(page, kind, text) {
 
 async function runDemo(browser, theme, first) {
   const tag = (step) => join(out, `${theme}-${step}.png`)
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: join(out, 'videos'), size: { width: 1440, height: 900 } }, acceptDownloads: true })
+  const video = await videoOptions(browser, { dir: join(out, 'videos'), size: { width: 1440, height: 900 } })
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...video, acceptDownloads: true })
   await context.addInitScript((t) => { try { localStorage.setItem('precog-color-theme', t); localStorage.setItem('precog.range.hint-camera', 'done'); localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'] })); localStorage.setItem('precog.tours', JSON.stringify({ done: ['welcome'] })) } catch { /* ignore */ } }, theme)
   const page = await context.newPage()
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(`${theme}: ${m.text().slice(0, 200)}`) })
