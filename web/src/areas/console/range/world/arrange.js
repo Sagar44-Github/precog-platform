@@ -1,14 +1,16 @@
+import { computeBounds } from './layout.js'
+
 // Arrange mode: the user's own placement of hosts and districts on the ground. Pure (no DOM, no three.js).
 // An arrangement only changes where things are drawn; the simulation, its state and its scores never see it.
 //
-// Format (version 1):
-//   { version: 1, zones: { zoneId: [x, z] }, nodes: { nodeId: [x, z] }, locked: false }
+// Format (version 2; version 1 belonged to the old, larger floor plan and is ignored):
+//   { version: 2, zones: { zoneId: [x, z] }, nodes: { nodeId: [x, z] }, locked: false }
 // zones move a whole district (its hosts, racks and switch follow); nodes are absolute positions applied after.
 
-export const ARRANGE_VERSION = 1
+export const ARRANGE_VERSION = 2
 export const GRID = 1
 export const TIDY_SPACING = 3.2
-export const DISTRICT_GAP = 4
+export const DISTRICT_GAP = 1
 export const HISTORY_LIMIT = 50
 
 export function emptyArrangement() {
@@ -45,17 +47,10 @@ function cloneLayout(layout) {
   return {
     districts: layout.districts.map((d) => ({ ...d, center: [...d.center], size: [...d.size] })),
     nodes: Object.fromEntries(Object.entries(layout.nodes).map(([id, n]) => [id, { ...n, position: [...n.position], rackBase: n.rackBase ? [...n.rackBase] : n.rackBase }])),
+    vault: layout.vault ? { ...layout.vault, center: [...layout.vault.center] } : null,
+    guard: layout.guard ? { ...layout.guard } : null,
     bounds: { ...layout.bounds, center: [...layout.bounds.center] },
   }
-}
-
-export function computeBounds(layout) {
-  const xs = Object.values(layout.nodes).map((n) => n.position[0]).concat(layout.districts.flatMap((d) => [d.center[0] - d.size[0] / 2, d.center[0] + d.size[0] / 2]))
-  const zs = Object.values(layout.nodes).map((n) => n.position[2]).concat(layout.districts.flatMap((d) => [d.center[1] - d.size[1] / 2, d.center[1] + d.size[1] / 2]))
-  const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
-  bounds.center = [(bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2]
-  bounds.radius = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2
-  return bounds
 }
 
 /** Nodes that travel with a district: its hosts (racks included) and its zone switch. */
@@ -73,6 +68,8 @@ export function applyArrangement(layout, arrangement) {
     const dx = to[0] - d.center[0]
     const dz = to[1] - d.center[1]
     d.center = [to[0], to[1]]
+    if (d.switchX !== undefined) d.switchX += dx
+    if (out.vault?.zone === d.id) { out.vault.center[0] += dx; out.vault.center[1] += dz }
     for (const id of zoneMembers(out, d.id)) {
       const n = out.nodes[id]
       n.position[0] += dx
@@ -86,6 +83,8 @@ export function applyArrangement(layout, arrangement) {
     n.position[0] = to[0]
     n.position[2] = to[1]
   }
+  // The brick wall and the road belong to the original plan.
+  out.guard = null
   out.bounds = computeBounds(out)
   return out
 }

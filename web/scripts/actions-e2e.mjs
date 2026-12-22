@@ -68,7 +68,7 @@ const link = (page, id) => () => page.locator(`.rng-lite [data-link="${id}"]`).d
 
 async function runActions(page, theme) {
   const T = (name) => `${theme}: ${name}`
-  await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0&ui=advanced`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0&fly=0&ui=advanced`, { waitUntil: 'domcontentloaded' })
   await page.locator('.rng-canvas').waitFor({ timeout: 30000 })
   await page.waitForFunction(() => window.__precogRange && window.__precogRange.hosts().length > 0, null, { timeout: 30000 })
   await page.locator('.rng-loading').waitFor({ state: 'detached', timeout: 30000 }).catch(() => {})

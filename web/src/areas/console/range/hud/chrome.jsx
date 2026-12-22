@@ -124,7 +124,7 @@ export function MoreMenu({ label = 'More options', title, children }) {
  * The view bar, two zones: the view (Network, Crypto Lab, Stego Lab and the camera mode) and the tools (quality,
  * Lite 2D, session, screenshot, Focus view, help). Labels, the guided demo and the Replay console sit under More.
  */
-export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality, labels = 'smart', onLabels, fps, lite, onLite, onMenu, ui = 'advanced', onUi, focus = null }) {
+export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality, labels = 'smart', onLabels, fps, lite, onLite, onMenu, ui = 'advanced', onUi, focus = null, flights = true, onFlights = null }) {
   const advanced = ui !== 'simple'
   return (
     <nav className="c-rail rng-rail" aria-label="Console views">
@@ -159,6 +159,12 @@ export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality,
                 <label className="rng-more-row" title={LABEL_MODES.find((m) => m.id === labels)?.text}>
                   <span>Labels</span>
                   <select className="rng-select" aria-label="Labels" value={labels} onChange={(e) => onLabels(e.target.value)}>{LABEL_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+                </label>
+              ) : null}
+              {!lite && onFlights ? (
+                <label className="rng-more-row" title="The camera flies to a host the moment it is breached, then returns">
+                  <span>Fly to breached hosts</span>
+                  <input type="checkbox" checked={flights} onChange={(e) => onFlights(e.target.checked)} />
                 </label>
               ) : null}
               <button type="button" className="rng-more-item" onClick={() => { close(); onMenu('guide') }} aria-label="Guided demo"><Glyph name="guide" /> Guided demo</button>

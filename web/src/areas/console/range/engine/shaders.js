@@ -19,83 +19,35 @@ export const NOISE = /* glsl */ `
 `
 
 /**
- * Energy-flow conduits. All links are merged into ONE geometry; each vertex knows its link index (aLink)
- * and how far along the link it sits (aU, aLen). Per-link state lives in a float DataTexture:
- * R = load 0..1, G = state (0 normal, 1 cut, 2 encrypted, 3 tampered), B = attack highlight 0..1, A = inspected.
+ * Hexagon-patterned energy shield with a ripple from the last hit. It closes from the ground up: uReveal runs 0..1 over
+ * uHeight. uCells is how many hexagons fit across the surface's uv square.
  */
-export function conduitMaterial(colors, stateTexture, linkCount) {
+export function shieldMaterial(color, { height = 2, cells = [14, 8], base = 0.22 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uState: { value: stateTexture },
-      uCount: { value: linkCount },
-      uBase: { value: colors.conduit.clone() },
-      uHappened: { value: colors.happened.clone() },
-      uDefended: { value: colors.defended.clone() },
-      uEncrypted: { value: colors.encrypted.clone() },
-      uDim: { value: colors.muted.clone() },
-      uIntensity: { value: 1 },
-    },
+    uniforms: { uTime: { value: 0 }, uColor: { value: color.clone() }, uHit: { value: -10 }, uHitDir: { value: new THREE.Vector3(0, 1, 0) }, uAlpha: { value: 1 }, uReveal: { value: 1 }, uHeight: { value: height }, uCells: { value: new THREE.Vector2(...cells) }, uBase: { value: base } },
     vertexShader: /* glsl */ `
-      attribute float aLink; attribute float aU; attribute float aLen;
-      uniform sampler2D uState; uniform float uCount;
-      varying float vU; varying float vLen; varying vec4 vState; varying vec3 vNormal; varying vec3 vView;
-      void main() {
-        vU = aU; vLen = aLen;
-        vState = texture2D(uState, vec2((aLink + 0.5) / uCount, 0.5));
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }`,
+      varying vec3 vNormal; varying vec3 vView; varying vec3 vLocal; varying vec2 vUv; varying float vY;
+      void main() { vUv = uv; vY = position.y; vLocal = normalize(position); vec4 mv = modelViewMatrix * vec4(position, 1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uBase; uniform vec3 uHappened; uniform vec3 uDefended; uniform vec3 uEncrypted; uniform vec3 uDim; uniform float uIntensity;
-      varying float vU; varying float vLen; varying vec4 vState; varying vec3 vNormal; varying vec3 vView;
-      void main() {
-        float load = vState.r; float state = floor(vState.g + 0.5); float hot = vState.b; float inspected = vState.a;
-        float rim = pow(1.0 - abs(dot(vNormal, vView)), 2.0);
-        float speed = 0.6 + load * 2.6;
-        float dashes = smoothstep(0.55, 0.95, fract(vU * vLen * 0.55 - uTime * speed));
-        vec3 col = uBase; float glow = 0.25 + 0.75 * dashes * (0.35 + load);
-        if (state > 2.5) { col = uHappened; glow *= 0.6 + 0.4 * step(0.5, fract(uTime * 7.0)); }
-        else if (state > 1.5) { col = mix(uBase, uEncrypted, 0.85); }
-        else if (state > 0.5) {
-          col = uDim; glow = 0.18;
-          if (abs(vU - 0.5) < 0.06) discard;
-        }
-        col = mix(col, uHappened, hot);
-        col = mix(col, uDefended, inspected * 0.5 * (0.5 + 0.5 * sin(uTime * 4.0 + vU * 20.0)));
-        gl_FragColor = vec4(col * (glow + rim * 0.9) * uIntensity * 1.6, 0.45 + 0.55 * (glow + rim));
-        ${OUTPUT}
-      }`,
-    transparent: true,
-    depthWrite: false,
-    blending: glowBlending(),
-  })
-}
-
-/** Hexagon-patterned fresnel shield with a ripple from the last hit. */
-export function shieldMaterial(color) {
-  return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uColor: { value: color.clone() }, uHit: { value: -10 }, uHitDir: { value: new THREE.Vector3(0, 1, 0) }, uAlpha: { value: 1 } },
-    vertexShader: /* glsl */ `
-      varying vec3 vNormal; varying vec3 vView; varying vec3 vLocal; varying vec2 vUv;
-      void main() { vUv = uv; vLocal = normalize(position); vec4 mv = modelViewMatrix * vec4(position, 1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uColor; uniform float uHit; uniform vec3 uHitDir; uniform float uAlpha;
-      varying vec3 vNormal; varying vec3 vView; varying vec3 vLocal; varying vec2 vUv;
+      uniform float uTime; uniform vec3 uColor; uniform float uHit; uniform vec3 uHitDir; uniform float uAlpha; uniform float uReveal; uniform float uHeight; uniform vec2 uCells; uniform float uBase;
+      varying vec3 vNormal; varying vec3 vView; varying vec3 vLocal; varying vec2 vUv; varying float vY;
       float hexEdge(vec2 p) {
-        p *= vec2(14.0, 8.0); vec2 r = vec2(1.0, 1.732); vec2 h = r * 0.5;
+        p *= uCells; vec2 r = vec2(1.0, 1.732); vec2 h = r * 0.5;
         vec2 a = mod(p, r) - h; vec2 b = mod(p - h, r) - h; vec2 g = dot(a, a) < dot(b, b) ? a : b;
         vec2 q = abs(g); return smoothstep(0.42, 0.5, max(q.x * 0.866 + q.y * 0.5, q.y));
       }
       void main() {
+        float k = vY / uHeight;
+        if (k > uReveal * 1.02) discard;
         float fres = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 2.4);
         float hex = hexEdge(vUv);
         float age = uTime - uHit; float d = acos(clamp(dot(vLocal, normalize(uHitDir)), -1.0, 1.0));
         float ripple = age > 0.0 && age < 1.6 ? smoothstep(0.25, 0.0, abs(d - age * 2.2)) * (1.0 - age / 1.6) : 0.0;
         float pulse = 0.85 + 0.15 * sin(uTime * 2.0 + vLocal.y * 6.0);
-        float a = (fres * 0.85 + hex * 0.22 * pulse + ripple * 1.4) * uAlpha;
-        gl_FragColor = vec4(uColor * (0.6 + fres + ripple * 2.0), a);
+        // The closing edge burns brighter until the shield is shut.
+        float rim = uReveal < 0.999 ? smoothstep(0.12, 0.0, uReveal - k) : 0.0;
+        float a = (fres * 0.85 + hex * uBase * pulse + uBase * 0.3 + ripple * 1.4 + rim) * uAlpha;
+        gl_FragColor = vec4(uColor * (0.6 + fres + ripple * 2.0 + rim), a);
         ${OUTPUT}
       }`,
     transparent: true, depthWrite: false, blending: glowBlending(), side: THREE.DoubleSide,
@@ -120,29 +72,24 @@ export function shockwaveMaterial(color) {
   })
 }
 
-/** Volumetric-looking forecast beam: an open cone with flowing noise bands; opacity follows Precog's confidence. */
-export function forecastConeMaterial(color) {
+/**
+ * Forecast arc: a tube from the attacker's host to a predicted target. Dashes run toward the target; how solid the arc
+ * is follows Precog's confidence. uLength is the arc's length, so dashes are the same size on every arc.
+ */
+export function forecastArcMaterial(color, confidence, length) {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uColor: { value: color.clone() }, uConfidence: { value: 0.5 }, uReveal: { value: 0 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv; varying vec3 vNormal; varying vec3 vView; varying vec3 vWorld;
-      void main() { vUv = uv; vec4 world = modelMatrix * vec4(position, 1.0); vWorld = world.xyz; vec4 mv = viewMatrix * world; vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    uniforms: { uTime: { value: 0 }, uColor: { value: color.clone() }, uConfidence: { value: confidence }, uReveal: { value: 0 }, uLength: { value: length } },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uColor; uniform float uConfidence; uniform float uReveal;
-      varying vec2 vUv; varying vec3 vNormal; varying vec3 vView; varying vec3 vWorld;
-      ${NOISE}
+      uniform float uTime; uniform vec3 uColor; uniform float uConfidence; uniform float uReveal; uniform float uLength; varying vec2 vUv;
       void main() {
-        float along = vUv.y;
-        if (along > uReveal) discard;
-        float facing = abs(dot(normalize(vNormal), normalize(vView)));
-        float body = pow(facing, 1.5);
-        float n = fbm(vec3(vWorld.xz * 0.6, along * 4.0 - uTime * 1.4));
-        float bands = 0.55 + 0.45 * sin((along * 18.0 - uTime * 5.0));
-        float a = body * (0.25 + 0.75 * n) * bands * (0.12 + 0.88 * uConfidence) * smoothstep(0.0, 0.08, along) * smoothstep(uReveal, uReveal - 0.05, along);
-        gl_FragColor = vec4(uColor * (1.2 + n), a * 0.85);
+        if (vUv.x > uReveal) discard;
+        float dash = smoothstep(0.0, 0.12, abs(fract(vUv.x * uLength * 0.9 - uTime * 1.5) - 0.5) - 0.18);
+        float a = mix(0.95, 0.2 + 0.25 * uConfidence, dash);
+        gl_FragColor = vec4(uColor * (0.9 + 0.5 * (1.0 - dash)), a * (0.45 + 0.55 * uConfidence));
         ${OUTPUT}
       }`,
-    transparent: true, depthWrite: false, blending: glowBlending(), side: THREE.DoubleSide,
+    transparent: true, depthWrite: false,
   })
 }
 
@@ -307,7 +254,7 @@ export function groundMaterial(colors) {
 export function particleMaterial(colors, pixelRatio = 1) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uTime: { value: 0 }, uPixelRatio: { value: pixelRatio }, uScale: { value: 380 },
+      uTime: { value: 0 }, uPixelRatio: { value: pixelRatio }, uScale: { value: 545 },
       uColors: { value: [colors.happened, colors.encrypted, colors.happened, colors.happened, colors.defended, colors.conduit].map((c) => c.clone()) },
     },
     vertexShader: /* glsl */ `
@@ -352,20 +299,29 @@ export function particleMaterial(colors, pixelRatio = 1) {
   })
 }
 
-/** Final grade: vignette, chromatic aberration (pulses on impacts) and fine grain. */
+/** The last pass: corner shade and glow go in, then vignette, chromatic aberration (pulses on impacts), fine grain,
+ * tone mapping and colour encoding. */
 export const FINISH_SHADER = {
-  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.9 }, uAberration: { value: 0 }, uTime: { value: 0 }, uGrain: { value: 0.014 } },
+  uniforms: { tDiffuse: { value: null }, tGlow: { value: null }, uGlow: { value: 0 }, tOcclusion: { value: null }, uOcclusion: { value: 0 }, uVignette: { value: 0.9 }, uAberration: { value: 0 }, uTime: { value: 0 }, uGrain: { value: 0.014 } },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uVignette; uniform float uAberration; uniform float uTime; uniform float uGrain; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform sampler2D tGlow; uniform float uGlow; uniform sampler2D tOcclusion; uniform float uOcclusion; uniform float uVignette; uniform float uAberration; uniform float uTime; uniform float uGrain; varying vec2 vUv;
     void main() {
       vec2 c = vUv - 0.5; float d = length(c);
-      vec2 off = c * uAberration * 0.012;
-      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+      vec3 col = texture2D(tDiffuse, vUv).rgb;
+      if (uAberration > 0.0) {
+        vec2 off = c * uAberration * 0.012;
+        col.r = texture2D(tDiffuse, vUv + off).r;
+        col.b = texture2D(tDiffuse, vUv - off).b;
+      }
+      if (uOcclusion > 0.0) col *= mix(1.0, texture2D(tOcclusion, vUv).r, uOcclusion);
+      if (uGlow > 0.0) col += texture2D(tGlow, vUv).rgb * uGlow;
       col *= mix(1.0, smoothstep(0.85, 0.25, d), uVignette * 0.55);
       float g = fract(sin(dot(vUv * (uTime + 1.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
       col += g * uGrain;
       gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`,
 }
 

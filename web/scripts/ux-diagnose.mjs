@@ -13,7 +13,7 @@ const EXPERIMENTS = {
   baseline: '',
   'fog off': 'engine.scene.fog = null',
   'tone mapping off': 'engine.renderer.toneMapping = 0; engine.renderer.toneMappingExposure = 1',
-  'host emissive off': "world.root.traverse((o) => { if (o.isMesh && o.material && o.material.emissive && /^hosts-|^host-|^infra/.test(o.name || '')) o.material.emissive.setScalar(0) })",
+  'host emissive off': "world.root.traverse((o) => { if (o.isMesh && o.material && o.material.emissive && /^models?-/.test(o.name || '')) o.material.emissive.setScalar(0) })",
   'env map off': 'engine.scene.environmentIntensity = 0',
   'metalness 0': "world.root.traverse((o) => { if (o.isMesh && o.material && 'metalness' in o.material) o.material.metalness = 0 })",
   'bloom off': 'if (engine.passes.bloom) engine.passes.bloom.enabled = false',
@@ -33,7 +33,7 @@ try {
       await context.addInitScript(() => { try { localStorage.setItem('precog-color-theme', 'light') } catch { /* ignore */ } })
       const page = await context.newPage()
       await login(page)
-      await openConsole(page, `?preset=demo-6&mode=sandbox&seed=1337&quality=${quality}&autoquality=0`)
+      await openConsole(page, `?preset=demo-6&mode=sandbox&seed=1337&quality=${quality}&autoquality=0&fly=0`)
       const body = code === '__ALL__' ? combined.join(';') : code
       if (code && code !== '__ALL__') combined.push(code)
       if (body) await page.evaluate(`(() => { const { engine, world } = window.__precogRange.internals(); ${body} })()`)

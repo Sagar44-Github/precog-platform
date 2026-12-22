@@ -36,10 +36,14 @@ export function GoalBanner({ session, network, recommendation }) {
   return (
     <div className="c-map-heading rng-map-heading rng-goal">
       <div>
-        <span className="c-eyebrow">Your goal · simulation</span>
-        <h1>{goal.title}</h1>
-        <p>{withTerms(goal.text)}</p>
-        {recommendation ? <p className="rng-goal-next"><Glyph name="arrow" size={16} /> {withTerms(recommendation.why)}</p> : null}
+        <header>
+          <span className="c-eyebrow">Your goal · simulation</span>
+          <h1>{goal.title}</h1>
+        </header>
+        <div>
+          <p>{withTerms(goal.text)}</p>
+          {recommendation ? <p className="rng-goal-next"><Glyph name="arrow" size={16} /> {withTerms(recommendation.why)}</p> : null}
+        </div>
       </div>
     </div>
   )

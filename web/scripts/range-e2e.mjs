@@ -203,7 +203,7 @@ async function main() {
     }, page)
 
     await step('boot', async (entry) => {
-      await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0`, { waitUntil: 'domcontentloaded' })
+      await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0&fly=0`, { waitUntil: 'domcontentloaded' })
       await page.locator('.rng-canvas').waitFor({ timeout: 30000 })
       await page.waitForFunction(() => window.__precogRange && window.__precogRange.hosts().length > 0, null, { timeout: 30000 })
       await page.locator('.rng-loading').waitFor({ state: 'detached', timeout: 30000 })
@@ -437,7 +437,7 @@ async function main() {
     }, page)
 
     await step('guided-demo', async () => {
-      await page.goto(`${base}/app/console?quality=low&autoquality=0&guide=1`, { waitUntil: 'domcontentloaded' })
+      await page.goto(`${base}/app/console?quality=low&autoquality=0&fly=0&guide=1`, { waitUntil: 'domcontentloaded' })
       await page.locator('.rng-guide').waitFor({ timeout: 20000 })
       await page.getByRole('button', { name: 'Do it' }).click()
       await page.waitForTimeout(2500)
@@ -447,7 +447,7 @@ async function main() {
     }, page)
 
     await step('auto-adversary', async () => {
-      await page.goto(`${base}/app/console?preset=office-40&mode=auto&seed=7&quality=low&autoquality=0`, { waitUntil: 'domcontentloaded' })
+      await page.goto(`${base}/app/console?preset=office-40&mode=auto&seed=7&quality=low&autoquality=0&fly=0`, { waitUntil: 'domcontentloaded' })
       await page.locator('.rng-canvas').waitFor({ timeout: 30000 })
       await page.waitForFunction(() => window.__precogRange?.hosts().length > 30, null, { timeout: 30000 })
       await page.getByRole('button', { name: 'Run', exact: true }).click()
@@ -467,7 +467,7 @@ async function main() {
 
     await step('light-theme-and-help', async () => {
       await page.evaluate(() => { window.localStorage.setItem('precog-color-theme', 'light') })
-      await page.goto(`${base}/app/console?quality=low&autoquality=0`, { waitUntil: 'domcontentloaded' })
+      await page.goto(`${base}/app/console?quality=low&autoquality=0&fly=0`, { waitUntil: 'domcontentloaded' })
       await page.locator('.rng-canvas').waitFor({ timeout: 30000 })
       await page.waitForTimeout(4000)
       const light = await shot(page, '24-light-theme')
@@ -483,7 +483,7 @@ async function main() {
       // Software WebGL renders High (SSAO, reflections, 2048² shadows) at well under 1 FPS at full size:
       // take this screenshot at a smaller size so it completes.
       await page.setViewportSize({ width: 960, height: 600 })
-      await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=high&autoquality=0`, { waitUntil: 'domcontentloaded' })
+      await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=high&autoquality=0&fly=0`, { waitUntil: 'domcontentloaded' })
       await page.locator('.rng-canvas').waitFor({ timeout: 30000 })
       await page.waitForTimeout(5000)
       const stats = await rangeStats(page)
@@ -499,7 +499,7 @@ async function main() {
       const out = []
       for (const size of sizes) {
         await page.setViewportSize({ width: size.width, height: size.height })
-        await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0`, { waitUntil: 'domcontentloaded' })
+        await page.goto(`${base}/app/console?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0&fly=0`, { waitUntil: 'domcontentloaded' })
         await page.locator('.rng-canvas, .rng-lite').first().waitFor({ timeout: 30000 })
         await page.waitForTimeout(1500)
         const fit = await page.evaluate(() => {
@@ -523,7 +523,7 @@ async function main() {
       for (const preset of ['office-40', 'enterprise-120', 'datacenter-150']) {
         for (const quality of (process.env.RANGE_E2E_PERF_QUALITY || 'low,medium').split(',')) {
           await step(`perf-${preset}-${quality}`, async () => {
-            await page.goto(`${base}/app/console?preset=${preset}&mode=sandbox&seed=1337&quality=${quality}&autoquality=0`, { waitUntil: 'domcontentloaded' })
+            await page.goto(`${base}/app/console?preset=${preset}&mode=sandbox&seed=1337&quality=${quality}&autoquality=0&fly=0`, { waitUntil: 'domcontentloaded' })
             await page.locator('.rng-canvas').waitFor({ timeout: 40000 })
             await page.waitForFunction(() => window.__precogRange?.hosts().length > 30, null, { timeout: 40000 })
             await page.waitForTimeout(3000)

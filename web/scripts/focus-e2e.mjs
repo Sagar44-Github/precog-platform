@@ -20,7 +20,7 @@ const { GL_ARGS, login, measure, openConsole, startBackend, waitForBackend } = a
 const webRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const shots = join(webRoot, 'e2e-artifacts', 'focus')
 const THEMES = (process.env.FOCUS_THEMES || 'dark,light').split(',')
-const QUERY = '?preset=demo-6&mode=sandbox&seed=1337&quality=medium&autoquality=0&ui=advanced'
+const QUERY = '?preset=demo-6&mode=sandbox&seed=1337&quality=medium&autoquality=0&fly=0&ui=advanced'
 const IDLE_MS = 3000
 const results = []
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
@@ -88,11 +88,11 @@ async function themeRun(browser, theme, errors) {
   await openConsole(page, QUERY)
   console.log(`-- ${theme}`)
 
-  await check(`${theme}: Focus view hides the sidebar, header and data-scope strip; the canvas fills the window`, async () => {
+  await check(`${theme}: Focus view hides the sidebar and header; the canvas fills the window`, async () => {
     assert(await shown(page, '.app-sidebar') && await shown(page, '.app-topbar'), 'shell chrome not showing before Focus view')
     assert(!(await focusOn(page)), 'Focus view on at load')
     await enterByButton(page)
-    for (const sel of ['.app-sidebar', '.app-topbar', '.workspace-context', '.app-breadcrumb']) assert(!(await shown(page, sel)), `${sel} still visible`)
+    for (const sel of ['.app-sidebar', '.app-topbar', '.app-breadcrumb']) assert(!(await shown(page, sel)), `${sel} still visible`)
     assert(await shown(page, '.rng-sim'), 'SIMULATION badge hidden')
     const box = await page.locator('.rng-canvas').boundingBox()
     const vp = page.viewportSize()

@@ -49,7 +49,7 @@ export const TOURS = [
     route: CONSOLE,
     prepare: async (h) => { if (!h.session()) await h.sandbox(); h.ui('simple'); h.stage('world') },
     steps: [
-      { title: 'This is a simulation', target: '.rng-sim', text: 'The live console runs a closed simulation of a small company network. Nothing here touches a real network: every attack is a labelled change of state in a model.' },
+      { title: 'This is a simulation', target: '.rng-sim, .app-topbar .sim-badge', text: 'The live console runs a closed simulation of a small company network. Nothing here touches a real network: every attack is a labelled change of state in a model.' },
       { title: 'Your goal', target: '.rng-goal, .rng-map-heading', text: 'This banner says what to aim for in the current mode, and the next sensible move. It updates as you play.' },
       { title: 'The map', target: '.rng-stage', scene: { focus: (h) => h.network()?.crown_jewel, pulse: (h) => h.network()?.crown_jewel }, text: 'Each block is a host, grouped into districts. The pulsing one is the crown jewel the attacker wants. Drag to pan, scroll to zoom, right-drag to rotate.' },
       { title: 'Next step', target: '.rng-actionbar, .rng-tools', text: 'The suggested action is highlighted. An action you cannot use yet says why. Switch to Advanced in the view bar for every action.' },

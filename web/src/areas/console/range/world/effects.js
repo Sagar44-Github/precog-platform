@@ -49,9 +49,9 @@ export class EffectManager {
     this.active = []
     this.rng = mulberry(7)
     this.circle = new THREE.CircleGeometry(1, 64)
-    this.packetGeo = new THREE.OctahedronGeometry(0.28, 0)
-    this.cubeGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22)
-    this.frameGeo = new THREE.PlaneGeometry(0.9, 0.6)
+    this.packetGeo = new THREE.OctahedronGeometry(0.36, 0)
+    this.cubeGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3)
+    this.frameGeo = new THREE.PlaneGeometry(1.3, 0.9)
     this.counts = { spawned: 0 }
   }
 
@@ -67,10 +67,10 @@ export class EffectManager {
 
   trail(points, { color = 'happened', speed = 1, thin = false, result = 'success' } = {}) {
     if (!points || points.length < 2) return null
-    const path = createPath(points, { kind: 'catmull', samples: 10 })
-    const geometry = ribbonGeometry(path, Math.min(240, Math.max(32, Math.round(path.length * 3))))
+    const path = createPath(points, { kind: 'linear', samples: 2 })
+    const geometry = ribbonGeometry(path, Math.min(400, Math.max(48, Math.round(path.length * 6))))
     const material = trailMaterial(this.color(color))
-    material.uniforms.uWidth.value = thin ? 0.09 : 0.2
+    material.uniforms.uWidth.value = thin ? 0.1 : 0.22
     material.uniforms.uTail.value = Math.min(0.6, 9 / Math.max(path.length, 1))
     const mesh = new THREE.Mesh(geometry, material)
     mesh.renderOrder = 6
@@ -107,7 +107,7 @@ export class EffectManager {
     const material = shockwaveMaterial(this.color(color))
     const mesh = new THREE.Mesh(this.circle, material)
     mesh.rotation.x = -Math.PI / 2
-    mesh.position.set(at[0], 0.06, at[2])
+    mesh.position.set(at[0], 0.09, at[2])
     mesh.scale.setScalar(size)
     mesh.renderOrder = 4
     this.group.add(mesh)
@@ -123,14 +123,14 @@ export class EffectManager {
   burst(at, { color = 'happened', count = 50, kind = KIND.spark, speed = 4 } = {}) {
     if (this.reduced) count = Math.round(count / 4)
     const limit = this.world.engine.quality.particles
-    this.particles.burst([at[0], at[1] + 1, at[2]], { count: Math.min(count, Math.round(limit / 20)), kind, speed, rng: this.rng })
+    this.particles.burst([at[0], at[1] + 0.2, at[2]], { count: Math.min(count, Math.round(limit / 20)), kind, speed, rng: this.rng })
     return null
   }
 
   /** An encrypted (lock) or plain packet riding a path; tampered packets shatter half way. */
   packet(points, { encrypted = true, tampered = false } = {}) {
     if (!points || points.length < 2) return null
-    const path = createPath(points, { kind: 'catmull', samples: 8 })
+    const path = createPath(points, { kind: 'linear', samples: 2 })
     const color = this.color(tampered ? 'happened' : encrypted ? 'encrypted' : 'conduit')
     const material = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.4, metalness: 0.3, roughness: 0.3 })
     const dissolve = applyDissolve(material, this.color('happened'))
@@ -171,7 +171,7 @@ export class EffectManager {
 
   exfil(points, { megabytes = 0 } = {}) {
     if (!points || points.length < 2) return null
-    const path = createPath(points, { kind: 'catmull', samples: 8 })
+    const path = createPath(points, { kind: 'linear', samples: 2 })
     const samples = path.sample(32)
     const count = Math.min(120, 30 + Math.round(megabytes / 8))
     this.particles.stream(samples, { count, duration: 2.2, life: 0.55, size: 0.3, kind: KIND.exfil, rng: this.rng })
@@ -201,7 +201,7 @@ export class EffectManager {
 
   image(points, { detected = false } = {}) {
     if (!points || points.length < 2) return null
-    const path = createPath(points, { kind: 'catmull', samples: 8 })
+    const path = createPath(points, { kind: 'linear', samples: 2 })
     const color = this.color(detected ? 'detected' : 'happened')
     const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
     const frame = new THREE.Mesh(this.frameGeo, material)
@@ -215,7 +215,7 @@ export class EffectManager {
       update(dt) {
         t += dt
         const p = path.point(Math.min(1, t / travel))
-        frame.position.set(p[0], p[1] + 0.4, p[2])
+        frame.position.set(p[0], p[1] + 0.75, p[2])
         frame.lookAt(frame.position.x, frame.position.y, frame.position.z + 1)
         frame.rotation.y = t * 2
         return t < travel + 0.2
@@ -239,10 +239,10 @@ export class EffectManager {
     })
   }
 
-  /** Rising rings (patch applied / keys rotated). */
+  /** Rings rising around a host from its base (patch applied, keys rotated). at: the host's base. */
   rings(at, { color = 'defended', count = 3 } = {}) {
     const material = new THREE.MeshBasicMaterial({ color: this.color(color), transparent: true, opacity: 0.9, blending: glowBlending(), depthWrite: false })
-    const geometry = new THREE.TorusGeometry(0.9, 0.04, 6, 40)
+    const geometry = new THREE.TorusGeometry(1.5, 0.05, 6, 48)
     const meshes = Array.from({ length: count }, (_, i) => {
       const m = new THREE.Mesh(geometry, material)
       m.rotation.x = Math.PI / 2
@@ -255,7 +255,7 @@ export class EffectManager {
       kind: 'rings',
       update(dt) {
         t += dt
-        meshes.forEach((m, i) => { m.position.y = at[1] + 0.2 + i * 0.35 + t * 1.8; m.scale.setScalar(1 + t * 0.4) })
+        meshes.forEach((m, i) => { m.position.y = at[1] + 0.15 + i * 0.35 + t * 1.8; m.scale.setScalar(1 + t * 0.12) })
         material.opacity = Math.max(0, 0.9 - t * 0.6)
         return t < 1.5
       },

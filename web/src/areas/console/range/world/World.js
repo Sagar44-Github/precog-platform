@@ -1,36 +1,42 @@
-// The cyber-range digital twin: districts, hosts, racks, infrastructure, energy conduits, persistent
-// state visuals (shields, holographic twins, breach crystals, anchors, domes), forecast fields and effects.
+// The cyber-range digital twin: the building with its rooms, the animated host and device models, the cables with the
+// data moving through them, and everything that shows state on top: signs, shields, isolation fields, gates that close,
+// decoy twins, the forecast and the short event effects.
 import * as THREE from 'three'
-import { glowBlending, sceneTheme, setGlowBlending } from '../engine/sceneTheme.js'
+import { sceneTheme, setGlowBlending } from '../engine/sceneTheme.js'
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { arcPoints, createPath } from '../engine/curves.js'
-import { conduitMaterial, forecastConeMaterial, GROUND_SHADER, groundMaterial, hologramMaterial, shieldMaterial, skyMaterial } from '../engine/shaders.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { arcPoints } from '../engine/curves.js'
+import { glassMaterial, modelMaterial, modelUniforms } from '../engine/modelMaterial.js'
+import { forecastArcMaterial, GROUND_SHADER, groundMaterial, hologramMaterial, shieldMaterial, skyMaterial } from '../engine/shaders.js'
 import { KIND, ParticleSystem } from '../engine/particles.js'
 import { computeLayout } from './layout.js'
-import { hostGeometry, hostHeight, infraGeometry, rackGeometry } from './hostMeshes.js'
+import { gateShutterGeometry, hostGeometry, hostHeight } from './hostMeshes.js'
+import { GATE } from './scale.js'
+import { buildNames, buildRooms, GROUND_LEVEL, namesMaterial, WALLS } from './rooms.js'
+import { CableLayer, LINK_CODE } from './cableLayer.js'
+import { ModelLayer } from './modelLayer.js'
+import { bracketGeometry, MarkLayer } from './marks.js'
 import { EffectManager } from './effects.js'
-import { hostReason, labelScale, layoutLabels, zoneTextOpacity } from './labelLayout.js'
+import { DEFAULT_BUDGET, hostReason, labelScale, layoutLabels } from './labelLayout.js'
 import { applyArrangement, emptyArrangement, zoneMembers } from './arrange.js'
 import { effectsFor } from '../logic/effects.js'
 
-const LINK_RADIUS = { wan: 0.13, trunk: 0.1, uplink: 0.075, access: 0.045 }
-const LINK_LIFT = { wan: 0.22, trunk: 0.2, uplink: 0.16, access: 0.1 }
-const STATE_CODE = { normal: 0, cut: 1 }
-const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0)
-
-class PathCurve extends THREE.Curve {
-  constructor(path) { super(); this.path = path }
-  getPoint(t, target = new THREE.Vector3()) { const p = this.path.point(t); return target.set(p[0], p[1], p[2]) }
-}
+/** Height of each network device (labels and effects sit above it). */
+const INFRA_TOP = { internet: 3.75, firewall: 3.1, router: 0.95, switch: 0.5 }
+const UNIT_TOP = 0.42
+/** Networks this small name every host all the time. */
+const NAME_ALL = 12
+/** The label rules were written for a 50 degree lens: distances are converted, so they mean the same size on screen. */
+const LENS = Math.tan(THREE.MathUtils.degToRad(25))
 
 export class World {
   constructor(engine, colors, { onLabelClick } = {}) {
     this.engine = engine
     this.colors = colors
     this.light = Boolean(colors.light)
-    // Every theme-dependent rendering choice (blending, lighting, material response, state gains, outlines).
+    // Every theme-dependent rendering choice (blending, lighting, material response, state gains).
     this.theme = colors.scene || sceneTheme(colors)
     setGlowBlending(this.theme.blending)
     this.onLabelClick = onLabelClick
@@ -54,7 +60,6 @@ export class World {
     this.labelMode = 'smart'
     this.arrangement = emptyArrangement()
     this.smart = new Set()
-    this.zoneTexts = []
     this.leaders = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     this.leaders.setAttribute('class', 'rng-leaders')
     this.leaders.setAttribute('aria-hidden', 'true')
@@ -66,7 +71,13 @@ export class World {
     this.showBounds = false
     this.lodCounts = { high: 0, low: 0 }
     this.time = 0
-    this._lodTimer = 0
+    this._lodTimer = 1
+    this.shared = modelUniforms(colors, this.theme)
+    // How high each side's walls stand, by WALLS index; sides that face the camera go down to 0.
+    this.walls = [1, 1, 1, 1, 1]
+    // Frames run before the first network arrives, so everything update() walks over starts empty.
+    this.gates = {}
+    this.marks = {}
     this._buildEnvironment()
     this.particles = new ParticleSystem(colors, engine.quality.particles * 2, engine.renderer.getPixelRatio())
     engine.scene.add(this.particles.points)
@@ -109,13 +120,8 @@ export class World {
     rim.name = 'rim-light'
     scene.add(rim)
     this.rimLight = rim
-    this.spot = new THREE.SpotLight(new THREE.Color(1, 1, 1), 0, 40, Math.PI / 9, 0.45, 1.2)
-    this.spot.name = 'selection-spotlight'
-    this.spot.castShadow = false
-    scene.add(this.spot)
-    scene.add(this.spot.target)
-    this.breachLights = Array.from({ length: 4 }, (_, i) => {
-      const light = new THREE.PointLight(c.happened, 0, 9, 1.6)
+    this.breachLights = Array.from({ length: 2 }, (_, i) => {
+      const light = new THREE.PointLight(c.happened, 0, 11, 1.5)
       light.name = `breach-light-${i}`
       scene.add(light)
       return light
@@ -133,7 +139,11 @@ export class World {
     let ground
     if (this.engine.quality.reflections) {
       const shader = { ...GROUND_SHADER, uniforms: THREE.UniformsUtils.clone(GROUND_SHADER.uniforms) }
-      ground = new Reflector(geometry, { clipBias: 0.003, textureWidth: 1024, textureHeight: 1024, color: new THREE.Color(1, 1, 1), shader })
+      ground = new Reflector(geometry, { clipBias: 0.003, textureWidth: 512, textureHeight: 512, multisample: 0, color: new THREE.Color(1, 1, 1), shader })
+      // The mirror image is blurred anyway: half the frames and a small buffer are enough for it.
+      const mirror = ground.onBeforeRender
+      let turn = 0
+      ground.onBeforeRender = (...args) => { turn += 1; if (turn % 2) mirror.apply(ground, args) }
       ground.material.uniforms.uGround.value.copy(this.colors.ground)
       ground.material.uniforms.uGrid.value.copy(this.colors.grid)
       ground.material.uniforms.uReflect.value = this.theme.reflect
@@ -141,6 +151,7 @@ export class World {
       ground = new THREE.Mesh(geometry, groundMaterial(this.colors))
     }
     ground.rotation.x = -Math.PI / 2
+    ground.position.y = GROUND_LEVEL
     ground.name = 'ground'
     ground.receiveShadow = true
     this.engine.scene.add(ground)
@@ -149,49 +160,51 @@ export class World {
     if (!this.shadowCatcher) {
       this.shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShadowMaterial({ opacity: this.theme.shadowOpacity }))
       this.shadowCatcher.rotation.x = -Math.PI / 2
-      this.shadowCatcher.position.y = 0.01
+      this.shadowCatcher.position.y = GROUND_LEVEL + 0.01
       this.shadowCatcher.receiveShadow = true
       this.shadowCatcher.name = 'shadow-catcher'
       this.engine.scene.add(this.shadowCatcher)
     }
   }
 
-  _onQuality(q) {
+  _onQuality() {
     this._buildGround()
     this.particles.material.uniforms.uPixelRatio.value = this.engine.renderer.getPixelRatio()
+    this._lodTimer = 1
     this._refreshLabels()
   }
 
   // ---------- build ----------
   build(network) {
     this.clearNetwork()
+    this._towards = null
     this.network = network
     this.baseLayout = computeLayout(network)
     // The user's own placement (Arrange mode); drawing only, never the simulation.
     this.layout = applyArrangement(this.baseLayout, this.arrangement)
     this.hostsById = Object.fromEntries(network.hosts.map((h) => [h.id, h]))
     this.infraById = Object.fromEntries((network.infra || []).map((i) => [i.id, i]))
-    this._buildDistricts()
-    this._buildHosts()
-    this._buildRacks()
-    this._buildInfra()
-    this._buildConduits()
+    this._buildRooms()
+    this._buildModels()
+    this._buildCables()
+    this._buildGates()
     this._buildMarkers()
-    this.particles.ambient(this.layout.bounds, Math.round(this.engine.quality.particles / 24))
     const { minX, maxX, minZ, maxZ } = this.layout.bounds
     const span = Math.max(maxX - minX, maxZ - minZ)
     const cam = this.keyLight.shadow.camera
-    cam.left = -span * 0.7
-    cam.right = span * 0.7
-    cam.top = span * 0.7
-    cam.bottom = -span * 0.7
+    cam.left = -span * 0.66
+    cam.right = span * 0.66
+    cam.top = span * 0.6
+    cam.bottom = -span * 0.6
     cam.near = 1
     cam.far = 260
     cam.updateProjectionMatrix()
     const c = this.layout.bounds.center
     this.keyLight.position.set(c[0] + 45, 80, c[2] + 35)
     this.keyLight.target.position.set(c[0], 0, c[2])
-    this.engine.scene.fog.density = Math.min(0.006, 0.9 / Math.max(span, 60)) * this.theme.fogScale
+    this.engine.scene.fog.density = Math.min(0.004, 0.62 / Math.max(span, 60)) * this.theme.fogScale
+    this._lodTimer = 1
+    this.engine.touchShadows()
     return this.layout
   }
 
@@ -215,54 +228,37 @@ export class World {
   }
 
   /**
-   * Live feedback while dragging in Arrange mode: moves the host (or the district and its members), its label and
-   * halo, and draws straight guide lines for the links that touch what moved. The drop rebuilds the city properly.
+   * Live feedback while dragging in Arrange mode: moves the host (or the district and its members) and its label, and
+   * draws straight guide lines for the links that touch what moved. The drop rebuilds the site properly.
    * previewMove(null) puts everything back.
    */
   previewMove(kind, id, to) {
-    const layer = this.hostLayer
-    const m = new THREE.Matrix4()
     const moves = {}
     const restore = !kind
-    if (restore) for (const nid of Object.keys(this._previewed || {})) moves[nid] = this.groundPosition(nid)
-    else if (kind === 'node') moves[id] = to
+    if (restore) {
+      for (const nid of Object.keys(this._previewed || {})) moves[nid] = this.groundPosition(nid)
+      this.zoneShift.forEach((v) => v.set(0, 0))
+    } else if (kind === 'node') moves[id] = to
     else {
-      const d = this.layout.districts.find((it) => it.id === id)
-      if (!d) return
+      const i = this.layout.districts.findIndex((it) => it.id === id)
+      if (i < 0) return
+      const d = this.layout.districts[i]
       const dx = to[0] - d.center[0]
       const dz = to[1] - d.center[1]
       for (const nid of zoneMembers(this.layout, id)) {
         const p = this.layout.nodes[nid].position
         moves[nid] = [p[0] + dx, p[2] + dz]
       }
-      for (const name of [`district-${id}`, `district-edge-${id}`, `zone-text-${id}`]) {
-        const o = this.static.getObjectByName(name)
-        if (!o) continue
-        o.userData.home = o.userData.home || o.position.clone()
-        o.position.set(o.userData.home.x + dx, o.userData.home.y, o.userData.home.z + dz)
-      }
+      this.zoneShift[i].set(dx, dz)
+      for (const n of Object.values(this.layout.nodes)) if (n.zone === id && n.rackBase) this.models.move(`rack:${n.rack}`, n.rackBase[0] + dx, n.rackBase[2] + dz)
     }
-    if (restore) {
-      for (const o of this.static.children) if (o.userData.home) { o.position.copy(o.userData.home); delete o.userData.home }
-    }
+    if (restore) for (const n of Object.values(this.layout.nodes)) if (n.rackBase) this.models.move(`rack:${n.rack}`, n.rackBase[0], n.rackBase[2])
     for (const [nid, ground] of Object.entries(moves)) {
       if (!ground) continue
       const n = this.layout.nodes[nid]
-      const y = n.position[1]
-      const e = layer?.entries[nid]
-      if (e && this.instancing) {
-        for (const mesh of layer.meshes) {
-          if (mesh.userData.type !== e.type) continue
-          m.makeTranslation(ground[0], y, ground[1])
-          mesh.setMatrixAt(e.index, mesh.userData.lod === e.lod ? m : HIDDEN)
-          mesh.instanceMatrix.needsUpdate = true
-        }
-        m.makeTranslation(ground[0], y + 0.16, ground[1])
-        if (y <= 0.5) layer.halo.setMatrixAt(e.halo, m)
-        layer.halo.instanceMatrix.needsUpdate = true
-      } else if (e?.mesh) e.mesh.position.set(ground[0], y, ground[1])
-      const infra = (this.infraMeshes || []).find((o) => o.userData.id === nid)
-      if (infra) infra.position.set(ground[0], infra.position.y, ground[1])
+      this.models.move(nid, ground[0], ground[1])
+      const gate = this.gates[nid]
+      if (gate) gate.mesh.position.set(ground[0], GATE.height, ground[1])
       for (const key of [`host:${nid}`, `infra:${nid}`]) {
         const label = this.labels.get(key)
         if (!label) continue
@@ -272,12 +268,13 @@ export class World {
       }
     }
     this._previewed = restore ? null : { ...(this._previewed || {}), ...Object.fromEntries(Object.keys(moves).map((k) => [k, true])) }
+    this.engine.touchShadows()
     // Guide lines for every link that touches a moved node.
     this.previewLines?.removeFromParent()
     this.previewLines?.geometry.dispose()
     this.previewLines?.material.dispose()
     this.previewLines = null
-    if (this.conduits) this.conduits.material.uniforms.uIntensity.value = restore ? this.theme.conduitIntensity : this.theme.conduitIntensity * 0.35
+    this.cables?.dim(!restore)
     if (restore) return
     const at = (nid) => {
       const g = moves[nid] || this.groundPosition(nid)
@@ -309,8 +306,17 @@ export class World {
     for (const label of this.labels.values()) { label.removeFromParent(); label.element.remove() }
     this.labels.clear()
     this.smart.clear()
-    for (const t of this.zoneTexts) t.material.map?.dispose()
-    this.zoneTexts = []
+    this._clearForecast()
+    this._forecastKey = undefined
+    this.models?.dispose()
+    this.models = null
+    this.cables?.dispose()
+    this.cables = null
+    for (const layer of Object.values(this.marks || {})) layer.dispose()
+    this.marks = {}
+    this.names?.material.uniforms.uMap.value.dispose()
+    this.names = null
+    this.gates = {}
     const disposeTree = (group) => {
       group.traverse((o) => {
         if (o.isCSS2DObject) o.element.remove()
@@ -322,337 +328,194 @@ export class World {
     }
     disposeTree(this.static)
     disposeTree(this.dynamic)
-    this.hostLayer = null
   }
 
+  get linkPaths() { return this.cables?.paths || new Map() }
+
+  /** World position of a node; lift 0 is its base, 1 the top of its model. */
   nodePosition(id, lift = 0) {
     const n = this.layout?.nodes[id]
     if (!n) return null
-    const top = n.kind === 'host' ? (n.rack ? 0.25 : hostHeight(this.hostsById[id]?.type)) : (n.type === 'internet' ? 0 : n.type === 'firewall' ? 1.7 : 0.5)
-    return [n.position[0], n.position[1] + top * lift, n.position[2]]
+    const top = n.kind === 'host' ? (n.rack ? UNIT_TOP : hostHeight(this.hostsById[id]?.type)) : INFRA_TOP[n.type] ?? 0.5
+    // A rack server is seen from the front: its marks and effects sit at its face, not inside the rack.
+    return [n.position[0], n.position[1] + top * lift, n.position[2] + (n.rack && lift ? 0.8 : 0)]
   }
 
-  _buildDistricts() {
+  _buildRooms() {
     const c = this.colors
-    for (const d of this.layout.districts) {
-      const [w, dd] = d.size
-      const shape = roundedRect(w, dd, 1.4)
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.08, bevelSegments: 2, curveSegments: 6 })
-      geo.rotateX(-Math.PI / 2)
-      const zoneColor = c[`zone_${d.id}`] || c.conduit
-      const mat = new THREE.MeshStandardMaterial({ color: c.ground.clone().lerp(c.hostBody, this.theme.district.body).lerp(zoneColor, this.theme.district.zone), metalness: 0.3, roughness: 0.7 })
-      const platform = new THREE.Mesh(geo, mat)
-      platform.position.set(d.center[0], 0, d.center[1])
-      platform.receiveShadow = true
-      platform.name = `district-${d.id}`
-      platform.userData = { kind: 'zone', id: d.id }
-      this.static.add(platform)
-      const ring = roundedRect(w + 0.5, dd + 0.5, 1.6)
-      ring.holes.push(roundedRect(w + 0.1, dd + 0.1, 1.45))
-      const edgeGeo = new THREE.ExtrudeGeometry(ring, { depth: 0.06, bevelEnabled: false, curveSegments: 6 })
-      edgeGeo.rotateX(-Math.PI / 2)
-      const edge = new THREE.Mesh(edgeGeo, new THREE.MeshBasicMaterial({ color: zoneColor.clone().multiplyScalar(this.theme.gain.edge), toneMapped: false }))
-      edge.position.set(d.center[0], 0.36, d.center[1])
-      edge.name = `district-edge-${d.id}`
-      this.static.add(edge)
-      this._zoneText(d)
+    const rooms = buildRooms(this.layout, c)
+    this.slab = rooms.slab
+    this.zoneShift = rooms.zones.map(() => new THREE.Vector2(0, 0))
+    this.zoneShift.push(new THREE.Vector2(0, 0)) // the platform
+    const material = modelMaterial(this.shared, this.theme, { kind: 'room', shift: this.zoneShift, walls: this.walls, model: this.materialModel })
+    this.roomMaterial = material
+    const solid = new THREE.Mesh(rooms.solid, material)
+    solid.name = 'rooms'
+    solid.castShadow = solid.receiveShadow = true
+    this.static.add(solid)
+    if (rooms.frame) {
+      const frame = new THREE.Mesh(rooms.frame, material)
+      frame.name = 'room-frames'
+      frame.receiveShadow = true
+      this.static.add(frame)
     }
-    this.pickZones = this.static.children.filter((o) => o.userData?.kind === 'zone')
+    if (rooms.glass) {
+      const glass = new THREE.Mesh(rooms.glass, glassMaterial(c.glass, this.theme, this.zoneShift, this.walls))
+      glass.name = 'room-glass'
+      glass.renderOrder = 2
+      this.static.add(glass)
+    }
+    this._buildNames()
+    if (document.fonts && document.fonts.status !== 'loaded') {
+      const { layout } = this
+      document.fonts.ready.then(() => { if (this.layout === layout && this.names) this._buildNames() })
+    }
+    // Flat invisible targets for picking a district.
+    this.pickZones = this.layout.districts.map((d) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(d.size[0], d.size[1]).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial())
+      mesh.position.set(d.center[0], 0.02, d.center[1])
+      mesh.visible = false
+      mesh.updateMatrixWorld()
+      mesh.name = `district-${d.id}`
+      mesh.userData = { kind: 'zone', id: d.id }
+      this.static.add(mesh)
+      return mesh
+    })
   }
 
-  /** District name painted flat on the ground in front of the district; it fades out when the camera is close. */
-  _zoneText(d) {
-    const canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = 128
-    const ctx = canvas.getContext('2d')
-    const font = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'sans-serif'
-    const hex = (color) => `#${color.getHexString(THREE.SRGBColorSpace)}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
-    ctx.fillStyle = hex(this.colors.label)
-    ctx.font = `600 70px ${font}`
-    ctx.fillText(String(d.name), 256, 46, 500)
-    ctx.fillStyle = hex(this.colors.muted)
-    ctx.font = `400 34px ${font}`
-    ctx.fillText(`${d.hostCount} host${d.hostCount === 1 ? '' : 's'}`, 256, 100, 500)
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.anisotropy = 4
-    const w = Math.max(9, Math.min(d.size[0] + 2, 18))
-    const h = w / 4
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }))
-    mesh.rotation.x = -Math.PI / 2
-    mesh.position.set(d.center[0], 0.06, d.center[1] + d.size[1] / 2 + h / 2 + 0.7)
-    mesh.name = `zone-text-${d.id}`
-    mesh.userData = { kind: 'zone-text', id: d.id }
-    mesh.renderOrder = 2
-    this.static.add(mesh)
-    this.zoneTexts.push(mesh)
+  /** The room names, drawn with the interface's font. */
+  _buildNames() {
+    if (this.names) {
+      this.names.removeFromParent()
+      this.names.geometry.dispose()
+      this.names.material.uniforms.uMap.value.dispose()
+      this.names.material.dispose()
+    }
+    const { geometry, texture, boxes } = buildNames(this.layout)
+    this.nameBoxes = boxes
+    this.names = new THREE.Mesh(geometry, namesMaterial(texture, this.colors.label, this.zoneShift))
+    this.names.name = 'district-names'
+    this.names.frustumCulled = false
+    this.names.renderOrder = 3
+    this.static.add(this.names)
   }
 
-  _hostColor(hostId, state) {
+  _zoneColor(zone) { return this.colors[`zone_${zone}`] || this.colors.conduit }
+
+  /** How a host looks in its state: accent colour and [tint, alarm, powered down, highlighted]. */
+  _hostLook(id, state) {
     const c = this.colors
-    const host = this.hostsById[hostId]
-    const base = c.hostBody.clone().lerp(c[`zone_${host?.zone}`] || c.conduit, 0.22)
     const st = state?.state || 'normal'
-    if (this.debugView === 'lod') return null
-    const gain = this.theme.gain
-    if (st === 'compromised') return c.happened.clone().multiplyScalar(gain.compromised)
-    if (st === 'contained') return c.defended.clone().multiplyScalar(gain.contained)
-    if (st === 'shadowed') return c.shadow.clone().multiplyScalar(gain.shadowed)
-    if (this.selection?.kind === 'host' && this.selection.id === hostId) return this.theme.selected(base)
-    if (this.hover?.kind === 'host' && this.hover.id === hostId) return this.theme.hover(base)
-    return base
+    const lit = this.selection?.kind === 'host' && this.selection.id === id ? 1 : this.hover?.kind === 'host' && this.hover.id === id ? 0.6 : 0
+    if (st === 'compromised') return [c.happened, [1, 1, 0, lit]]
+    if (st === 'contained') return [c.defended, [0.85, 0, 1, lit]]
+    if (st === 'shadowed') return [c.shadow, [0.75, 0, 0, lit]]
+    return [this._zoneColor(this.hostsById[id]?.zone), [0, 0, 0, lit]]
   }
 
-  _hostMaterial(color = null) {
-    const opts = { vertexColors: false }
-    const m = this.materialModel === 'phong'
-      ? new THREE.MeshPhongMaterial({ ...opts, color: color || new THREE.Color(1, 1, 1), specular: new THREE.Color(0.55, 0.6, 0.65), shininess: 70, emissive: new THREE.Color().setScalar(this.theme.host.emissive) })
-      : new THREE.MeshStandardMaterial({ ...opts, color: color || new THREE.Color(1, 1, 1), metalness: this.theme.host.metalness, roughness: this.theme.host.roughness, emissive: new THREE.Color().setScalar(this.theme.host.emissive), envMapIntensity: this.theme.host.envMapIntensity })
-    // Per-instance colour drives the emissive glow too, so a compromised (red) host visibly burns.
-    m.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance *= vColor;\n#endif')
-    }
-    m.customProgramCacheKey = () => `host-${this.materialModel}`
-    m.userData.base = { color: m.color.clone(), specular: m.specular?.clone(), metalness: m.metalness, roughness: m.roughness }
-    return m
+  _infraLook(item) {
+    const c = this.colors
+    const lit = this.selection?.kind === 'infra' && this.selection.id === item.id ? 1 : this.hover?.kind === 'infra' && this.hover.id === item.id ? 0.6 : 0
+    const closed = item.type === 'firewall' && this.gates[item.id]?.closed
+    const color = closed ? c.defended : item.type === 'firewall' ? c.hazard : item.type === 'switch' ? this._zoneColor(item.zone) : item.type === 'router' ? c.zone_core : c.conduit
+    return [color, [0, 0, 0, lit]]
   }
 
-  /** Dark back-face hull, pushed out along the normals: a cheap outline that keeps light-theme hosts crisp. */
-  _outlineMaterial() {
-    const m = new THREE.MeshBasicMaterial({ color: this.theme.outline, side: THREE.BackSide })
-    m.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = transformed * 1.04 + normal * 0.045;')
-    }
-    m.customProgramCacheKey = () => 'host-outline'
-    return m
-  }
-
-  _buildHosts() {
+  _buildModels() {
     const entries = []
     for (const host of this.network.hosts) {
-      if (host.decoy) continue
       const node = this.layout.nodes[host.id]
-      if (!node) continue
-      entries.push({ id: host.id, type: host.type, position: node.position, lod: 'high' })
+      if (host.decoy || !node) continue
+      entries.push({ id: host.id, kind: 'host', key: node.rack ? `unit:${host.type}` : `host:${host.type}`, position: node.position })
     }
-    const byType = new Map()
-    entries.forEach((e) => {
-      if (!byType.has(e.type)) byType.set(e.type, [])
-      byType.get(e.type).push(e)
-    })
-    const layer = { entries: Object.fromEntries(entries.map((e) => [e.id, e])), meshes: [], outlines: [], pick: new Map(), byType, individual: [] }
-    const matrix = new THREE.Matrix4()
-    if (this.instancing) {
-      for (const [type, list] of byType) {
-        for (const lod of ['high', 'low']) {
-          const geometry = hostGeometry(type, lod)
-          geometry.userData.shared = true
-          const mesh = new THREE.InstancedMesh(geometry, this._hostMaterial(), list.length)
-          mesh.name = `hosts-${type}-${lod}`
-          mesh.castShadow = lod === 'high'
-          mesh.receiveShadow = true
-          mesh.userData = { kind: 'host-instances', type, lod }
-          list.forEach((e, i) => {
-            e.index = i
-            matrix.makeTranslation(e.position[0], e.position[1], e.position[2])
-            mesh.setMatrixAt(i, lod === 'high' ? matrix : HIDDEN)
-            mesh.setColorAt(i, this._hostColor(e.id, null))
-          })
-          mesh.instanceMatrix.needsUpdate = true
-          mesh.instanceColor.needsUpdate = true
-          this.static.add(mesh)
-          layer.meshes.push(mesh)
-          list.forEach((e) => layer.pick.set(`${mesh.uuid}:${e.index}`, e.id))
-          if (this.theme.outline) {
-            // Light theme: an inverted hull shares the host instances' matrices, so it follows LOD and layout.
-            const outline = new THREE.InstancedMesh(geometry, this._outlineMaterial(), list.length)
-            outline.instanceMatrix = mesh.instanceMatrix
-            outline.name = `host-outlines-${type}-${lod}`
-            outline.userData = { kind: 'host-outline' }
-            this.static.add(outline)
-            layer.outlines.push(outline)
-          }
-        }
-      }
-    } else {
-      for (const e of entries) {
-        const geometry = hostGeometry(e.type, 'high')
-        geometry.userData.shared = true
-        const mesh = new THREE.Mesh(geometry, this._hostMaterial(this._hostColor(e.id, null)))
-        mesh.material.emissive.copy(mesh.material.color).multiplyScalar(this.theme.host.emissive)
-        mesh.position.set(...e.position)
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-        mesh.name = `host-${e.id}`
-        mesh.userData = { kind: 'host', id: e.id }
-        this.static.add(mesh)
-        layer.individual.push(mesh)
-        e.mesh = mesh
-      }
+    const racks = new Map()
+    for (const node of Object.values(this.layout.nodes)) if (node.rack && node.rackBase) racks.set(node.rack, node)
+    for (const [rack, node] of racks) entries.push({ id: `rack:${rack}`, kind: 'rack', key: 'rack', zone: node.zone, position: [node.rackBase[0], 0, node.rackBase[2]] })
+    for (const item of this.network.infra || []) {
+      const node = this.layout.nodes[item.id]
+      if (node) entries.push({ id: item.id, kind: 'infra', key: `infra:${item.type}`, position: node.position, rotation: node.rotation })
     }
-    // State halos: one instanced ring per host (one draw call), coloured and scaled by state.
-    const ringGeo = new THREE.TorusGeometry(0.95, 0.05, 6, 40)
-    ringGeo.rotateX(Math.PI / 2)
-    const halo = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({ toneMapped: false }), entries.length)
-    halo.name = 'state-halos'
-    entries.forEach((e, i) => {
-      e.halo = i
-      matrix.makeTranslation(e.position[0], e.position[1] + 0.16, e.position[2])
-      halo.setMatrixAt(i, e.position[1] > 0.5 ? HIDDEN : matrix)
-      halo.setColorAt(i, this.colors.conduit.clone().multiplyScalar(0.5))
-    })
-    halo.instanceColor.needsUpdate = true
-    this.static.add(halo)
-    layer.halo = halo
-    // One conservative bounding sphere for every instanced layer: instances move between LOD meshes at run
-    // time, so a sphere computed once would wrongly cull (and fail to ray-cast) the meshes that gain instances.
     const { center, radius } = this.layout.bounds
-    const sphere = new THREE.Sphere(new THREE.Vector3(center[0], 3, center[2]), radius + 14)
-    for (const mesh of [...layer.meshes, ...layer.outlines, halo]) mesh.boundingSphere = sphere.clone()
-    this.hostLayer = layer
+    this.models = new ModelLayer(this.static, entries, {
+      instancing: this.instancing,
+      material: modelMaterial(this.shared, this.theme, { model: this.materialModel }),
+      makeSingle: () => modelMaterial(this.shared, this.theme, { model: this.materialModel, kind: 'single' }),
+      sphere: new THREE.Sphere(new THREE.Vector3(center[0], 2, center[2]), radius + 8),
+    })
+    for (const [rack, node] of racks) this.models.look(`rack:${rack}`, this._zoneColor(node.zone), [0, 0, 0, 0])
+    for (const e of Object.values(this.models.entries)) if (e.kind === 'host') this.models.look(e.id, ...this._hostLook(e.id, null))
+    for (const item of this.network.infra || []) {
+      const node = this.layout.nodes[item.id]
+      if (!node) continue
+      this.models.look(item.id, ...this._infraLook(item))
+      if (item.type === 'switch') continue
+      const label = this._label(`<b>${escapeHtml(item.name || item.id)}</b>`, 'rng-label rng-label-infra', { kind: 'infra', id: item.id })
+      label.position.set(node.position[0], node.position[1] + INFRA_TOP[item.type] + 0.25, node.position[2])
+      this.static.add(label)
+      this.labels.set(`infra:${item.id}`, label)
+      this._smartLabel(label, { kind: 'infra', id: item.id, caption: item.type === 'internet' ? 1.8 : 0 })
+    }
     // Decoys are holograms, not solid hosts.
     for (const host of this.network.hosts.filter((h) => h.decoy)) this._ensureDecoy(host)
   }
 
-  _buildRacks() {
-    const racks = new Map()
-    for (const node of Object.values(this.layout.nodes)) {
-      if (node.rack && node.rackBase) racks.set(node.rack, node.rackBase)
-    }
-    if (!racks.size) return
-    const maxSlots = 8
-    const geo = rackGeometry(maxSlots)
-    const mat = new THREE.MeshStandardMaterial({ color: this.colors.hostBody.clone().multiplyScalar(0.7), metalness: 0.8, roughness: 0.3 })
-    const mesh = new THREE.InstancedMesh(geo, mat, racks.size)
-    const m = new THREE.Matrix4()
-    ;[...racks.values()].forEach((pos, i) => { m.makeTranslation(pos[0], 0, pos[2]); mesh.setMatrixAt(i, m) })
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    mesh.name = 'rack-frames'
-    this.static.add(mesh)
+  _buildCables() {
+    this.cables = new CableLayer(this.static, this.network.links || [], this.layout, this.colors, this.theme)
   }
 
-  _buildInfra() {
-    this.infraMeshes = []
-    const c = this.colors
+  /** The firewalls' roller shutters: up while traffic may pass, down when the way is closed or an attack is blocked. */
+  _buildGates() {
+    this.gates = {}
     for (const item of this.network.infra || []) {
       const node = this.layout.nodes[item.id]
-      if (!node) continue
-      const geometry = infraGeometry(item.type)
-      let mesh
-      if (item.type === 'internet') {
-        mesh = new THREE.Group()
-        const wire = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: c.conduit.clone().multiplyScalar(this.theme.gain.wire), wireframe: true, transparent: true, opacity: 0.55, toneMapped: false }))
-        const core = new THREE.Mesh(new THREE.SphereGeometry(2.3, 32, 16), new THREE.MeshStandardMaterial({ color: this.theme.glow ? c.skyHorizon : c.conduit, emissive: c.conduit, emissiveIntensity: 0.55 * this.theme.gain.infraEmissive, metalness: 0.2, roughness: 0.6 }))
-        mesh.add(wire, core)
-        mesh.userData.spin = wire
-      } else {
-        const color = item.type === 'firewall' ? c.zone_dmz : item.type === 'router' ? c.zone_core : c.hostTrim
-        mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: c.hostBody, emissive: color, emissiveIntensity: (item.type === 'firewall' ? 0.55 : 0.35) * this.theme.gain.infraEmissive, metalness: this.theme.glow ? 0.7 : 0.15, roughness: this.theme.glow ? 0.32 : 0.6 }))
-        mesh.castShadow = true
-        if (item.type === 'firewall') {
-          const d = this.layout.districts.find((z) => z.id === (item.id === 'edge-fw' ? 'dmz' : 'datacenter'))
-          if (d) mesh.lookAt(d.center[0], 0, d.center[1])
-        }
-      }
-      mesh.position.set(...node.position)
-      mesh.name = `infra-${item.id}`
-      mesh.userData = { ...mesh.userData, kind: 'infra', id: item.id }
-      mesh.traverse((o) => { o.userData.kind = 'infra'; o.userData.id = item.id })
+      if (item.type !== 'firewall' || !node) continue
+      const material = modelMaterial(this.shared, this.theme, { model: this.materialModel, kind: 'single', accent: this.colors.defended })
+      const mesh = new THREE.Mesh(gateShutterGeometry(), material)
+      mesh.name = `gate-${item.id}`
+      mesh.castShadow = true
+      mesh.position.set(node.position[0], GATE.height, node.position[2])
+      mesh.rotation.y = node.rotation || 0
+      mesh.scale.y = 0.07
       this.static.add(mesh)
-      this.infraMeshes.push(mesh)
-      if (item.type !== 'switch') {
-        const label = this._label(`<b>${escapeHtml(item.name || item.id)}</b>`, 'rng-label rng-label-infra', { kind: 'infra', id: item.id })
-        label.position.set(node.position[0], node.position[1] + (item.type === 'internet' ? 4.2 : 2.3), node.position[2])
-        this.static.add(label)
-        this.labels.set(`infra:${item.id}`, label)
-        this._smartLabel(label, { kind: 'infra', id: item.id })
-      }
+      this.gates[item.id] = { mesh, closed: false, until: 0 }
     }
-  }
-
-  _buildConduits() {
-    const links = this.network.links || []
-    this.linkIndex = new Map()
-    this.linkPaths = new Map()
-    const geos = []
-    links.forEach((link, i) => {
-      const a = this.nodePosition(link.a, 0.55)
-      const b = this.nodePosition(link.b, 0.55)
-      if (!a || !b) return
-      const pts = arcPoints(a, b, LINK_LIFT[link.kind] || 0.12, 3)
-      const path = createPath(pts, { kind: 'catmull', samples: 12 })
-      this.linkPaths.set(link.id, { path, a: link.a, b: link.b, kind: link.kind })
-      this.linkIndex.set(link.id, i)
-      const segments = Math.max(8, Math.min(64, Math.round(path.length * 1.6)))
-      const radial = link.kind === 'access' ? 5 : 8
-      const tube = new THREE.TubeGeometry(new PathCurve(path), segments, LINK_RADIUS[link.kind] || 0.06, radial, false)
-      const n = tube.attributes.position.count
-      const aLink = new Float32Array(n).fill(i)
-      const aU = new Float32Array(n)
-      const aLen = new Float32Array(n).fill(path.length)
-      for (let s = 0; s <= segments; s += 1) for (let r = 0; r <= radial; r += 1) aU[s * (radial + 1) + r] = s / segments
-      tube.setAttribute('aLink', new THREE.BufferAttribute(aLink, 1))
-      tube.setAttribute('aU', new THREE.BufferAttribute(aU, 1))
-      tube.setAttribute('aLen', new THREE.BufferAttribute(aLen, 1))
-      tube.deleteAttribute('uv')
-      geos.push(tube)
-    })
-    if (!geos.length) return
-    const merged = mergeIndexed(geos)
-    geos.forEach((g) => g.dispose())
-    const count = Math.max(1, links.length)
-    this.linkData = new Float32Array(count * 4)
-    this.linkTexture = new THREE.DataTexture(this.linkData, count, 1, THREE.RGBAFormat, THREE.FloatType)
-    this.linkTexture.needsUpdate = true
-    links.forEach((link, i) => { this.linkData[i * 4] = link.base_load ?? 0.3 })
-    const material = conduitMaterial(this.colors, this.linkTexture, count)
-    material.uniforms.uIntensity.value = this.theme.conduitIntensity
-    this.conduits = new THREE.Mesh(merged, material)
-    this.conduits.name = 'conduits-merged'
-    this.conduits.renderOrder = 3
-    this.conduits.frustumCulled = false
-    this.static.add(this.conduits)
-    // Invisible fat pick tubes are expensive; picking links uses a line proxy instead.
-    const proxy = []
-    links.forEach((link) => {
-      const lp = this.linkPaths.get(link.id)
-      if (!lp) return
-      const pts = lp.path.sample(10)
-      for (let i = 0; i < pts.length - 1; i += 1) proxy.push(...pts[i], ...pts[i + 1])
-    })
-    const proxyGeo = new THREE.BufferGeometry()
-    proxyGeo.setAttribute('position', new THREE.Float32BufferAttribute(proxy, 3))
-    this.linkProxy = new THREE.LineSegments(proxyGeo, new THREE.LineBasicMaterial({ visible: false }))
-    this.linkProxy.name = 'link-pick-proxy'
-    this.linkProxy.userData.segmentLinks = links.filter((l) => this.linkPaths.has(l.id)).flatMap((l) => Array(9).fill(l.id))
-    this.static.add(this.linkProxy)
   }
 
   _buildMarkers() {
     const c = this.colors
-    this.attackerToken = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshStandardMaterial({ color: c.happened, emissive: c.happened, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0.3 }))
-    this.attackerToken.name = 'attacker-token'
-    this.attackerToken.visible = false
-    this.dynamic.add(this.attackerToken)
-    const selGeo = new THREE.TorusGeometry(1.25, 0.05, 8, 64)
-    selGeo.rotateX(Math.PI / 2)
-    this.selectionRing = new THREE.Mesh(selGeo, new THREE.MeshBasicMaterial({ color: c.label, transparent: true, opacity: 0.9, toneMapped: false }))
-    this.selectionRing.name = 'selection-ring'
-    this.selectionRing.visible = false
-    this.dynamic.add(this.selectionRing)
+    const options = { shared: this.shared, theme: this.theme }
+    const count = Math.max(4, this.network.hosts.length + 8)
+    this.marks = {
+      warning: new MarkLayer(this.dynamic, 'warning', c.happened, count, options),
+      eye: new MarkLayer(this.dynamic, 'eye', c.detected, count, options),
+      anchor: new MarkLayer(this.dynamic, 'anchor', c.happened, count, options),
+      cross: new MarkLayer(this.dynamic, 'cross', c.defended, count, options),
+      lock: new MarkLayer(this.dynamic, 'lock', c.defended, count, options),
+      crown: new MarkLayer(this.dynamic, 'crown', c.hazard, 1, options),
+      pin: new MarkLayer(this.dynamic, 'pin', c.happened, 1, options),
+    }
+    this.pin = { at: null, target: null }
     const crown = this.network.crown_jewel
     if (crown && this.layout.nodes[crown]) {
-      const p = this.nodePosition(crown, 1)
-      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.32, 7, 12, 1, true), new THREE.MeshBasicMaterial({ color: c.zone_core, transparent: true, opacity: 0.2, blending: glowBlending(), depthWrite: false, toneMapped: false }))
-      beacon.position.set(p[0], p[1] + 3.6, p[2])
-      beacon.name = 'crown-jewel-beacon'
-      this.dynamic.add(beacon)
+      const spot = this._markSpot(crown, 'crown')
+      this.marks.crown.set([{ id: crown, ...spot }])
     }
+    this.selectionRing = new THREE.Mesh(bracketGeometry(), modelMaterial(this.shared, this.theme, { kind: 'single', accent: c.label }))
+    this.selectionRing.name = 'selection-frame'
+    this.selectionRing.visible = false
+    this.dynamic.add(this.selectionRing)
+  }
+
+  /** Where a sign floats: above a free-standing host, or in front of a server in a rack. */
+  _markSpot(id, slot = 'centre') {
+    const n = this.layout.nodes[id]
+    const top = this.nodePosition(id, 1)
+    if (n.rack) {
+      const order = { centre: 0, crown: 0, eye: 1, cross: 2, anchor: 3 }[slot] ?? 0
+      return { x: n.position[0] - 0.55 + order * 0.42, y: n.position[1] + 0.24, z: n.position[2] + 1.02, scale: 0.42 }
+    }
+    const [dx, dy, dz, scale] = { centre: [0, 0.62, 0.1, 1], crown: [0, 0.72, 0, 1.15], eye: [-0.98, 0.3, 0.1, 0.8], cross: [0.98, 0.3, 0.1, 0.8], anchor: [1.0, -9, 1.02, 0.9] }[slot]
+    return { x: top[0] + dx, y: slot === 'anchor' ? n.position[1] + 0.62 : top[1] + dy, z: top[2] + dz, scale }
   }
 
   _label(html, className, pick) {
@@ -669,23 +532,21 @@ export class World {
 
   // ---------- picking ----------
   pickTargets() {
-    const hostMeshes = this.hostLayer ? (this.instancing ? this.hostLayer.meshes : this.hostLayer.individual) : []
     const decoys = [...this.persistent.values()].filter((p) => p.kind === 'decoy').map((p) => p.mesh)
-    return [...hostMeshes, ...decoys, ...(this.infraMeshes || []).flatMap((m) => (m.isGroup ? m.children : [m])), this.linkProxy, ...(this.pickZones || [])].filter(Boolean)
+    return [...(this.models?.pickTargets || []), ...decoys, this.cables?.proxy, ...(this.pickZones || [])].filter(Boolean)
   }
 
   resolveHit(hit) {
     const o = hit.object
-    if (o.isInstancedMesh && o.userData.kind === 'host-instances') {
-      const id = this.hostLayer?.pick.get(`${o.uuid}:${hit.instanceId}`)
-      return id ? { kind: 'host', id } : null
+    if (o.userData?.kind === 'model') {
+      const e = this.models?.resolve(hit)
+      return e && e.kind !== 'rack' ? { kind: e.kind, id: e.id } : null
     }
-    if (o === this.linkProxy) {
+    if (o === this.cables?.proxy) {
       const id = o.userData.segmentLinks[Math.floor(hit.index / 2)]
       return id ? { kind: 'link', id } : null
     }
-    if (o.userData?.kind === 'host' || o.userData?.kind === 'decoy') return { kind: 'host', id: o.userData.id }
-    if (o.userData?.kind === 'infra') return { kind: 'infra', id: o.userData.id }
+    if (o.userData?.kind === 'decoy') return { kind: 'host', id: o.userData.id }
     if (o.userData?.kind === 'zone') return { kind: 'zone', id: o.userData.id }
     return null
   }
@@ -698,63 +559,100 @@ export class World {
   // ---------- state sync ----------
   sync(session) {
     this.session = session
-    if (!this.hostLayer || !session) return
+    if (!this.models || !session) return
     const hosts = session.hosts || {}
-    const layer = this.hostLayer
-    const c = this.colors
-    for (const [id, e] of Object.entries(layer.entries)) {
-      const st = hosts[id]
-      const color = this.debugView === 'lod' ? (e.lod === 'high' ? c.conduit : c.predicted) : this._hostColor(id, st)
-      if (this.instancing) {
-        for (const mesh of layer.meshes) if (mesh.userData.type === e.type) mesh.setColorAt(e.index, color)
-      } else if (e.mesh) {
-        e.mesh.material.color.copy(color)
-        e.mesh.material.emissive.copy(color).multiplyScalar(this.theme.host.emissive)
+    for (const e of Object.values(this.models.entries)) {
+      if (e.kind === 'host') {
+        const look = this.debugView === 'lod' ? [e.lod === 'high' ? this.colors.conduit : this.colors.predicted, [1, 0, 0, 0]] : this._hostLook(e.id, hosts[e.id])
+        this.models.look(e.id, ...look)
       }
-      const state = st?.state || 'normal'
-      const haloColor = state === 'compromised' ? c.happened : state === 'contained' ? c.defended : state === 'shadowed' ? c.shadow : st?.detected ? c.detected : c.conduit.clone().multiplyScalar(0.45)
-      layer.halo.setColorAt(e.halo, haloColor.clone().multiplyScalar(state === 'normal' ? 1 : this.theme.gain.halo))
     }
-    layer.meshes.forEach((m) => { if (m.instanceColor) m.instanceColor.needsUpdate = true })
-    layer.halo.instanceColor.needsUpdate = true
-    // Links → data texture.
-    if (this.linkTexture) {
-      for (const [lid, i] of this.linkIndex) {
-        const ls = session.links?.[lid]
-        if (!ls) continue
-        this.linkData[i * 4] = Math.min(1, ls.load ?? 0)
-        this.linkData[i * 4 + 1] = ls.state === 'cut' ? 1 : ls.tampered ? 3 : ls.encrypted ? 2 : 0
-        this.linkData[i * 4 + 3] = (session.defender?.inspect_links || []).includes(lid) ? 1 : 0
-      }
-      this.linkTexture.needsUpdate = true
-    }
+    this._syncLinks(session)
+    this._syncGates(session)
+    for (const item of this.network.infra || []) this.models.look(item.id, ...this._infraLook(item))
     this._syncPersistent(session)
     this._syncAttacker(session)
     this._syncForecast(this.forecastOverride || session.forecast)
     this._refreshLabels()
   }
 
+  _syncLinks(session) {
+    const hosts = session.hosts || {}
+    const isolated = new Set(session.isolated_zones || [])
+    const hot = this._attackLinks(session)
+    const inspected = new Set(session.defender?.inspect_links || [])
+    for (const link of this.network.links || []) {
+      const ls = session.links?.[link.id] || {}
+      const a = this.layout.nodes[link.a]
+      const b = this.layout.nodes[link.b]
+      // The room's own switch still works when its zone is isolated; only the way out is closed.
+      const shut = [a, b].some((n) => n?.type === 'switch' && isolated.has(n.zone)) && link.kind !== 'access'
+      const off = [link.a, link.b].some((id) => hosts[id]?.state === 'contained')
+      const code = ls.state === 'cut' ? LINK_CODE.cut : shut || off ? LINK_CODE.blocked : ls.tampered ? LINK_CODE.tampered : ls.encrypted ? LINK_CODE.encrypted : LINK_CODE.normal
+      this.cables.set(link.id, { load: Math.min(1, ls.load ?? link.base_load ?? 0.3), code, hot: code === LINK_CODE.normal || code === LINK_CODE.encrypted ? Number(hot.has(link.id)) : 0, inspected: Number(inspected.has(link.id)) })
+    }
+    this.cables.flush()
+  }
+
+  /** The attack path: from the Internet to every compromised host (contained hosts are off it). */
+  _attackLinks(session) {
+    const out = new Set()
+    const held = Object.entries(session.hosts || {}).filter(([id, st]) => st.state === 'compromised' && this.layout.nodes[id]).map(([id]) => id)
+    if (!held.length) return out
+    const tree = this._tree()
+    for (const id of held) for (let step = tree.get(id); step; step = tree.get(step[0])) out.add(step[1])
+    return out
+  }
+
+  /** A gate is down while its way in is cut, or every room behind it is isolated. */
+  _syncGates(session) {
+    const isolated = new Set(session.isolated_zones || [])
+    for (const [id, gate] of Object.entries(this.gates)) {
+      const own = (this.network.links || []).filter((l) => l.a === id || l.b === id)
+      const rooms = own.map((l) => this.layout.nodes[l.a === id ? l.b : l.a]).filter((n) => n?.type === 'switch')
+      const inward = own.filter((l) => l.kind === 'wan' || (l.kind === 'trunk' && ![l.a, l.b].some((n) => this.layout.nodes[n]?.type === 'switch')))
+      gate.closed = inward.some((l) => session.links?.[l.id]?.state === 'cut') || (rooms.length > 0 && rooms.every((n) => isolated.has(n.zone)))
+    }
+  }
+
+  /** Drops a gate for a moment: an attack was stopped there. */
+  slamGate(id, seconds = 2.4) {
+    if (this.gates[id]) this.gates[id].until = this.time + seconds
+  }
+
   _syncAttacker(session) {
-    const pos = session.attacker?.position
-    const p = pos ? this.nodePosition(pos, 1) : this.nodePosition('internet', 0)
-    this.attackerToken.visible = Boolean(p) && session.status === 'active'
-    if (p) this.attackerTarget = [p[0], p[1] + 1.4, p[2]]
+    const where = session.attacker?.position || 'internet'
+    const spot = this.layout.nodes[where] ? (where === 'internet' ? null : this._markSpot(where)) : null
+    const node = this.nodePosition(where, 1)
+    this.attackerTarget = node ? [node[0], node[1] + 0.4, node[2]] : null
+    const show = session.status === 'active' && this.attackerTarget
+    // Above the warning sign when the host has one, over the globe while the attacker is still outside.
+    this.pin.target = show ? (spot ? [spot.x, spot.y + (this.layout.nodes[where].rack ? 0.55 : 0.75), spot.z] : [this.attackerTarget[0], this.attackerTarget[1] + 0.1, this.attackerTarget[2]]) : null
+    this.pin.scale = this.layout.nodes[where]?.rack ? 0.7 : 1
+    if (!show) { this.marks.pin.set([]); this.pin.at = null }
+    else if (!this.pin.at) { this.pin.at = [...this.pin.target]; this.marks.pin.set([{ id: 'attacker', x: this.pin.at[0], y: this.pin.at[1], z: this.pin.at[2], scale: this.pin.scale }]) }
   }
 
   _syncPersistent(session) {
     const want = new Map()
+    const signs = { warning: [], eye: [], anchor: [], cross: [], lock: [] }
     const hosts = session.hosts || {}
     for (const [id, st] of Object.entries(hosts)) {
       if (!this.layout.nodes[id]) continue
       if (st.decoy) want.set(`decoy:${id}`, () => this._decoyItem(id))
-      if (st.state === 'contained') want.set(`shield:${id}`, () => this._shieldItem(id))
+      if (st.state === 'contained') { want.set(`shield:${id}`, () => this._shieldItem(id)); signs.lock.push({ id, ...this._markSpot(id) }) }
       if (st.state === 'shadowed') want.set(`twin:${id}`, () => this._twinItem(id))
-      if (st.state === 'compromised') want.set(`breach:${id}`, () => this._breachItem(id))
-      if (st.persistence) want.set(`anchor:${id}`, () => this._anchorItem(id))
-      if (st.detected && st.state === 'compromised') want.set(`eye:${id}`, () => this._eyeItem(id))
-      if ((st.patched || []).length) want.set(`patch:${id}`, () => this._patchItem(id))
+      if (st.state === 'compromised') signs.warning.push({ id, ...this._markSpot(id) })
+      if (st.persistence) signs.anchor.push({ id, ...this._markSpot(id, 'anchor') })
+      if (st.detected && st.state === 'compromised') signs.eye.push({ id, ...this._markSpot(id, 'eye') })
+      if ((st.patched || []).length) signs.cross.push({ id, ...this._markSpot(id, 'cross') })
     }
-    for (const zone of session.isolated_zones || []) want.set(`dome:${zone}`, () => this._domeItem(zone))
+    for (const [name, items] of Object.entries(signs)) {
+      const layer = this.marks[name]
+      const key = items.map((it) => it.id).join()
+      if (layer.key !== key) { layer.key = key; layer.set(items) }
+    }
+    for (const zone of session.isolated_zones || []) want.set(`dome:${zone}`, () => this._fieldItem(zone))
     for (const [key, item] of this.persistent) {
       if (!want.has(key)) { item.dispose(); this.persistent.delete(key) }
     }
@@ -764,15 +662,15 @@ export class World {
         if (item) this.persistent.set(key, item)
       }
     }
-    // Breach point lights follow up to four compromised hosts; heat haze uses up to eight.
+    // Red light spills from the two hosts compromised last; heat haze uses up to eight.
     const burning = Object.entries(hosts).filter(([id, st]) => st.state === 'compromised' && this.layout.nodes[id]).map(([id]) => id)
     this.burning = burning
     this.breachLights.forEach((light, i) => {
       const id = burning[burning.length - 1 - i]
       if (!id) { light.intensity = 0; return }
       const p = this.nodePosition(id, 1)
-      light.position.set(p[0], p[1] + 1.2, p[2])
-      light.intensity = 14
+      light.position.set(p[0] + 0.4, p[1] + 0.9, p[2] + 1.2)
+      light.intensity = this.theme.glow ? 16 : 7
     })
   }
 
@@ -783,18 +681,41 @@ export class World {
       update,
       dispose: () => {
         mesh.removeFromParent()
-        mesh.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose(); if (o.material) o.material.dispose() })
+        mesh.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose(); if (o.material) o.material.dispose() })
       },
     }
   }
 
+  /** Runs a shield's closing animation: 0..1 over `seconds`, at once with reduced motion. */
+  _closing(material, seconds) {
+    const born = this.time
+    material.uniforms.uReveal.value = this.engine.reducedMotion ? 1 : 0
+    return (t) => {
+      material.uniforms.uTime.value = t
+      material.uniforms.uReveal.value = this.engine.reducedMotion ? 1 : Math.min(1, (t - born) / seconds)
+    }
+  }
+
+  /** Containment: an energy shield that closes over the host from the ground up. */
   _shieldItem(id) {
-    const p = this.nodePosition(id, 0)
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.45, 48, 24, 0, Math.PI * 2, 0, Math.PI / 1.9), shieldMaterial(this.colors.defended))
-    mesh.position.set(p[0], p[1], p[2])
+    const n = this.layout.nodes[id]
+    let mesh
+    if (n.rack) {
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.47, 1.72).translate(0, 0.235, 0), shieldMaterial(this.colors.defended, { height: 0.47, cells: [12, 4], base: 0.4 }))
+      mesh.position.set(n.position[0], n.position[1] - 0.03, n.position[2] + 0.06)
+    } else {
+      const h = hostHeight(this.hostsById[id]?.type) + 0.45
+      mesh = new THREE.Mesh(new THREE.CapsuleGeometry(1.62, 0.6, 10, 36), shieldMaterial(this.colors.defended, { height: h, cells: [16, 10], base: 0.26 }))
+      // A capsule cut by the floor: straight sides, a round top just above the model.
+      mesh.geometry.translate(0, 0.3, 0).scale(1, h / (0.6 + 1.62), 1)
+      const p = mesh.geometry.attributes.position
+      for (let i = 0; i < p.count; i += 1) if (p.getY(i) < 0) p.setY(i, 0)
+      mesh.position.set(n.position[0], n.position[1] + 0.02, n.position[2])
+    }
     mesh.name = `shield-${id}`
     mesh.renderOrder = 8
-    return this._persistentMesh(mesh, 'shield', (dt, t) => { mesh.material.uniforms.uTime.value = t })
+    const step = this._closing(mesh.material, n.rack ? 0.5 : 0.95)
+    return this._persistentMesh(mesh, 'shield', (dt, t) => step(t))
   }
 
   hitShield(id) {
@@ -802,94 +723,82 @@ export class World {
     if (item) { item.mesh.material.uniforms.uHit.value = this.time; item.mesh.material.uniforms.uHitDir.value.set(0.3, 0.6, 0.5) }
   }
 
+  /** A see-through model that hides its own far side: depth first, then colour. */
+  _hologram(geometry, color) {
+    const group = new THREE.Group()
+    const depth = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false }))
+    depth.renderOrder = 6
+    const body = new THREE.Mesh(geometry, hologramMaterial(color))
+    body.material.uniforms.uGlitch.value = 0
+    body.renderOrder = 7
+    group.add(depth, body)
+    group.userData.body = body
+    return group
+  }
+
+  /** Shadowing: the attacker is led into a copy of the host, drawn as a hologram above the real one. */
   _twinItem(id) {
     const host = this.hostsById[id]
-    const p = this.nodePosition(id, 0)
-    const geometry = hostGeometry(host?.type || 'app_server', 'high')
+    const n = this.layout.nodes[id]
+    const color = this.colors.shadow
+    const scale = 0.56
     const group = new THREE.Group()
-    const twin = new THREE.Mesh(geometry, hologramMaterial(this.colors.shadow))
-    twin.position.set(0, 2.6, 0)
-    twin.scale.setScalar(1.05)
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6, 1, true), new THREE.MeshBasicMaterial({ color: this.colors.shadow, transparent: true, opacity: 0.5, blending: glowBlending(), depthWrite: false }))
-    beam.position.y = 1.5
+    const twin = this._hologram(hostGeometry(host?.type || 'app_server', 'high'), color)
+    twin.scale.setScalar(scale)
+    const lift = n.rack ? 0.5 : hostHeight(host?.type) + 0.35
+    twin.position.y = lift
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9 * scale, 0.35, 0.5, 24, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }))
+    beam.position.y = lift - 0.28
     group.add(twin, beam)
-    group.position.set(p[0], p[1], p[2])
+    group.position.set(n.position[0], n.position[1], n.position[2] + (n.rack ? 1.9 : 0))
     group.name = `twin-${id}`
-    const label = this._label('<b>Decoy twin</b><span>shadowed</span>', 'rng-label rng-label-twin', { kind: 'host', id })
-    label.position.set(0, 4.6, 0)
-    group.add(label)
-    this._smartLabel(label, { kind: 'decoy', id })
     return this._persistentMesh(group, 'twin', (dt, t) => {
-      twin.material.uniforms.uTime.value = t
-      twin.rotation.y = t * 0.6
-      twin.position.y = 2.6 + Math.sin(t * 1.4) * 0.12
+      twin.userData.body.material.uniforms.uTime.value = t
+      twin.rotation.y = Math.sin(t * 0.5) * 0.45
+      twin.position.y = lift + Math.sin(t * 1.4) * 0.07
     })
   }
 
   glitchTwin(id) {
-    const item = this.persistent.get(`twin:${id}`)
-    if (!item) return
-    const twin = item.mesh.children[0]
-    twin.material.uniforms.uGlitch.value = 3
-    setTimeout(() => { if (twin.material) twin.material.uniforms.uGlitch.value = 0.3 }, 1200)
+    const material = this.persistent.get(`twin:${id}`)?.mesh.children[0].userData.body.material
+    if (!material) return
+    material.uniforms.uGlitch.value = 3
+    setTimeout(() => { material.uniforms.uGlitch.value = 0 }, 1200)
   }
 
-  _breachItem(id) {
-    const p = this.nodePosition(id, 1)
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshStandardMaterial({ color: this.colors.happened, emissive: this.colors.happened, emissiveIntensity: 2.6, roughness: 0.15, metalness: 0.2 }))
-    mesh.position.set(p[0], p[1] + 0.9, p[2])
-    mesh.name = `breach-${id}`
-    const baseY = mesh.position.y
-    return this._persistentMesh(mesh, 'breach', (dt, t) => { mesh.rotation.y = t * 1.8; mesh.position.y = baseY + Math.sin(t * 2.2 + p[0]) * 0.14 })
-  }
-
-  _anchorItem(id) {
-    const p = this.nodePosition(id, 0)
-    const group = new THREE.Group()
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.4, 6), new THREE.MeshStandardMaterial({ color: this.colors.happened, emissive: this.colors.happened, emissiveIntensity: 1.2 }))
-    spike.rotation.x = Math.PI
-    spike.position.y = -0.2
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: this.colors.happened, toneMapped: false }))
-    ring.rotation.x = Math.PI / 2
-    ring.position.y = 0.05
-    group.add(spike, ring)
-    group.position.set(p[0] + 0.9, p[1], p[2] + 0.9)
-    group.name = `anchor-${id}`
-    return this._persistentMesh(group, 'anchor', (dt, t) => { ring.scale.setScalar(1 + 0.15 * Math.sin(t * 3)) })
-  }
-
-  _eyeItem(id) {
-    const p = this.nodePosition(id, 1)
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 6, 28), new THREE.MeshBasicMaterial({ color: this.colors.detected, toneMapped: false }))
-    ring.position.set(p[0] - 0.8, p[1] + 0.5, p[2])
-    ring.name = `detected-${id}`
-    return this._persistentMesh(ring, 'eye', (dt, t) => { ring.rotation.y = t * 1.5 })
-  }
-
-  _patchItem(id) {
-    const p = this.nodePosition(id, 1)
-    const geo = new THREE.BoxGeometry(0.5, 0.12, 0.12)
-    const mat = new THREE.MeshBasicMaterial({ color: this.colors.defended, toneMapped: false })
-    const group = new THREE.Group()
-    const a = new THREE.Mesh(geo, mat)
-    const b = new THREE.Mesh(geo, mat)
-    b.rotation.z = Math.PI / 2
-    group.add(a, b)
-    group.position.set(p[0] + 0.8, p[1] + 0.4, p[2] - 0.5)
-    group.name = `patched-${id}`
-    return this._persistentMesh(group, 'patch', (dt, t) => { group.rotation.y = t })
-  }
-
-  _domeItem(zone) {
+  /** Zone isolation: a wall of energy around the room. */
+  _fieldItem(zone) {
     const d = this.layout.districts.find((z) => z.id === zone)
     if (!d) return null
-    const r = Math.hypot(d.size[0], d.size[1]) / 2 + 1
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), shieldMaterial(this.colors.defended))
-    mesh.scale.y = 0.55
-    mesh.position.set(d.center[0], 0, d.center[1])
-    mesh.name = `isolation-dome-${zone}`
+    const [w, dd] = d.size
+    const h = 2.7
+    const corners = [[-w / 2, -dd / 2], [w / 2, -dd / 2], [w / 2, dd / 2], [-w / 2, dd / 2], [-w / 2, -dd / 2]]
+    const position = []
+    const normal = []
+    const uv = []
+    let run = 0
+    for (let i = 0; i < 4; i += 1) {
+      const [a, b] = [corners[i], corners[i + 1]]
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const nx = (b[1] - a[1]) / len
+      const nz = -(b[0] - a[0]) / len
+      for (const [p, y] of [[a, 0], [b, 0], [b, h], [a, 0], [b, h], [a, h]]) {
+        position.push(p[0], y, p[1])
+        normal.push(nx, 0, nz)
+        uv.push(run + (p === b ? len : 0), y)
+      }
+      run += len
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    const mesh = new THREE.Mesh(geometry, shieldMaterial(this.colors.defended, { height: h, cells: [1.5, 1.5], base: 0.3 }))
+    mesh.position.set(d.center[0], 0.01, d.center[1])
+    mesh.name = `isolation-field-${zone}`
     mesh.renderOrder = 9
-    return this._persistentMesh(mesh, 'dome', (dt, t) => { mesh.material.uniforms.uTime.value = t })
+    const step = this._closing(mesh.material, 1.2)
+    return this._persistentMesh(mesh, 'dome', (dt, t) => step(t))
   }
 
   _ensureDecoy(host) {
@@ -902,16 +811,19 @@ export class World {
     const host = this.hostsById[id]
     const p = this.layout.nodes[id]?.position
     if (!host || !p) return null
-    const geometry = hostGeometry(host.type, 'high')
-    const mesh = new THREE.Mesh(geometry, hologramMaterial(this.colors.defended))
-    mesh.position.set(p[0], p[1], p[2])
-    mesh.name = `decoy-${id}`
-    mesh.userData = { kind: 'decoy', id }
+    const group = this._hologram(hostGeometry(host.type, 'high'), this.colors.defended)
+    const body = group.userData.body
+    group.position.set(p[0], p[1], p[2])
+    group.name = `decoy-${id}`
+    body.userData = { kind: 'decoy', id }
     const label = this._label(`<b>${escapeHtml(host.name)}</b><span>honeypot</span>`, 'rng-label rng-label-twin', { kind: 'host', id })
-    label.position.set(0, 2.4, 0)
-    mesh.add(label)
+    label.position.set(0, hostHeight(host.type) + 0.3, 0)
+    group.add(label)
     this._smartLabel(label, { kind: 'decoy', id })
-    return this._persistentMesh(mesh, 'decoy', (dt, t) => { mesh.material.uniforms.uTime.value = t })
+    const item = this._persistentMesh(group, 'decoy', (dt, t) => { body.material.uniforms.uTime.value = t })
+    // Picking casts rays at the body only.
+    item.mesh = body
+    return item
   }
 
   // ---------- forecast ----------
@@ -920,43 +832,58 @@ export class World {
     this._syncForecast(forecast || this.session?.forecast)
   }
 
+  _clearForecast() {
+    if (!this.forecastGroup) return
+    this.forecastGroup.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); o.geometry?.dispose(); o.material?.dispose() })
+    this.forecastGroup.removeFromParent()
+    this.forecastGroup = null
+    this.arcs = null
+  }
+
+  /** Precog's forecast: violet arcs from the attacker's host to the likely next targets, each with a target ring. */
   _syncForecast(forecast) {
     const key = forecast ? `${forecast.forecast_id}:${forecast.status}` : null
     if (this._forecastKey === key) return
     this._forecastKey = key
-    if (this.forecastGroup) {
-      this.forecastGroup.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); o.geometry?.dispose(); o.material?.dispose() })
-      this.forecastGroup.removeFromParent()
-      this.forecastGroup = null
-    }
-    if (!forecast || (forecast.status !== 'pending' && !this.forecastOverride)) return
+    this._clearForecast()
+    if (!forecast || !this.layout || (forecast.status !== 'pending' && !this.forecastOverride)) return
     const from = this.nodePosition(forecast.from_host, 1)
     if (!from) return
     const group = new THREE.Group()
     group.name = `forecast-${forecast.forecast_id}`
-    this.cones = []
+    this.arcs = []
+    const violet = this.colors.predicted
     for (const target of forecast.targets || []) {
       const to = this.nodePosition(target.host_id, 1)
-      if (!to) continue
-      const a = new THREE.Vector3(from[0], from[1] + 0.6, from[2])
-      const b = new THREE.Vector3(to[0], to[1] + 0.3, to[2])
-      const len = a.distanceTo(b)
-      const geo = new THREE.CylinderGeometry(0.12, 0.35 + 1.1 * target.confidence, len, 32, 1, true)
-      const mat = forecastConeMaterial(this.colors.predicted)
-      mat.uniforms.uConfidence.value = target.confidence
-      const cone = new THREE.Mesh(geo, mat)
-      cone.position.copy(a).add(b).multiplyScalar(0.5)
-      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize())
-      cone.renderOrder = 7
-      group.add(cone)
-      this.cones.push(cone)
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.05 + 0.08 * target.confidence, 6, 48), new THREE.MeshBasicMaterial({ color: this.colors.predicted, transparent: true, opacity: 0.4 + target.confidence * 0.6, toneMapped: false }))
-      ring.rotation.x = Math.PI / 2
-      ring.position.set(to[0], to[1] + 0.2, to[2])
+      const conf = target.confidence
+      if (!to || conf < 0.005) continue // a target rounded to 0% is not a prediction worth drawing
+      const rack = Boolean(this.layout.nodes[target.host_id].rack)
+      const a = new THREE.Vector3(from[0], from[1] + 0.15, from[2])
+      const b = new THREE.Vector3(to[0], to[1] + (rack ? 0 : 0.75), to[2] + (rack ? 0.35 : 0))
+      const mid = a.clone().add(b).multiplyScalar(0.5)
+      // Low arcs: they stay inside the view, whatever they connect.
+      mid.y = Math.max(a.y, b.y) + 1.2 + a.distanceTo(b) * 0.2
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, b)
+      const length = curve.getLength()
+      const arc = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.045 + 0.09 * conf, 7, false), forecastArcMaterial(violet, conf, length))
+      arc.renderOrder = 7
+      arc.name = `forecast-arc-${target.rank}`
+      // Arrow head pointing down the end of the arc.
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.17 + 0.14 * conf, 0.48, 14).translate(0, -0.24, 0), new THREE.MeshBasicMaterial({ color: violet, transparent: true, opacity: 0.5 + 0.5 * conf }))
+      head.position.copy(b)
+      head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangent(1))
+      head.visible = false
+      group.add(arc, head)
+      const base = this.layout.nodes[target.host_id].position
+      const ring = new THREE.Mesh(targetRing(rack ? 0.62 : 1.78, 0.05 + 0.07 * conf), new THREE.MeshBasicMaterial({ color: violet, transparent: true, opacity: 0.45 + conf * 0.55, side: THREE.DoubleSide, depthWrite: false }))
+      if (rack) ring.position.set(base[0], base[1] + 0.2, base[2] + 0.92)
+      else { ring.rotation.x = -Math.PI / 2; ring.position.set(base[0], base[1] + 0.07, base[2]) }
+      ring.renderOrder = 4
       group.add(ring)
+      this.arcs.push({ arc, head, ring })
       const host = this.hostsById[target.host_id]
-      const label = this._label(`<b>${Math.round(target.confidence * 100)}%</b><span>#${target.rank} ${escapeHtml(host?.name || target.host_id)}</span>`, `rng-label rng-label-forecast rank-${target.rank}`, { kind: 'host', id: target.host_id })
-      label.position.set(to[0], to[1] + 2.4, to[2])
+      const label = this._label(`<b>${Math.round(conf * 100)}%</b><span>#${target.rank} ${escapeHtml(host?.name || target.host_id)}</span>`, `rng-label rng-label-forecast rank-${target.rank}`, { kind: 'host', id: target.host_id })
+      label.position.set(b.x, b.y + 0.5, b.z)
       group.add(label)
       this._smartLabel(label, { kind: 'forecast', id: target.host_id, rank: target.rank })
     }
@@ -965,7 +892,37 @@ export class World {
     this.dynamic.add(group)
   }
 
-  // ---------- events ----------
+  // ---------- routes ----------
+  /** Every node's way toward the Internet: [next node, link]. The network is a tree of switches, so it is unique. */
+  _tree() {
+    if (this._towards) return this._towards
+    const next = new Map()
+    for (const link of this.network.links || []) for (const [p, q] of [[link.a, link.b], [link.b, link.a]]) { if (!next.has(p)) next.set(p, []); next.get(p).push([q, link.id]) }
+    this._towards = new Map([['internet', null]])
+    const queue = ['internet']
+    while (queue.length) {
+      const at = queue.shift()
+      for (const [to, id] of next.get(at) || []) if (!this._towards.has(to)) { this._towards.set(to, [at, id]); queue.push(to) }
+    }
+    return this._towards
+  }
+
+  /** Nodes and links between two nodes, whether or not the way is open. */
+  routeBetween(a, b) {
+    const tree = this._tree()
+    const up = (id) => { const out = [[id, null]]; for (let step = tree.get(id); step; step = tree.get(step[0])) out.push(step); return out }
+    const [left, right] = [up(a), up(b)]
+    const meet = left.findIndex(([id]) => right.some(([other]) => other === id))
+    if (meet < 0 || !tree.has(a) || !tree.has(b)) return { nodes: [], links: [] }
+    const down = right.findIndex(([id]) => id === left[meet][0])
+    const back = right.slice(0, down + 1).reverse()
+    return {
+      nodes: [...left.slice(0, meet + 1).map(([id]) => id), ...back.slice(1).map(([id]) => id)],
+      links: [...left.slice(1, meet + 1).map(([, link]) => link), ...back.slice(0, -1).map(([, link]) => link)],
+    }
+  }
+
+  /** The points along a path of nodes, following the cables, a little above them. */
   pointsFor(effect) {
     const nodes = (effect.path || []).filter((id) => this.layout.nodes[id])
     const links = effect.links || []
@@ -977,7 +934,7 @@ export class World {
       const lp = lid ? this.linkPaths.get(lid) : null
       let pts
       if (lp) {
-        pts = lp.path.sample(10)
+        pts = lp.path.points.map((p) => [p[0], p[1] + 0.2, p[2]])
         if (lp.a !== a) pts.reverse()
       } else {
         pts = arcPoints(this.nodePosition(a, 0.6), this.nodePosition(b, 0.6), 0.2, 4)
@@ -988,9 +945,43 @@ export class World {
     return out
   }
 
+  // ---------- events ----------
+  /**
+   * An attack that found no open way (a cut cable, an isolated room): the trail runs to the place where it is stopped
+   * and ends there; a gate on that spot slams shut. Returns false when the event is not of that kind.
+   */
+  _stoppedOnTheWay(event) {
+    if (event.actor !== 'attacker' || event.result !== 'blocked' || (event.path || []).length > 1 || !event.source || !event.target) return false
+    const { nodes, links } = this.routeBetween(event.source, event.target)
+    if (links.length < 2) return false
+    const session = this.session
+    const isolated = new Set(session?.isolated_zones || [])
+    const shut = (id) => {
+      const lp = this.linkPaths.get(id)
+      if (!lp) return false
+      if (session?.links?.[id]?.state === 'cut') return true
+      return lp.kind !== 'access' && [lp.a, lp.b].some((n) => this.layout.nodes[n]?.type === 'switch' && isolated.has(this.layout.nodes[n].zone))
+    }
+    const stop = links.findIndex(shut)
+    if (stop < 0) return false
+    const seen = nodes.slice(0, stop + 1)
+    const gate = [...seen, nodes[stop + 1]].reverse().find((id) => this.gates[id])
+    const until = gate && seen.includes(gate) ? nodes.indexOf(gate) + 1 : stop + 1
+    const points = this.pointsFor({ path: nodes.slice(0, until), links })
+    const end = points[points.length - 1] || this.nodePosition(nodes[stop], 0)
+    if (points.length > 1) this.effects.trail(points, { color: 'happened', result: 'blocked' })
+    if (gate) this.slamGate(gate)
+    this.effects.shockwave(end, { color: 'defended', size: 3.2 })
+    this.effects.burst(end, { kind: KIND.shield, count: 40, speed: 3 })
+    return true
+  }
+
   playEvent(event) {
+    if (!this.layout) return
+    if (this._stoppedOnTheWay(event)) return
     for (const fx of effectsFor(event)) {
       const at = fx.at ? this.nodePosition(fx.at, 1) : null
+      const base = fx.at ? this.nodePosition(fx.at, 0) : null
       switch (fx.type) {
         case 'trail': this.effects.trail(this.pointsFor(fx), { color: fx.color, speed: fx.speed, thin: fx.thin, result: fx.result }); break
         case 'impact': if (at) { this.effects.burst(at, { count: 70 }); this.engine.pulseAberration(1) } break
@@ -1003,15 +994,15 @@ export class World {
         case 'packet': this.effects.packet(this.pointsFor(fx), { encrypted: fx.encrypted, tampered: fx.tampered }); break
         case 'exfil': this.effects.exfil(this.pointsFor(fx), { megabytes: fx.megabytes }); break
         case 'image': this.effects.image(this.pointsFor(fx), { detected: fx.detected }); break
-        case 'anchor': if (at) this.effects.rings(at, { color: 'happened', count: 2 }); break
+        case 'anchor': if (base) this.effects.rings(base, { color: 'happened', count: 2 }); break
         case 'shield': if (at) this.effects.burst(at, { kind: KIND.shield, count: 60, speed: 3 }); break
-        case 'twin': if (at) { this.effects.rings(at, { color: 'shadow' }); this.engine.pulseAberration(0.7) } break
+        case 'twin': if (base) { this.effects.rings(base, { color: 'shadow' }); this.engine.pulseAberration(0.7) } break
         case 'cut': (fx.links || []).forEach((lid) => { const lp = this.linkPaths.get(lid); if (lp) this.effects.burst(lp.path.point(0.5), { count: 40, kind: KIND.spark }) }); this.engine.pulseAberration(0.7); break
         case 'dome': this.engine.pulseAberration(0.6); break
-        case 'rotate': (fx.links || []).slice(0, 12).forEach((lid) => { const lp = this.linkPaths.get(lid); if (lp) this.effects.packet(lp.path.sample(12), { encrypted: true }) }); break
-        case 'patch': if (at) this.effects.rings(at, { color: 'defended' }); break
+        case 'rotate': (fx.links || []).slice(0, 12).forEach((lid) => { const lp = this.linkPaths.get(lid); if (lp) this.effects.packet(lp.path.points.map((p) => [p[0], p[1] + 0.25, p[2]]), { encrypted: true }) }); break
+        case 'patch': if (base) this.effects.rings(base, { color: 'defended' }); break
         case 'decoy': this.engine.emit('needs-network', fx.at); break
-        case 'inspect': if (at) this.effects.rings(at, { color: 'defended', count: 2 }); break
+        case 'inspect': if (base) this.effects.rings(base, { color: 'defended', count: 2 }); break
         case 'forecast': break
         case 'forecast-resolve': if (at) this.effects.shockwave(at, { color: fx.hit ? 'predicted' : 'muted', size: 5 }); break
         case 'focus': this.engine.emit('focus', fx.at); break
@@ -1025,15 +1016,14 @@ export class World {
   setSelection(selection) {
     this.selection = selection
     if (!this.selectionRing) return
-    const p = selection?.kind === 'host' ? this.nodePosition(selection.id, 0) : selection?.kind === 'infra' ? this.layout?.nodes[selection.id]?.position : null
-    this.selectionRing.visible = Boolean(p)
-    if (p) this.selectionRing.position.set(p[0], p[1] + 0.12, p[2])
-    if (p) {
-      this.spot.position.set(p[0] + 2, p[1] + 14, p[2] + 2)
-      this.spot.target.position.set(p[0], p[1], p[2])
-      this.spot.intensity = 70
-    } else {
-      this.spot.intensity = 0
+    const node = selection?.kind === 'host' || selection?.kind === 'infra' ? this.layout?.nodes[selection.id] : null
+    this.selectionRing.visible = Boolean(node)
+    if (node) {
+      const [x, y, z] = node.position
+      this.selectionRing.position.set(x, node.rack ? y : y + 0.03, z)
+      const wide = { internet: 1.28, firewall: 1.3, router: 1.06, switch: 0.76 }[node.type]
+      this.selectionRing.scale.set(node.rack ? 0.68 : node.kind === 'infra' ? wide : 1, 1, node.rack ? 0.62 : node.type === 'switch' ? 0.48 : node.kind === 'infra' ? (node.type === 'firewall' ? 0.66 : wide) : 1)
+      this.selectionRing.rotation.y = node.rotation || 0
     }
     if (this.session) this.sync(this.session)
   }
@@ -1053,7 +1043,7 @@ export class World {
     return label
   }
 
-  /** Keeps one label per host with current text; which ones show is decided each frame by _layoutLabels. */
+  /** Keeps one label per host with current text; which ones show is decided each frame by afterRender. */
   _refreshLabels() {
     if (!this.layout) return
     const s = this.session
@@ -1064,10 +1054,11 @@ export class World {
       if (!label) {
         label = this._label('', 'rng-label rng-label-host', { kind: 'host', id: host.id })
         const p = this.nodePosition(host.id, 1)
-        label.position.set(p[0], p[1] + 0.55, p[2])
+        const { rack } = this.layout.nodes[host.id]
+        label.position.set(p[0], p[1] + (rack ? 0.05 : 0.3), p[2])
         this.dynamic.add(label)
         this.labels.set(key, label)
-        this._smartLabel(label, { kind: 'host', id: host.id })
+        this._smartLabel(label, { kind: 'host', id: host.id, caption: rack ? 0 : 1.32 })
         label.userData.state = null
       }
       const st = s?.hosts?.[host.id]
@@ -1079,6 +1070,10 @@ export class World {
       if (label.userData.state !== signature) {
         label.userData.state = signature
         label.userData.size = null
+        // The label hangs under the model. When that is taken it goes above, clear of a sign or the crown.
+        const signed = stateText === 'compromised' || stateText === 'contained' || host.crown_jewel
+        const p = this.nodePosition(host.id, 1)
+        if (!this.layout.nodes[host.id].rack) label.position.y = p[1] + (stateText === 'shadowed' ? 0.5 + hostHeight(host.type) * 0.56 : signed ? 1.6 : 0.3)
         label.element.className = `rng-label rng-label-host state-${stateText}${compact ? ' is-compact' : ''}`
         label.element.innerHTML = compact
           ? `<b>${escapeHtml(host.name)}</b>`
@@ -1091,11 +1086,16 @@ export class World {
     this.labelMode = ['smart', 'all', 'none'].includes(mode) ? mode : 'smart'
   }
 
+  /** A small network has room for every name; larger ones keep to about six. */
+  get labelBudget() {
+    return (this.network?.hosts.length || 0) <= NAME_ALL ? 16 : DEFAULT_BUDGET
+  }
+
   _labelReason(info, distance, forecastIds) {
     const mode = this.labelMode
     const sel = this.selection
     const hov = this.hover
-    const near = distance < 46
+    const near = this.labelBudget > DEFAULT_BUDGET || distance < 34
     if (info.kind === 'forecast') return mode === 'none' ? null : info.rank === 1 ? 'target' : 'forecast'
     if (info.kind === 'decoy') return mode === 'none' ? null : 'decoy'
     if (info.kind === 'infra') {
@@ -1124,14 +1124,16 @@ export class World {
       .map((r) => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }))
   }
 
-  /** Screen boxes of every host body (base to top, about a host wide): tags are never placed over a host. */
+  /** Screen boxes of the host models (base to top): tags are never placed over a host. */
   _hostFootprints(width, height) {
     const camera = this.engine.camera
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
     const a = new THREE.Vector3()
     const b = new THREE.Vector3()
     const out = []
-    for (const id of Object.keys(this.hostLayer?.entries || {})) {
+    for (const e of Object.values(this.models?.entries || {})) {
+      if (e.kind !== 'host') continue
+      const id = e.id
       const top = this.nodePosition(id, 1)
       const n = this.layout.nodes[id]
       if (!top || !n) continue
@@ -1141,13 +1143,34 @@ export class World {
       b.set(n.position[0], n.position[1], n.position[2]).project(camera)
       if (a.z < -1 || a.z > 1) continue
       const ppu = height / (2 * Math.max(dist, 1) * tanHalf)
-      const r = Math.max(5, Math.min(70, 0.85 * ppu))
+      const r = Math.max(5, Math.min(90, (n.rack ? 0.7 : 0.9) * ppu))
       const x = (a.x + 1) / 2 * width
       const yTop = (1 - a.y) / 2 * height
       const yBottom = (1 - b.y) / 2 * height
-      out.push({ x: x - r, y: yTop, w: 2 * r, h: Math.max(4, yBottom - yTop + r * 0.4) })
+      out.push({ x: x - r, y: yTop, w: 2 * r, h: Math.max(4, yBottom - yTop + r * 0.35) })
     }
     return out
+  }
+
+  /** Screen boxes of the room names, which labels keep clear of. */
+  _nameFootprints(width, height) {
+    const camera = this.engine.camera
+    const tilt = this.names.material.uniforms.uTilt.value
+    const v = new THREE.Vector3()
+    return (this.nameBoxes || []).map(({ zone, hinge, w, h }) => {
+      const s = this.zoneShift[zone]
+      // A name runs at an angle across the screen: four short boxes follow it, one long box would block too much.
+      return [0, 1, 2, 3].map((part) => {
+        const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
+        for (const [a, b] of [[part, 0.15], [part + 1, 0.15], [part, 0.82], [part + 1, 0.82]]) {
+          v.set(hinge[0] + (a / 4) * w + s.x, hinge[1] + b * h * Math.cos(tilt), hinge[2] - b * h * Math.sin(tilt) + s.y).project(camera)
+          const x = (v.x + 1) / 2 * width
+          const y = (1 - v.y) / 2 * height
+          box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y)
+        }
+        return { x: box.x0, y: box.y0, w: box.x1 - box.x0, h: box.y1 - box.y0 }
+      })
+    }).flat()
   }
 
   /** Engine hook after the CSS2D pass: priority, budget, collision avoidance, leader lines, distance scale. */
@@ -1162,17 +1185,24 @@ export class World {
     if (!this._obstacles || this._labelFrame % 30 === 1) this._obstacles = this._readObstacles(dom)
     const forecastIds = new Set()
     for (const obj of this.smart) if (obj.userData.smart.kind === 'forecast' && obj.parent) forecastIds.add(obj.userData.smart.id)
+    const lens = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / LENS
     const v = new THREE.Vector3()
+    const q = new THREE.Vector3()
+    // The way on the ground that points down the screen: where a caption hangs under its model, from any angle.
+    const e = camera.matrixWorld.elements
+    const below = q.set(e[8] - e[4], 0, e[10] - e[6]).normalize().clone()
     const items = []
     for (const obj of [...this.smart]) {
       if (!obj.parent) { this.smart.delete(obj); continue }
       let shown = true
       for (let p = obj.parent; p; p = p.parent) if (!p.visible) { shown = false; break }
       obj.getWorldPosition(v)
-      const distance = v.distanceTo(camera.position)
+      const distance = v.distanceTo(camera.position) * lens
       const reason = shown ? this._labelReason(obj.userData.smart, distance, forecastIds) : null
       obj.visible = Boolean(reason)
       if (!reason) continue
+      const info = obj.userData.smart
+      if (info.caption) q.set(v.x, this.layout.nodes[info.id]?.position[1] || 0, v.z).addScaledVector(below, info.caption).project(camera)
       v.project(camera)
       if (v.z < -1 || v.z > 1) continue
       const el = obj.element
@@ -1183,9 +1213,18 @@ export class World {
         obj.userData.size = { w, h }
       }
       const scale = labelScale(distance)
-      items.push({ key: obj.id, obj, reason, scale, order: obj.userData.smart.rank ?? 0, x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height, w: obj.userData.size.w * scale, h: obj.userData.size.h * scale })
+      const item = { key: obj.id, obj, reason, scale, order: info.rank ?? 0, x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * height, w: obj.userData.size.w * scale, h: obj.userData.size.h * scale }
+      item.home = [item.x, item.y]
+      if (info.caption) {
+        const edge = (1 - q.y) / 2 * height
+        item.x = (q.x + 1) / 2 * width
+        item.y = edge + item.h + 2
+        item.lift = item.y - item.home[1]
+        item.lead = [item.x, edge - (edge - item.home[1]) * 0.35]
+      }
+      items.push(item)
     }
-    const placed = layoutLabels(items, { width, height, mode: this.labelMode, obstacles: [...this._obstacles, ...this._hostFootprints(width, height)] })
+    const placed = layoutLabels(items, { width, height, mode: this.labelMode, budget: this.labelBudget, obstacles: [...this._obstacles, ...this._hostFootprints(width, height), ...this._nameFootprints(width, height)] })
     let markup = ''
     for (const item of items) {
       const p = placed.get(item.key)
@@ -1193,9 +1232,10 @@ export class World {
       if (!p?.visible) { el.classList.add('is-culled'); continue }
       el.classList.remove('is-culled')
       // Scale about the anchor (the label's bottom centre), then move to the free spot.
-      el.style.transformOrigin = `${item.x.toFixed(1)}px ${item.y.toFixed(1)}px`
+      const [hx, hy] = item.home
+      el.style.transformOrigin = `${hx.toFixed(1)}px ${hy.toFixed(1)}px`
       el.style.scale = item.scale.toFixed(3)
-      el.style.translate = `${p.dx}px ${p.dy}px`
+      el.style.translate = `${(p.dx + item.x - hx).toFixed(1)}px ${(p.dy + item.y - hy).toFixed(1)}px`
       if (p.leader) markup += `<line x1="${p.leader.x1.toFixed(1)}" y1="${p.leader.y1.toFixed(1)}" x2="${p.leader.x2.toFixed(1)}" y2="${p.leader.y2.toFixed(1)}"/><circle cx="${p.leader.x1.toFixed(1)}" cy="${p.leader.y1.toFixed(1)}" r="2"/>`
     }
     if (markup !== this._leaderMarkup) {
@@ -1232,19 +1272,16 @@ export class World {
 
   applyDebugView(view) {
     this.debugView = view
-    const mats = []
-    this.hostLayer?.meshes.forEach((m) => mats.push(m.material))
-    this.hostLayer?.individual.forEach((m) => mats.push(m.material))
+    const mats = this.models ? [this.models.material, ...this.models.individual.map((m) => m.material), this.roomMaterial, ...Object.values(this.gates).map((g) => g.mesh.material)] : []
     for (const m of mats) {
-      const base = m.userData.base
+      const base = m?.userData.base
       if (!base) continue
       if (m.isMeshPhongMaterial) m.specular.copy(view === 'diffuse-only' ? new THREE.Color(0, 0, 0) : base.specular)
       if (m.isMeshStandardMaterial) {
         m.metalness = view === 'diffuse-only' || view === 'specular-only' ? 0 : base.metalness
         m.roughness = view === 'diffuse-only' ? 1 : view === 'specular-only' ? 0.22 : base.roughness
-        m.envMapIntensity = view === 'diffuse-only' ? 0 : 0.9
+        m.envMapIntensity = view === 'diffuse-only' ? 0 : base.envMapIntensity
       }
-      m.userData.specOnly = view === 'specular-only'
       m.color.copy(view === 'specular-only' ? new THREE.Color(0, 0, 0) : base.color)
       m.needsUpdate = true
     }
@@ -1252,8 +1289,7 @@ export class World {
     this.keyLight.visible = directOn
     this.rimLight.visible = directOn
     this.breachLights.forEach((l) => { l.visible = directOn })
-    this.spot.visible = directOn
-    this.ambient.intensity = view === 'ambient-only' ? 1.8 : view === 'specular-only' ? 0 : 0.9
+    this.ambient.intensity = view === 'ambient-only' ? this.theme.hemisphere * 2 : view === 'specular-only' ? 0 : this.theme.hemisphere
     this.engine.scene.environment = view === 'diffuse-only' || view === 'ambient-only' ? null : this.envMap
     if (this.session) this.sync(this.session)
   }
@@ -1264,18 +1300,16 @@ export class World {
     this.boundsLines?.geometry.dispose()
     this.boundsLines?.material.dispose()
     this.boundsLines = null
-    if (!on || !this.layout) return
+    if (!on || !this.models) return
     const verts = []
     const box = new THREE.Box3()
-    for (const host of this.network.hosts) {
-      const n = this.layout.nodes[host.id]
-      if (!n) continue
-      const g = hostGeometry(host.type, 'high')
-      box.copy(g.boundingBox).translate(new THREE.Vector3(...n.position))
+    for (const e of Object.values(this.models.entries)) {
+      if (e.kind !== 'host') continue
+      box.copy(e.mesh.geometry.boundingBox).translate(new THREE.Vector3(...e.position))
       const { min, max } = box
       const c = [[min.x, min.y, min.z], [max.x, min.y, min.z], [max.x, max.y, min.z], [min.x, max.y, min.z], [min.x, min.y, max.z], [max.x, min.y, max.z], [max.x, max.y, max.z], [min.x, max.y, max.z]]
-      const e = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]
-      for (const [a, b] of e) verts.push(...c[a], ...c[b])
+      const edges = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]
+      for (const [a, b] of edges) verts.push(...c[a], ...c[b])
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3))
@@ -1284,76 +1318,96 @@ export class World {
     this.dynamic.add(this.boundsLines)
   }
 
-  /** Model matrix of the selected host (instance matrix or mesh matrix) for the live MVP readout. */
+  /** Model matrix of the selected host for the live MVP readout. */
   modelMatrixOf(id) {
-    const e = this.hostLayer?.entries[id]
-    if (!e) {
-      const n = this.layout?.nodes[id]
-      return n ? new THREE.Matrix4().makeTranslation(...n.position) : null
-    }
-    if (!this.instancing) return e.mesh?.matrixWorld.clone() || null
-    const mesh = this.hostLayer.meshes.find((m) => m.userData.type === e.type && m.userData.lod === e.lod)
-    const m = new THREE.Matrix4()
-    mesh?.getMatrixAt(e.index, m)
-    return m
+    const m = this.models?.matrixOf(id)
+    if (m) return m
+    const n = this.layout?.nodes[id]
+    return n ? new THREE.Matrix4().makeTranslation(...n.position) : null
   }
 
   // ---------- frame ----------
   update(dt, time) {
     this.time = time
-    if (this.zoneTexts.length) {
-      const cam = this.engine.camera.position
-      for (const t of this.zoneTexts) t.material.opacity = 0.92 * zoneTextOpacity(cam.distanceTo(t.position))
-    }
+    const still = this.engine.reducedMotion
+    // With reduced motion the models' clock stands still: nothing blinks, spins or scrolls.
+    if (!still) this.shared.uTime.value = time
+    this.cables?.update(still ? 0.35 : time)
     this.sky.material.uniforms.uTime.value = time
-    if (this.conduits) this.conduits.material.uniforms.uTime.value = time
     if (this.ground?.material?.uniforms?.uTime) this.ground.material.uniforms.uTime.value = time
     for (const item of this.persistent.values()) item?.update?.(dt, time)
     this.effects.update(dt)
     this.particles.update(dt)
-    for (const m of this.infraMeshes || []) if (m.userData.spin) m.userData.spin.rotation.y = time * 0.08
-    if (this.attackerToken?.visible && this.attackerTarget) {
-      const p = this.attackerToken.position
-      p.lerp(new THREE.Vector3(...this.attackerTarget), 1 - Math.pow(0.05, dt))
-      p.y = this.attackerTarget[1] + Math.sin(time * 2.4) * 0.18
-      this.attackerToken.rotation.y = time * 2
-    }
-    if (this.selectionRing?.visible) this.selectionRing.rotation.y = time * 0.8
-    if (this.cones) {
-      const reveal = Math.min(1, (time - (this.forecastBorn || 0)) / (this.engine.reducedMotion ? 0.01 : 0.9))
-      this.cones.forEach((c) => { c.material.uniforms.uTime.value = time; c.material.uniforms.uReveal.value = reveal })
+    this._updateView(dt)
+    this._updateGates(dt, time)
+    this._updatePin(dt)
+    if (this.arcs) {
+      const reveal = still ? 1 : Math.min(1, (time - (this.forecastBorn || 0)) / 0.9)
+      for (const { arc, head } of this.arcs) {
+        arc.material.uniforms.uTime.value = still ? 0 : time
+        arc.material.uniforms.uReveal.value = reveal
+        head.visible = reveal >= 0.98
+      }
     }
     this._lodTimer += dt
     if (this._lodTimer > 0.25) { this._lodTimer = 0; this._updateLod() }
     this._updateHeat()
   }
 
-  _updateLod() {
-    if (!this.hostLayer || !this.instancing) return
-    const cam = this.engine.camera.position
-    const near = this.engine.quality.lodNear
-    const m = new THREE.Matrix4()
-    let high = 0
-    let low = 0
-    const changed = new Set()
-    for (const e of Object.values(this.hostLayer.entries)) {
-      const d = Math.hypot(cam.x - e.position[0], cam.y - e.position[1], cam.z - e.position[2])
-      const lod = d < near ? 'high' : 'low'
-      if (lod === 'high') high += 1
-      else low += 1
-      if (lod !== e.lod) {
-        e.lod = lod
-        changed.add(e.type)
-        for (const mesh of this.hostLayer.meshes) {
-          if (mesh.userData.type !== e.type) continue
-          m.makeTranslation(e.position[0], e.position[1], e.position[2])
-          mesh.setMatrixAt(e.index, mesh.userData.lod === lod ? m : HIDDEN)
-        }
+  /**
+   * Things that depend on where the camera is: walls in the way sink, signs and names turn toward it. From straight
+   * above every wall is low, like a floor plan; standing walls would cover the room names.
+   */
+  _updateView(dt) {
+    if (!this.layout) return
+    const f = this.engine.camera.getWorldDirection(this._dir ||= new THREE.Vector3())
+    const flat = Math.hypot(f.x, f.z)
+    const k = this.engine.reducedMotion ? 1 : 1 - Math.exp(-dt * 7)
+    for (const { index, normal } of Object.values(WALLS)) {
+      // Positive when we look at the outside of this wall, so it stands between us and the room.
+      const facing = flat > 0.3 ? -(f.x * normal[0] + f.z * normal[1]) / flat : 1
+      const to = facing > 0.1 ? 0 : 1
+      this.walls[index] += (to - this.walls[index]) * k
+    }
+    const yaw = Math.atan2(-f.x, -f.z)
+    for (const layer of Object.values(this.marks)) layer.face(yaw)
+    if (this.names) this.names.material.uniforms.uTilt.value = Math.asin(Math.min(1, Math.max(0, -f.y)))
+  }
+
+  _updateGates(dt, time) {
+    for (const [id, gate] of Object.entries(this.gates)) {
+      const down = gate.closed || time < gate.until
+      const to = down ? 1 : 0.07
+      const y = gate.mesh.scale.y
+      if (Math.abs(y - to) > 0.001) {
+        gate.mesh.scale.y = this.engine.reducedMotion ? to : y + (to - y) * (1 - Math.exp(-dt * (down ? 14 : 5)))
+        this.engine.touchShadows()
+      }
+      if (gate.down !== down) {
+        gate.down = down
+        const item = this.infraById[id]
+        const [color, state] = this._infraLook(item)
+        this.models.look(id, down ? this.colors.defended : color, state)
       }
     }
-    for (const mesh of this.hostLayer.meshes) if (changed.has(mesh.userData.type)) mesh.instanceMatrix.needsUpdate = true
-    this.lodCounts = { high, low }
-    if (changed.size && this.debugView === 'lod' && this.session) this.sync(this.session)
+  }
+
+  _updatePin(dt) {
+    const { at, target } = this.pin || {}
+    if (!at || !target) return
+    const d = Math.hypot(target[0] - at[0], target[1] - at[1], target[2] - at[2])
+    if (d < 0.004) return
+    const k = this.engine.reducedMotion ? 1 : 1 - Math.pow(0.03, dt)
+    for (let i = 0; i < 3; i += 1) at[i] += (target[i] - at[i]) * k
+    this.marks.pin.set([{ id: 'attacker', x: at[0], y: at[1], z: at[2], scale: this.pin.scale }])
+  }
+
+  _updateLod() {
+    if (!this.models) return
+    const changed = this.models.updateLod(this.engine.camera.position, this.engine.quality.lodNear)
+    this.lodCounts = this.models.counts()
+    if (changed) this.engine.touchShadows()
+    if (changed && this.debugView === 'lod' && this.session) this.sync(this.session)
   }
 
   _updateHeat() {
@@ -1365,7 +1419,7 @@ export class World {
         const s = this.engine.project([p[0], p[1] + 0.6, p[2]])
         if (!s.visible) continue
         const dist = this.engine.camera.position.distanceTo(new THREE.Vector3(...p))
-        list.push([s.x / w, 1 - s.y / h, Math.min(0.12, 2.2 / Math.max(dist, 1))])
+        list.push([s.x / w, 1 - s.y / h, Math.min(0.16, 5 / Math.max(dist, 1))])
       }
     }
     this.engine.heatSources = list
@@ -1378,53 +1432,21 @@ export class World {
     this.particles.dispose()
     this.particles.points.removeFromParent()
     this.envMap?.dispose()
-    this.linkTexture?.dispose()
     this.ground?.removeFromParent()
     this.ground?.dispose?.()
     this.root.removeFromParent()
   }
 }
 
-function roundedRect(w, h, r) {
-  const s = new THREE.Shape()
-  const x = -w / 2
-  const y = -h / 2
-  s.moveTo(x + r, y)
-  s.lineTo(x + w - r, y)
-  s.quadraticCurveTo(x + w, y, x + w, y + r)
-  s.lineTo(x + w, y + h - r)
-  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
-  s.lineTo(x + r, y + h)
-  s.quadraticCurveTo(x, y + h, x, y + h - r)
-  s.lineTo(x, y + r)
-  s.quadraticCurveTo(x, y, x + r, y)
-  return s
-}
-
-function mergeIndexed(geos) {
-  let vertexCount = 0
-  let indexCount = 0
-  for (const g of geos) { vertexCount += g.attributes.position.count; indexCount += g.index.count }
-  const out = new THREE.BufferGeometry()
-  const names = ['position', 'normal', 'aLink', 'aU', 'aLen']
-  for (const name of names) {
-    const size = geos[0].attributes[name].itemSize
-    const array = new Float32Array(vertexCount * size)
-    let offset = 0
-    for (const g of geos) { array.set(g.attributes[name].array, offset); offset += g.attributes[name].array.length }
-    out.setAttribute(name, new THREE.BufferAttribute(array, size))
+/** Target ring: four arcs with a tick between them, in the x/y plane. */
+function targetRing(radius, width) {
+  const parts = []
+  for (let i = 0; i < 4; i += 1) {
+    parts.push(new THREE.RingGeometry(radius - width, radius + width, 20, 1, (i * Math.PI) / 2 + 0.2, Math.PI / 2 - 0.4))
+    parts.push(new THREE.PlaneGeometry(width * 1.8, radius * 0.3).translate(0, radius, 0).rotateZ((i * Math.PI) / 2))
   }
-  const index = new Uint32Array(indexCount)
-  let io = 0
-  let vo = 0
-  for (const g of geos) {
-    const src = g.index.array
-    for (let i = 0; i < src.length; i += 1) index[io + i] = src[i] + vo
-    io += src.length
-    vo += g.attributes.position.count
-  }
-  out.setIndex(new THREE.BufferAttribute(index, 1))
-  out.computeBoundingSphere()
+  const out = mergeGeometries(parts, false)
+  parts.forEach((g) => g.dispose())
   return out
 }
 

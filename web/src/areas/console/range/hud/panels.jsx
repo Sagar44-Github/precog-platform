@@ -265,7 +265,7 @@ export function GraphicsPanel({ active, engine, world, selection, settings, setS
           <label className="rng-check"><input type="checkbox" checked={settings.post} onChange={(e) => set({ post: e.target.checked })} /> post-processing</label>
           <label className="rng-check"><input type="checkbox" checked={settings.instancing} onChange={(e) => set({ instancing: e.target.checked })} /> instancing</label>
           <label className="rng-check"><input type="checkbox" checked={settings.bounds} onChange={(e) => set({ bounds: e.target.checked })} /> bounding volumes</label>
-          <label className="rng-check"><input type="checkbox" checked={settings.ribbon} onChange={(e) => set({ ribbon: e.target.checked })} /> audit ribbon</label>
+          <label className="rng-check"><input type="checkbox" checked={settings.ribbon} onChange={(e) => set({ ribbon: e.target.checked })} /> audit chain</label>
         </div>
         <h4>Effects <small className="rng-muted">off by default; events still flash the bloom briefly</small></h4>
         <div className="rng-checks" role="group" aria-label="Cinematic effects">

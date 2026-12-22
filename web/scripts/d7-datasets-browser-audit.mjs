@@ -50,7 +50,7 @@ try {
   await page.locator('.datasets-page h2').filter({ hasText: 'Dataset workspaces' }).waitFor()
   await page.once('dialog', (dialog) => dialog.accept())
   await page.locator('.app-top-actions select[aria-label="Active dataset workspace"]').selectOption('synth-enterprise-30')
-  await page.waitForFunction(() => document.querySelector('.workspace-context b')?.textContent === 'Synthetic enterprise 30-host pack')
+  await page.waitForFunction(() => document.querySelector('.workspace-switcher select')?.value === 'synth-enterprise-30')
 
   const dimensions = [[390, 844], [820, 1180], [1440, 900]]
   const widths = []

@@ -50,7 +50,8 @@ export function catmullRom(p0, p1, p2, p3, t, alpha = 0.5) {
 }
 
 /**
- * A piecewise curve through (catmull) or guided by (bspline) the given points, or a single cubic Bezier.
+ * A piecewise curve through (catmull) or guided by (bspline) the given points, straight lines between them (linear), or
+ * a single cubic Bezier.
  * point(s) takes s in [0, 1] by ARC LENGTH, so a trail head moves at constant speed whatever the spacing.
  */
 export function createPath(points, { kind = 'catmull', samples = 24, closed = false } = {}) {
@@ -73,6 +74,7 @@ export function createPath(points, { kind = 'catmull', samples = 24, closed = fa
     raw = (t) => {
       const x = Math.min(Math.max(t, 0), 1) * segments
       const i = Math.min(Math.floor(x), segments - 1)
+      if (kind === 'linear') return lerp(at(i), at(i + 1), x - i)
       return fn(at(i - 1), at(i), at(i + 1), at(i + 2), x - i)
     }
   }

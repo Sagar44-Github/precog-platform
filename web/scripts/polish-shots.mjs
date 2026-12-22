@@ -21,7 +21,7 @@ const tag = process.env.POLISH_TAG || 'before'
 const out = resolve(repoRoot, process.env.POLISH_OUT || 'docs/polish')
 const THEMES = (process.env.POLISH_THEMES || 'light,dark').split(',')
 const VIEWPORTS = [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }].filter((v) => !process.env.POLISH_SIZES || process.env.POLISH_SIZES.split(',').includes(`${v.width}x${v.height}`))
-const Q = 'quality=medium&autoquality=0'
+const Q = 'quality=medium&autoquality=0&fly=0'
 
 /** Counts what makes a screen feel busy. Runs in the page; everything visible counts, the app chrome included. */
 function noise() {

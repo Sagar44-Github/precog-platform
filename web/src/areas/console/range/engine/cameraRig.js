@@ -37,14 +37,21 @@ export class CameraRig {
     this.controls.dampingFactor = 0.08
     this.controls.maxPolarAngle = Math.PI * 0.49
     this.controls.minDistance = 4
-    this.controls.maxDistance = 420
+    this.controls.maxDistance = 600
     this.controls.screenSpacePanning = false
+    // framed: the view is the overview, so it may be fitted again when the window or a panel changes. visiting: the
+    // camera is on a short trip (visit()) and will fly home. Both end as soon as the user takes the camera: a drag,
+    // the wheel or a camera key. A plain click only selects.
+    this.framed = false
+    this.visiting = null
+    this._press = null
     this._configure('map')
     this._onKeyDown = (e) => {
       if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
       if (this.mode === 'fly') this.keys.add(e.code)
       else if ((this.mode === 'map' || this.mode === 'tactical') && MAP_KEYS.has(e.code) && !e.shiftKey) {
         this.keys.add(e.code)
+        this._taken()
         if (e.code.startsWith('Arrow')) e.preventDefault()
       }
     }
@@ -55,6 +62,7 @@ export class CameraRig {
     }
     // Trackpad two-finger swipe (horizontal component, no pinch) pans instead of zooming.
     this._onWheel = (e) => {
+      if (e.target === this.dom) this._taken()
       if (e.target !== this.dom || (this.mode !== 'map' && this.mode !== 'tactical') || e.ctrlKey || e.deltaMode !== 0) return
       if (Math.abs(e.deltaX) < 1 || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 0.5) return
       e.preventDefault()
@@ -66,15 +74,19 @@ export class CameraRig {
       this.pan(dx, dz)
     }
     this._onKeyUp = (e) => this.keys.delete(e.code)
-    this._onDown = (e) => { if (this.mode === 'fly' && e.button === 0) { this.look.dragging = true; this.look.x = e.clientX; this.look.y = e.clientY } }
+    this._onDown = (e) => {
+      this._press = [e.clientX, e.clientY]
+      if (this.mode === 'fly' && e.button === 0) { this.look.dragging = true; this.look.x = e.clientX; this.look.y = e.clientY }
+    }
     this._onMove = (e) => {
+      if (this._press && e.buttons && Math.hypot(e.clientX - this._press[0], e.clientY - this._press[1]) > 4) { this._press = null; this._taken() }
       if (this.mode !== 'fly' || !this.look.dragging) return
       this.look.yaw -= (e.clientX - this.look.x) * 0.004
       this.look.pitch = clamp(this.look.pitch - (e.clientY - this.look.y) * 0.004, -1.4, 1.2)
       this.look.x = e.clientX
       this.look.y = e.clientY
     }
-    this._onUp = () => { this.look.dragging = false }
+    this._onUp = () => { this._press = null; this.look.dragging = false }
     window.addEventListener('keydown', this._onKeyDown)
     window.addEventListener('keyup', this._onKeyUp)
     window.addEventListener('blur', this._onBlur = () => this.keys.clear())
@@ -110,6 +122,31 @@ export class CameraRig {
     }
   }
 
+  /** The user moved the camera: it stays where they put it. */
+  _taken() {
+    this.framed = false
+    this.visiting = null
+  }
+
+  /** Fits the overview again after the free area changed, unless the user has moved the camera. */
+  reframe() {
+    if (this.framed && !this.visiting && (this.mode === 'map' || this.mode === 'tactical')) this.fit({ duration: 0.45 })
+  }
+
+  /**
+   * Shows something for a moment: flies to `point`, waits, and flies back to where the camera was. Map mode only, and
+   * never with reduced motion. Returns false when it did not start.
+   */
+  visit(point, { distance = 17, fly = 1.15, hold = 2.3 } = {}) {
+    if (this.mode !== 'map' || this.reducedMotion || this.visiting) return false
+    const to = this.transition
+    const home = { position: (to?.to || this.camera.position).toArray(), target: (to?.target || this.controls.target).toArray(), framed: this.framed }
+    const dir = new THREE.Vector3(...home.position).sub(new THREE.Vector3(...home.target)).normalize()
+    this.flyTo(new THREE.Vector3(...point).addScaledVector(dir, distance).toArray(), point, { duration: fly })
+    this.visiting = { home, left: fly + hold }
+    return true
+  }
+
   /** Moves camera and look-at point together across the ground. */
   pan(dx, dz) {
     this.controls.target.x += dx
@@ -134,12 +171,15 @@ export class CameraRig {
   }
 
   /** Frames every district. Keeps the current rotation in Map mode; straight down in Top-down. */
-  fit({ instant = false, reset = false } = {}) {
+  fit({ instant = false, reset = false, duration = 0.9 } = {}) {
     if (this.mode !== 'map' && this.mode !== 'tactical') this.setMode('map', { instant: true, keepView: true })
-    const offset = this.camera.position.clone().sub(this.controls.target).toArray()
+    // In the middle of a flight the rotation that counts is the one it is flying to.
+    const { to, target } = this.transition || {}
+    const offset = (to || this.camera.position).clone().sub(target || this.controls.target).toArray()
     const azimuth = reset ? MAP_AZIMUTH : (yawOf(offset) * 180) / Math.PI
-    const view = frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: this.mode === 'tactical' ? 90 : MAP_ELEVATION, azimuthDeg: azimuth, insetTop: this.insetTop() })
-    this.flyTo(view.position, view.target, { instant, duration: 0.9 })
+    const view = frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: this.mode === 'tactical' ? 90 : MAP_ELEVATION, azimuthDeg: this.mode === 'tactical' ? 0 : azimuth, insetTop: this.insetTop() })
+    this.flyTo(view.position, view.target, { instant, duration })
+    this.framed = true
     return view
   }
 
@@ -152,15 +192,15 @@ export class CameraRig {
   setBounds(bounds) {
     this.bounds = bounds
     this._tourPath = null
-    this.controls.maxDistance = Math.max(120, bounds.radius * 4)
+    this.controls.maxDistance = Math.max(170, bounds.radius * 5.5)
   }
 
-  /** Standard framing for the whole city at the Map tilt, fitted to the free screen area between the HUD panels. */
   /** Fraction of the view height covered at the top by overlays (set by the app; 0 when unknown). */
   insetTop() {
     try { return Number(this.insetProvider?.()) || 0 } catch { return 0 }
   }
 
+  /** Standard framing for the whole network at the Map tilt, fitted to the free screen area between the HUD panels. */
   overview() {
     return frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: MAP_ELEVATION, azimuthDeg: MAP_AZIMUTH, insetTop: this.insetTop() })
   }
@@ -176,7 +216,7 @@ export class CameraRig {
     if (CONTROL_MODES.has(mode) && !CONTROL_MODES.has(previous)) {
       const dir = new THREE.Vector3()
       this.camera.getWorldDirection(dir)
-      const target = this.camera.position.clone().add(dir.multiplyScalar(30))
+      const target = this.camera.position.clone().add(dir.multiplyScalar(40))
       target.y = 0
       this.controls.target.copy(target)
     }
@@ -186,7 +226,7 @@ export class CameraRig {
       this.look.pitch = e.x
     }
     if (mode === 'tactical' && !keepView) {
-      const view = frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: 90 })
+      const view = frameBounds(this.bounds, { fovDeg: this.camera.fov, aspect: this.engine.freeAspect?.() || this.camera.aspect || 1.6, elevationDeg: 90, azimuthDeg: 0 })
       this.flyTo(view.position, view.target, { instant })
     }
     if (mode === 'map' && previous === 'tactical' && !keepView) {
@@ -202,6 +242,7 @@ export class CameraRig {
 
   /** Smoothly moves the camera to look at `target` from `position` (quaternion slerp + eased lerp). */
   flyTo(position, target, { duration = 1.3, instant = false } = {}) {
+    this._taken()
     const to = new THREE.Vector3(...position)
     const look = new THREE.Vector3(...target)
     const m = new THREE.Matrix4().lookAt(to, look, new THREE.Vector3(0, 1, 0))
@@ -216,7 +257,7 @@ export class CameraRig {
     this.transition = { from: this.camera.position.clone(), fromQ: this.camera.quaternion.clone(), to, toQ: q, target: look, t: 0, duration }
   }
 
-  focus(point, distance = 14) {
+  focus(point, distance = 17) {
     const p = new THREE.Vector3(...point)
     if (this.mode === 'map' || this.mode === 'tactical') {
       // Keep the current tilt and rotation; just move in.
@@ -240,8 +281,8 @@ export class CameraRig {
       const ring = []
       for (let i = 0; i < 8; i += 1) {
         const a = (i / 8) * Math.PI * 2
-        const h = (i % 2 ? 0.35 : 0.75) * r + 6
-        const rr = r * (i % 2 ? 0.75 : 1.2)
+        const h = (i % 2 ? 0.5 : 0.9) * r + 6
+        const rr = r * (i % 2 ? 1.3 : 1.7)
         ring.push([center[0] + Math.cos(a) * rr, h, center[2] + Math.sin(a) * rr])
       }
       this._tourPath = createPath(ring, { kind: 'catmull', closed: true })
@@ -251,6 +292,14 @@ export class CameraRig {
 
   update(dt) {
     const cam = this.camera
+    if (this.visiting) {
+      this.visiting.left -= dt
+      if (this.visiting.left <= 0) {
+        const { home } = this.visiting
+        this.flyTo(home.position, home.target, { duration: 1.2 })
+        this.framed = home.framed
+      }
+    }
     if (this.transition) {
       const tr = this.transition
       tr.t = Math.min(1, tr.t + dt / tr.duration)
@@ -281,7 +330,7 @@ export class CameraRig {
       if (this.keys.has('KeyQ')) cam.position.y = Math.max(0.8, cam.position.y - speed)
     } else if (this.mode === 'follow') {
       const target = this.followTarget || this.bounds.center
-      const goal = new THREE.Vector3(target[0] + 9, target[1] + 9, target[2] + 13)
+      const goal = new THREE.Vector3(target[0] + 9, target[1] + 11, target[2] + 18)
       cam.position.lerp(goal, 1 - Math.pow(0.02, dt))
       const m = new THREE.Matrix4().lookAt(cam.position, new THREE.Vector3(target[0], target[1] + 0.8, target[2]), new THREE.Vector3(0, 1, 0))
       cam.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(m), 1 - Math.pow(0.01, dt))

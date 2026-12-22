@@ -46,7 +46,7 @@ async function measure(page, preset, quality) {
     return { status: r.status }
   }, preset)
   if (created.status !== 200) throw new Error(`create ${preset}: HTTP ${created.status}`)
-  await page.goto(`${base}/app/console?quality=${quality}&autoquality=0&ui=advanced`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${base}/app/console?quality=${quality}&autoquality=0&fly=0&ui=advanced`, { waitUntil: 'domcontentloaded' })
   await page.locator('.rng-canvas').waitFor({ timeout: 30000 })
   await page.waitForFunction(() => window.__precogRange && window.__precogRange.hosts().length > 0, null, { timeout: 60000 })
   await page.locator('.rng-loading').waitFor({ state: 'detached', timeout: 60000 }).catch(() => {})

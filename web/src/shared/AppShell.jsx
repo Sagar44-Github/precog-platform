@@ -453,7 +453,7 @@ export default function AppShell({ children }) {
           <Link to="/" className="mobile-brand" aria-label="Precog SOC home"><ThemeLogo className="brand-mark" /></Link>
           <div className="app-breadcrumb"><span>Workspace</span><Icon name="chevron" size={15} /><h1>{pageTitle}</h1></div>
           <div className="app-top-actions">
-            <label className="workspace-switcher"><span>DATASET</span><select aria-label="Active dataset workspace" value={activeWorkspace} disabled={switchingWorkspace || !workspaces.length || role === 'viewer'} onChange={changeWorkspace} title={role === 'viewer' ? 'Viewer role is read only' : 'Switching resets the current replay state'}>
+            <label className="workspace-switcher"><span>DATASET</span><select aria-label="Active dataset workspace" value={activeWorkspace} disabled={switchingWorkspace || !workspaces.length || role === 'viewer'} onChange={changeWorkspace} title={`${activeWorkspaceInfo ? `${activeWorkspaceInfo.name}. ` : ''}${role === 'viewer' ? 'Viewer role is read only' : 'Switching resets the current replay state'}`}>
               {workspaces.map((item) => <option key={item.id} value={item.id} disabled={item.status === 'unavailable'}>{item.id}{item.status === 'unavailable' ? ' · unavailable' : ''}</option>)}
             </select></label>
             {incidentNotice && <Link className="incident-notice" to="/incidents" onClick={() => setIncidentNotice(false)}>New incident <span aria-hidden="true">↗</span></Link>}
@@ -464,7 +464,6 @@ export default function AppShell({ children }) {
             <SimulationBadge />
           </div>
         </header>
-        {activeWorkspaceInfo && <div className="workspace-context"><span>DATA SCOPE</span><b>{activeWorkspaceInfo.name}</b><small>{activeWorkspaceInfo.status === 'active' ? 'Active pack · simulation scope and capability limits apply' : 'Active workspace metadata'}</small><Link to={`/datasets/${encodeURIComponent(activeWorkspaceInfo.id)}`}>Source &amp; capabilities</Link></div>}
         {workspaceMessage && <p className="workspace-switch-message" role="status">{workspaceMessage}</p>}
         <div className="app-shell-content">{children}</div>
         <GuidedTour />

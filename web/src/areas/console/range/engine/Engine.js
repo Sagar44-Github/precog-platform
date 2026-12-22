@@ -3,7 +3,6 @@
 import * as THREE from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { SSAOPass } from 'three/examples/jsm/postprocessing/SSAOPass.js'
 import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
@@ -11,6 +10,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { TAARenderPass } from 'three/examples/jsm/postprocessing/TAARenderPass.js'
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js'
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
+import { MAP_FOV } from './cameraMath.js'
+import { GlowPass } from './glow.js'
+import { OcclusionPass } from './occlusion.js'
 import { FINISH_SHADER, HEAT_SHADER } from './shaders.js'
 import { BLOOM, DEFAULT_EFFECTS, createAutoQuality, frameStats, presetFor, stepAutoQuality } from './quality.js'
 
@@ -80,6 +82,11 @@ export class Engine {
     this.aberrationPulse = 0
     this.effects = { ...DEFAULT_EFFECTS, ...effects }
     this.heatSources = []
+    // Shadows are redrawn only when something that casts one has moved (touchShadows) and twice a second for the slow
+    // moving parts. A stage that moves its objects all the time sets staticShadows to false.
+    this.staticShadows = true
+    this._shadowFrames = 0
+    this._shadowAge = 0
     this.lastFrame = performance.now()
     this.disposed = false
 
@@ -112,8 +119,8 @@ export class Engine {
 
     this.scene = new THREE.Scene()
     this.scene.name = 'range-root'
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000)
-    this.camera.position.set(30, 34, 46)
+    this.camera = new THREE.PerspectiveCamera(MAP_FOV, 1, 0.5, 2400)
+    this.camera.position.set(30, 34, 60)
     this.camera.name = 'main-camera'
 
     this._onContextLost = (event) => { event.preventDefault(); this.emit('contextlost') }
@@ -167,14 +174,21 @@ export class Engine {
       }
     })
     this._buildComposer()
+    this.touchShadows()
     this.emit('quality', this.quality)
   }
 
   _buildComposer() {
     this.composer?.dispose()
     const size = this._size || { w: 1, h: 1 }
-    const composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(size.w, size.h, { type: THREE.HalfFloatType, samples: 0 }))
     const q = this.quality
+    // Eleven bits per colour are enough for these scenes and move half the data of a half-float buffer.
+    const compact = q.antialias !== 'taa' && this.renderer.extensions.has('EXT_color_buffer_float')
+    const buffer = compact ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType }
+    const composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(size.w, size.h, { ...buffer, samples: 0 }))
+    // Multisampling smooths the edges of thin cables, rails and text. Only the buffer the scene is drawn into needs it
+    // (render() below makes sure that is always this one); the full-screen passes after it do not.
+    composer.renderTarget2.samples = q.antialias === 'msaa' ? q.samples : 0
     this.passes = {}
     if (q.antialias === 'taa' && !this.reducedMotion) {
       const taa = new TAARenderPass(this.scene, this.camera, 0, 0)
@@ -185,7 +199,12 @@ export class Engine {
       this.passes.render = new RenderPass(this.scene, this.camera)
     }
     composer.addPass(this.passes.render)
-    if (q.ssao) {
+    if (q.ssao && q.antialias !== 'taa') {
+      composer.renderTarget2.depthTexture = new THREE.DepthTexture(size.w, size.h)
+      this.passes.occlusion = new OcclusionPass(this.camera, size.w, size.h)
+      composer.addPass(this.passes.occlusion)
+    } else if (q.ssao) {
+      // Ultra averages several renders, so there is no one depth buffer to read: three.js' own pass draws its own.
       const ssao = new SSAOPass(this.scene, this.camera, size.w, size.h, 12)
       ssao.kernelRadius = 0.9
       ssao.minDistance = 0.002
@@ -195,7 +214,7 @@ export class Engine {
     }
     // Bloom is a dark-theme effect: on a light background almost every pixel passes its threshold.
     if (q.bloom && this.colors?.scene?.bloom !== false) {
-      const bloom = new UnrealBloomPass(new THREE.Vector2(size.w, size.h), BLOOM.strength, BLOOM.radius, BLOOM.threshold)
+      const bloom = new GlowPass(size.w, size.h, BLOOM, buffer)
       this.passes.bloom = bloom
       composer.addPass(bloom)
     }
@@ -213,8 +232,10 @@ export class Engine {
     this.passes.finish = finish
     finish.uniforms.uVignette.value = this.effects.vignette ? (this.colors?.scene?.vignette ?? 0.9) : 0
     composer.addPass(finish)
-    composer.addPass(new OutputPass())
-    if (q.antialias === 'fxaa' || q.antialias === 'taa') {
+    // Drawn to the screen, the finish pass also does the tone mapping and colour encoding. FXAA (Ultra) must come after
+    // those, so there they are a pass of their own.
+    if (q.antialias === 'taa') {
+      composer.addPass(new OutputPass())
       const fxaa = new ShaderPass(FXAAShader)
       this.passes.fxaa = fxaa
       composer.addPass(fxaa)
@@ -320,6 +341,21 @@ export class Engine {
     this.render()
   }
 
+  /** Something that casts a shadow moved: redraw the shadows for the next `frames` frames. */
+  touchShadows(frames = 2) {
+    this._shadowFrames = Math.max(this._shadowFrames, frames)
+  }
+
+  _stepShadows() {
+    const { shadowMap } = this.renderer
+    shadowMap.autoUpdate = !this.staticShadows
+    this._shadowAge += 1
+    if (!this.staticShadows || (this._shadowFrames <= 0 && this._shadowAge < 30)) return
+    this._shadowFrames = Math.max(0, this._shadowFrames - 1)
+    this._shadowAge = 0
+    shadowMap.needsUpdate = true
+  }
+
   /** Runs one system hook; a failing system is reported once and skipped instead of stopping every frame. */
   _safe(system, hook, dt, alpha) {
     if (!system[hook] || system.failed) return
@@ -341,7 +377,17 @@ export class Engine {
       this.passes.finish.uniforms.uAberration.value = this.effects.chromatic ? this.aberrationPulse * 1.6 + 0.15 : 0
       this.passes.finish.uniforms.uTime.value = this.time
     }
-    if (this.passes?.bloom) this.passes.bloom.strength = BLOOM.strength + this.aberrationPulse * BLOOM.eventBoost
+    const { bloom, finish, occlusion } = this.passes || {}
+    if (occlusion) {
+      finish.uniforms.tOcclusion.value = occlusion.texture
+      finish.uniforms.uOcclusion.value = 1
+    }
+    if (bloom) {
+      bloom.strength = BLOOM.strength + this.aberrationPulse * BLOOM.eventBoost
+      finish.uniforms.tGlow.value = bloom.texture
+      finish.uniforms.uGlow.value = bloom.gain
+    }
+    this._stepShadows()
     if (this.passes?.heat) {
       const list = this.heatSources.slice(0, 8)
       list.forEach((s, i) => this.passes.heat.uniforms.uSources.value[i].set(s[0], s[1], s[2]))
@@ -357,6 +403,8 @@ export class Engine {
       scene.overrideMaterial = null
       if (view === 'shadow-map') this._renderShadowMap()
     } else if (this.postEnabled && this.composer) {
+      this.composer.readBuffer = this.composer.renderTarget2
+      this.composer.writeBuffer = this.composer.renderTarget1
       this.composer.render()
     } else {
       renderer.setRenderTarget(null)

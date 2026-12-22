@@ -226,7 +226,7 @@ async function main() {
           if (checks.has('contrast') && m.minNodeContrast !== null && m.minNodeContrast < NODE_CONTRAST) report.failures.push(`${file}: node contrast ${m.minNodeContrast} < ${NODE_CONTRAST} (${m.nodesBelow3.join(', ')})`)
           if (checks.has('labels') && m.labels.overlaps > MAX_OVERLAPS) report.failures.push(`${file}: ${m.labels.overlaps} overlapping label pairs`)
         }
-        await openConsole(page, '?preset=demo-6&mode=sandbox&seed=1337&quality=medium&autoquality=0')
+        await openConsole(page, '?preset=demo-6&mode=sandbox&seed=1337&quality=medium&autoquality=0&fly=0')
         await record('idle')
         let compromised = false
         for (let i = 0; i < 8 && !compromised; i += 1) {

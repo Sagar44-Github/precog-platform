@@ -103,9 +103,9 @@ test('undo and redo cover at least 20 moves', () => {
 })
 
 test('stored data is validated, keys are per pack and seed, and snap rounds to the grid', () => {
-  assert.deepEqual(normalizeArrangement({ version: 1, nodes: { a: [1, 2], b: ['x', 2], c: [1] }, zones: null, locked: 1 }), { version: 1, zones: {}, nodes: { a: [1, 2] }, locked: true })
+  assert.deepEqual(normalizeArrangement({ version: 2, nodes: { a: [1, 2], b: ['x', 2], c: [1] }, zones: null, locked: 1 }), { version: 2, zones: {}, nodes: { a: [1, 2] }, locked: true })
   assert.deepEqual(normalizeArrangement('nonsense'), emptyArrangement())
-  assert.deepEqual(normalizeArrangement({ version: 2, nodes: { a: [1, 2] } }), emptyArrangement())
+  assert.deepEqual(normalizeArrangement({ version: 1, nodes: { a: [1, 2] } }), emptyArrangement(), 'positions saved for the old floor plan are dropped')
   assert.equal(layoutKey(demo), 'precog.range.layout.demo-6.1337')
   assert.equal(snap(2.6), 3)
   assert.equal(snap(2.6, 2), 2)

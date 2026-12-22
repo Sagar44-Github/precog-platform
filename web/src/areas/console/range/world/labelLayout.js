@@ -53,12 +53,15 @@ function overlaps(a, b, pad) {
   return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y
 }
 
-/** Candidate offsets (label centre-bottom relative to the anchor), tried in order. */
-export function candidates(w, h) {
+/**
+ * Candidate offsets (label centre-bottom relative to the anchor), tried in order. `lift` is for captions, which hang
+ * under their model: how far up the free spot above the model is.
+ */
+export function candidates(w, h, lift = 0) {
   const side = w / 2 + 10
   const up = h + 6
   return [
-    [0, 0], [side, 0], [-side, 0],
+    [0, 0], ...(lift ? [[0, -lift]] : []), [side, 0], [-side, 0],
     [0, -up], [side, -up], [-side, -up],
     [side + 6, h + 4], [-side - 6, h + 4],
     [0, h + 30], [0, -2 * up], [side, -2 * up], [-side, -2 * up],
@@ -66,7 +69,8 @@ export function candidates(w, h) {
 }
 
 /**
- * items: [{ key, x, y, w, h, reason, order? }] with (x, y) the anchor in px and (w, h) the label size in px.
+ * items: [{ key, x, y, w, h, reason, order?, lift?, lead? }] with (x, y) the anchor in px, (w, h) the label size in px
+ * and lead [x, y] the point a leader line starts from (default: the anchor).
  * options: { width, height, budget, mode, obstacles: [{x, y, w, h}], pad }
  * Returns a Map key -> { visible, x, y, dx, dy, leader: {x1, y1, x2, y2} | null } where (x, y) is the label's
  * top-left corner and (dx, dy) its offset from the default spot (centred above the anchor).
@@ -83,7 +87,7 @@ export function layoutLabels(items, { width, height, budget = DEFAULT_BUDGET, mo
     const onScreen = item.x >= -20 && item.y >= -20 && item.x <= width + 20 && item.y <= height + 20
     if (!onScreen || (!forced && shown >= limit) || !(item.w > 0 && item.h > 0)) { out.set(item.key, hidden); continue }
     let spot = null
-    for (const [dx, dy] of candidates(item.w, item.h)) {
+    for (const [dx, dy] of candidates(item.w, item.h, item.lift)) {
       const rect = { x: item.x + dx - item.w / 2, y: item.y + dy - item.h, w: item.w, h: item.h }
       if (rect.x < 0 || rect.y < 0 || rect.x + rect.w > width || rect.y + rect.h > height) continue
       if (obstacles.some((o) => overlaps(rect, o, 0))) continue
@@ -99,10 +103,11 @@ export function layoutLabels(items, { width, height, budget = DEFAULT_BUDGET, mo
     if (!spot) { out.set(item.key, hidden); continue }
     placed.push(spot.rect)
     shown += 1
-    const moved = Math.hypot(spot.dx, spot.dy) > 6
+    const above = item.lift && spot.dx === 0 && spot.dy === -item.lift
+    const moved = !above && Math.hypot(spot.dx, spot.dy) > 6
     out.set(item.key, {
       visible: true, x: spot.rect.x, y: spot.rect.y, dx: spot.dx, dy: spot.dy,
-      leader: moved ? leaderLine(item.x, item.y, spot.rect) : null,
+      leader: moved ? leaderLine(...(item.lead || [item.x, item.y]), spot.rect) : null,
     })
   }
   return out
@@ -118,14 +123,6 @@ export function leaderLine(x, y, rect) {
 /** Label scale from camera distance: a little smaller far away, never below 0.82. */
 export function labelScale(distance) {
   return Math.max(0.82, Math.min(1.06, 62 / Math.max(distance, 1)))
-}
-
-/** Ground zone names fade out when the camera is close (they would fill the view) and are full at a distance. */
-export function zoneTextOpacity(distance, near = 16, far = 34) {
-  if (distance <= near) return 0
-  if (distance >= far) return 1
-  const t = (distance - near) / (far - near)
-  return t * t * (3 - 2 * t)
 }
 
 /** Counts overlapping pairs among visible rectangles (used by the tests and the e2e audit). */

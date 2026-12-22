@@ -25,8 +25,12 @@
 .rng-stale { display: flex; gap: var(--sp-2); align-items: center; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--ui-border); background: var(--ui-sunken); color: var(--ui-amber-text); font-size: var(--fs-2); }
 .rng-stale.is-info { color: var(--ui-text-2); }
 
+/* The app's own header already carries the SIMULATION badge; the console shows its own only when that is hidden. */
+.rng-app[data-focus-view='off'] .c-top-state { display: none; }
+.c-app.rng-app[data-inspector='folded'] { grid-template-columns: minmax(0, 1fr) 68px; }
+
 /* ---------- shared console pieces (console.css), restyled for the live console only ---------- */
-.rng-app .c-top { min-height: 56px; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4); background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
+.rng-app .c-top { min-height: 48px; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4); background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
 .rng-app .c-top-state { gap: var(--sp-3); padding-right: 0; border-right: 0; }
 .rng-app .c-top-state .sim-badge, .rng-app .sim-badge { padding: 2px var(--sp-2); border: 1px solid var(--ui-border-strong); border-radius: var(--r-sm); background: transparent; color: var(--ui-text-2); font: var(--fw-2) var(--fs-1) var(--ui-mono); letter-spacing: 0.04em; white-space: nowrap; }
 .rng-app .c-threat { display: inline-flex; align-items: center; gap: var(--sp-1); padding-left: 0; border-left: 0; white-space: nowrap; }
@@ -57,7 +61,7 @@
 .rng-app .c-action-link { gap: var(--sp-1); color: var(--ui-text-2); font-size: var(--fs-2); }
 .rng-app .c-action-link:hover { color: var(--ui-accent); }
 .rng-app .c-conn { gap: var(--sp-1); color: var(--ui-text-2); font: var(--fs-1) var(--ui-font); }
-.rng-app .c-rail { gap: var(--sp-1); padding: var(--sp-2) var(--sp-4); background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
+.rng-app .c-rail { gap: var(--sp-1); min-height: 40px; padding: var(--sp-1) var(--sp-4); background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
 .rng-app .c-rail-caption { margin: 0 var(--sp-1) 0 0; color: var(--ui-text-2); font: var(--fs-1) var(--ui-font); letter-spacing: 0; }
 .rng-app .c-rail-btn { min-height: var(--ui-control); gap: var(--sp-2); padding: 0 var(--sp-3); border: 1px solid transparent; border-radius: var(--r-sm); color: var(--ui-text-2); }
 .rng-app .c-rail-btn:hover { color: var(--ui-text); background: var(--ui-hover); }
@@ -129,9 +133,11 @@
 .rng-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .rng-box-select { position: absolute; z-index: 3; border: 1px dashed var(--ui-accent); background: var(--ui-accent-wash); pointer-events: none; }
 .rng-app .rng-map-heading h1 { font-size: var(--fs-5); letter-spacing: -0.01em; }
-.rng-app .rng-map-heading { left: var(--rng-free-x); }
+.rng-app .rng-map-heading { top: var(--sp-3); left: calc(var(--rng-free-x) - var(--sp-2)); right: var(--sp-3); }
+/* The scene fills the view, so text over it sits on a scrim. */
+.rng-map-heading:not(.rng-goal) > div:first-child, .rng-app .c-map-totals { padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background: var(--ui-scrim); }
 .rng-app[data-stage='crypto'] .rng-map-heading, .rng-app[data-stage='stego'] .rng-map-heading { left: var(--sp-5); }
-.rng-summary.c-summary { left: var(--rng-free-x); bottom: var(--sp-3); max-width: min(560px, calc(100% - var(--rng-free-x) - 220px)); font-size: var(--fs-2); }
+.rng-summary.c-summary { left: var(--rng-free-x); bottom: var(--sp-2); max-width: min(560px, calc(100% - var(--rng-free-x) - 220px)); padding: 2px var(--sp-2); border-radius: var(--r-sm); background: var(--ui-scrim); font-size: var(--fs-2); }
 
 /* overlays inside the network view: one flat surface style */
 .rng-tools, .rng-guide, .rng-event-detail, .rng-gameover, .rng-loading, .rng-toast {
@@ -235,14 +241,24 @@
 
 /* ---------- right panel (inspector) ---------- */
 .rng-inspector.c-right { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; border-left: 1px solid var(--ui-border); }
-.rng-tabs { display: flex; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--ui-border); flex: none; overflow-x: auto; scrollbar-width: none; }
+.rng-tabbar { display: flex; flex: none; align-items: center; padding-right: var(--sp-2); border-bottom: 1px solid var(--ui-border); }
+.rng-tabs { display: flex; flex: 1; min-width: 0; gap: 2px; padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-2); overflow-x: auto; scrollbar-width: none; }
+.rng-fold { flex: none; display: grid; width: 28px; height: var(--ui-control); place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ui-text-2); cursor: pointer; }
+.rng-fold:hover { background: var(--ui-hover); color: var(--ui-text); }
 .rng-tabs button {
-  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); min-height: var(--ui-control); padding: 0 var(--sp-2);
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); min-height: var(--ui-control); padding: 0 6px;
   border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ui-text-2); font: var(--fs-2) var(--ui-font); cursor: pointer; white-space: nowrap;
 }
 .rng-tabs button:hover { color: var(--ui-text); background: var(--ui-hover); }
 .rng-tabs button.is-on { background: var(--ui-raised); color: var(--ui-text); font-weight: var(--fw-2); }
-.rng-tabs button.is-on .rng-glyph { color: var(--ui-accent); }
+.rng-tabs button .rng-glyph { display: none; }
+/* Nothing selected: the panel is a slim rail of labelled tabs, and the network takes the room. */
+.rng-inspector.is-folded .rng-tabbar { flex: 1; flex-direction: column; padding: 0 0 var(--sp-2); border-bottom: 0; }
+.rng-inspector.is-folded .rng-tabs { flex-direction: column; width: 100%; padding: var(--sp-2) 6px; overflow: hidden auto; }
+.rng-inspector.is-folded .rng-tabs button { position: relative; flex: none; flex-direction: column; gap: 2px; min-height: 48px; padding: var(--sp-1) 0; font-size: var(--fs-1); }
+.rng-inspector.is-folded .rng-tabs button .rng-glyph { display: block; }
+.rng-tab-note { color: var(--ui-violet-text); font: var(--fw-2) var(--fs-1) var(--ui-mono); font-style: normal; }
+.rng-tabpanels[hidden] { display: none; }
 .rng-tabpanels { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-4) var(--sp-4) var(--sp-5); scrollbar-width: thin; }
 .rng-panel { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0; }
 .rng-panel > *, .rng-section > * { min-width: 0; }
@@ -521,26 +537,39 @@
 .rng-spinner { width: 14px; height: 14px; border: 2px solid var(--ui-border); border-top-color: var(--ui-accent); border-radius: 50%; animation: rng-spin 0.8s linear infinite; }
 
 /* ---------- lite 2D map (SVG user units, not CSS pixels) ---------- */
-.rng-lite { position: absolute; inset: 96px var(--sp-4) 44px var(--rng-free-x); }
+.rng-lite { position: absolute; inset: 88px var(--sp-4) 44px var(--rng-free-x); }
 .rng-lite svg { width: 100%; height: 100%; }
-.rng-lite text { font-family: var(--ui-font); font-size: 1.15px; fill: var(--ui-text); pointer-events: none; }
-.lite-zone rect { fill: color-mix(in srgb, var(--range-conduit) 5%, transparent); stroke: var(--ui-border); stroke-width: 0.15; cursor: pointer; }
-.lite-zone.is-isolated rect { stroke: var(--ui-teal); stroke-width: 0.35; stroke-dasharray: 0.6 0.4; }
-.lite-zone text { fill: var(--ui-text-2); font-size: 1.2px; }
-.lite-link { stroke: var(--range-conduit); stroke-width: 0.14; opacity: 0.6; cursor: pointer; }
-.lite-link.is-cut { stroke-dasharray: 0.4 0.4; opacity: 0.3; }
-.lite-link.is-enc { stroke: var(--range-encrypted); }
-.lite-forecast { stroke: var(--ui-violet); stroke-width: 0.3; stroke-dasharray: 0.7 0.35; }
+.rng-lite text { font-family: var(--ui-font); font-size: 0.62px; fill: var(--ui-text); pointer-events: none; }
+.lite-zone rect { fill: color-mix(in srgb, var(--zone) 7%, var(--ui-surface)); stroke: color-mix(in srgb, var(--zone) 55%, var(--ui-border)); stroke-width: 0.07; cursor: pointer; }
+.lite-zone.is-isolated rect { stroke: var(--ui-teal); stroke-width: 0.2; stroke-dasharray: 0.5 0.3; }
+.lite-zone text { fill: var(--ui-text-2); font-size: 0.72px; font-weight: var(--fw-2); }
+.lite-link { cursor: pointer; }
+.lite-link path { fill: none; stroke: var(--range-conduit); stroke-width: 0.09; stroke-linejoin: round; opacity: 0.75; }
+.lite-link.kind-trunk path, .lite-link.kind-wan path, .lite-link.kind-uplink path { stroke-width: 0.15; }
+.lite-link .hit, .lite-link.kind-trunk .hit, .lite-link.kind-wan .hit, .lite-link.kind-uplink .hit { stroke: transparent; stroke-width: 0.5; }
+.lite-link.is-cut path { stroke-dasharray: 0.3 0.3; opacity: 0.4; }
+.lite-link.is-enc path { stroke: var(--range-encrypted); }
+.lite-link .hit { stroke: transparent !important; }
+.lite-link.is-selected path { stroke: var(--ui-text); opacity: 1; }
+.lite-forecast { stroke: var(--ui-violet); stroke-width: 0.16; stroke-dasharray: 0.45 0.25; pointer-events: none; }
+.lite-icon { fill: none; stroke: var(--lite-ink, var(--ui-text)); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .lite-host { cursor: pointer; }
-.lite-host circle, .lite-host path, .lite-host rect { fill: var(--range-host-trim); stroke: var(--ui-border); stroke-width: 0.12; }
-.lite-host.state-compromised path { fill: var(--ui-red); }
-.lite-host.state-contained rect { fill: var(--ui-teal); }
-.lite-host.state-shadowed circle { fill: var(--ui-blue); }
-.lite-host .ring { fill: none !important; stroke: var(--ui-blue) !important; stroke-dasharray: 0.3 0.2; }
-.lite-host.is-selected circle, .lite-host.is-selected path, .lite-host.is-selected rect { stroke: var(--ui-text); stroke-width: 0.3; }
-.lite-host.is-decoy circle { stroke-dasharray: 0.3 0.2; }
+.lite-host .tile { fill: var(--ui-raised); stroke: var(--ui-border-strong); stroke-width: 0.06; }
+.lite-host.is-crown .tile { stroke: var(--range-hazard); stroke-width: 0.12; }
+.lite-host.state-compromised { --lite-ink: var(--ui-red-text); }
+.lite-host.state-compromised .tile { stroke: var(--ui-red); stroke-width: 0.12; }
+.lite-host.state-compromised .badge { fill: var(--ui-red); }
+.lite-host.state-contained { --lite-ink: var(--ui-teal-text); }
+.lite-host.state-contained .tile { stroke: var(--ui-teal); stroke-width: 0.12; }
+.lite-host.state-contained .badge { fill: var(--ui-teal); }
+.lite-host.state-shadowed .tile { stroke: var(--ui-blue); }
+.lite-host .ring { fill: none; stroke: var(--ui-blue); stroke-width: 0.08; stroke-dasharray: 0.3 0.2; }
+.lite-host.is-selected .tile, .lite-infra.is-selected rect { stroke: var(--ui-text); stroke-width: 0.16; }
+.lite-host.is-decoy .tile { stroke-dasharray: 0.3 0.2; }
 .lite-host .lite-pct { fill: var(--ui-violet-text); font-weight: var(--fw-2); }
-.lite-infra { fill: var(--ui-text-2); opacity: 0.6; cursor: pointer; }
+.lite-infra { --lite-ink: var(--ui-text-2); cursor: pointer; }
+.lite-infra rect { fill: var(--ui-sunken); stroke: var(--ui-border-strong); stroke-width: 0.06; }
+.lite-infra.type-firewall { --lite-ink: var(--range-brick); }
 
 /* ---------- motion: short fades only; none with reduced motion ---------- */
 @keyframes rng-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -550,20 +579,21 @@
 }
 
 /* ---------- smaller screens ---------- */
-@media (max-width: 1600px) {
-  .rng-tabs button .rng-glyph { display: none; }
-}
 @media (max-width: 1240px) {
-  .c-app.rng-app { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
+  .c-app.rng-app[data-inspector='open'] { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
   .rng-scores { display: none; }
   /* The rail's scrollbar is hidden, so on narrower screens it wraps instead of hiding controls off the edge. */
   .rng-rail { flex-wrap: wrap; row-gap: var(--sp-1); overflow-x: visible; height: auto; min-height: 48px; padding-block: var(--sp-1); }
   .rng-rail-fill { display: none; }
 }
 @media (max-width: 980px) {
-  .c-app.rng-app { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto; }
+  .c-app.rng-app, .c-app.rng-app[data-inspector] { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto; }
   .rng-centre.c-centre { height: clamp(500px, 62vh, 680px); }
   .rng-inspector.c-right { max-height: none; min-height: 320px; border-top: 1px solid var(--ui-border); border-left: 0; }
+  .rng-inspector.c-right.is-folded { min-height: 0; }
+  .rng-inspector.is-folded .rng-tabbar { flex-direction: row; padding: 0 var(--sp-2) 0 0; }
+  .rng-inspector.is-folded .rng-tabs { flex-direction: row; }
+  .rng-inspector.is-folded .rng-tabs button { flex: 1 0 60px; }
   .rng-corner { display: none; }
   .rng-help-grid { grid-template-columns: 1fr; }
 }
@@ -599,10 +629,12 @@
 .rng-top .c-btn-start.is-big { padding: 0 var(--sp-4); }
 
 /* goal banner: replaces the heading in Simple mode */
-.rng-goal > div { max-width: min(560px, 100%); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--ui-border); border-radius: var(--r-md); background: var(--ui-surface); pointer-events: auto; font-size: var(--fs-3); }
-.rng-app .rng-goal h1 { margin: 2px 0 var(--sp-1); font-size: var(--fs-4); font-weight: var(--fw-2); letter-spacing: -0.01em; }
+.rng-goal > div { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); max-width: min(960px, 100%); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--ui-border); border-radius: var(--r-md); background: var(--ui-surface); pointer-events: auto; font-size: var(--fs-3); }
+.rng-goal header { flex: none; }
+.rng-goal > div > div { flex: 1 1 420px; min-width: 0; }
+.rng-app .rng-goal h1 { margin: 2px 0 0; font-size: var(--fs-4); font-weight: var(--fw-2); letter-spacing: -0.01em; }
 .rng-goal p { margin: 0; color: var(--ui-text-2); line-height: var(--lh-body); }
-.rng-goal .rng-goal-next { margin-top: var(--sp-2); color: var(--ui-text); }
+.rng-goal .rng-goal-next { color: var(--ui-text); }
 .rng-goal .rng-goal-next .rng-glyph { color: var(--ui-accent); vertical-align: -3px; }
 
 /* glossary words */
@@ -659,7 +691,7 @@
    RangeApp sets data-precog-focus on <html> only while it is on; the app shell's chrome is hidden, the console
    fills the screen, and its panels float over the scene. The SIMULATION badge stays visible. */
 html[data-precog-focus='on'], html[data-precog-focus='on'] body { overflow: hidden; }
-html[data-precog-focus='on'] :is(.app-sidebar, .app-topbar, .workspace-context, .incident-notice, .mobile-bottom-nav, .mobile-nav-drawer, .mobile-nav-scrim) { display: none !important; }
+html[data-precog-focus='on'] :is(.app-sidebar, .app-topbar, .incident-notice, .mobile-bottom-nav, .mobile-nav-drawer, .mobile-nav-scrim) { display: none !important; }
 .rng-focus-only { display: none; }
 .rng-app[data-focus-view='on'] .rng-focus-only { display: inline-grid; }
 .rng-app .rng-focus-btn.is-on, .rng-app .rng-focus-only[aria-pressed='true'] { border-color: var(--ui-accent); color: var(--ui-accent); }

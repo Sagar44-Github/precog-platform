@@ -1,4 +1,4 @@
-// Headless end-to-end checks for the UX pass (camera, arrange, simple/advanced, tours). Starts a throwaway backend
+// Headless end-to-end checks for the console (camera, arrange, simple/advanced, side panel, breach flight). Starts a throwaway backend
 // (ux-audit.mjs helpers), drives its own headless Chromium; never the user's mouse or screen.
 //   node scripts/ux-e2e.mjs                 all sections
 //   UX_ONLY=camera node scripts/ux-e2e.mjs  one section
@@ -8,11 +8,12 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GL_ARGS, login, openConsole, startBackend, waitForBackend } from './ux-audit.mjs'
+import { MAP_ELEVATION } from '../src/areas/console/range/engine/cameraMath.js'
 
 const webRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const shots = join(webRoot, 'e2e-artifacts', 'ux')
 const only = process.env.UX_ONLY ? new Set(process.env.UX_ONLY.split(',')) : null
-const QUERY = '?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0'
+const QUERY = '?preset=demo-6&mode=sandbox&seed=1337&quality=low&autoquality=0&fly=0'
 const results = []
 
 async function check(name, fn) {
@@ -68,11 +69,11 @@ async function drag(page, from, dx, dy, { button = 'left', modifiers = [] } = {}
 }
 
 async function cameraSection(page) {
-  await check('camera: Map is the default mode at about 55 degrees tilt', async () => {
+  await check(`camera: Map is the default mode at about ${MAP_ELEVATION} degrees tilt`, async () => {
     await settle(page, 1500)
     const s = await cameraState(page)
     assert(s.mode === 'map', `mode ${s.mode}`)
-    assert(Math.abs(90 - s.polar - 55) < 4, `tilt ${(90 - s.polar).toFixed(1)}`)
+    assert(Math.abs(90 - s.polar - MAP_ELEVATION) < 4, `tilt ${(90 - s.polar).toFixed(1)}`)
     return `tilt ${(90 - s.polar).toFixed(1)}°`
   })
   await check('camera: left-drag pans the ground without rotating', async () => {
@@ -147,7 +148,7 @@ async function cameraSection(page) {
     await page.getByRole('button', { name: 'Reset camera' }).click()
     await settle(page, 1600)
     const reset = await cameraState(page)
-    assert(reset.mode === 'map' && Math.abs(90 - reset.polar - 55) < 3, `reset tilt ${(90 - reset.polar).toFixed(1)}`)
+    assert(reset.mode === 'map' && Math.abs(90 - reset.polar - MAP_ELEVATION) < 3, `reset tilt ${(90 - reset.polar).toFixed(1)}`)
     // Reset frames the whole city: the overview view, which aims below the Simple-mode goal banner when it is shown
     // (engine/cameraMath.test.js covers that framing); without the banner it aims at the city centre.
     const view = await page.evaluate(() => window.__precogRange.internals().rig.overview())
@@ -389,6 +390,58 @@ async function simpleSection(page, theme) {
   })
 }
 
+async function panelSection(page) {
+  await openConsole(page, `${QUERY}&ui=advanced`)
+  const width = () => page.evaluate(() => Math.round(document.querySelector('.rng-inspector').getBoundingClientRect().width))
+  const inspector = () => page.locator('.rng-app').getAttribute('data-inspector')
+  await check('side panel: folded until something is selected; opens on a host, folds again on Esc', async () => {
+    assert((await inspector()) === 'folded' && (await width()) <= 80, `starts ${await inspector()}, ${await width()} px`)
+    const pt = await page.evaluate(() => window.__precogRange.screenPoint('host-b'))
+    await page.mouse.click(pt.x, pt.y)
+    await page.locator('#rng-tabpanel-host').getByText('Workstation B').first().waitFor({ timeout: 5000 })
+    const open = await width()
+    assert((await inspector()) === 'open' && open > 280, `after a click ${await inspector()}, ${open} px`)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => document.querySelector('.rng-app').dataset.inspector === 'folded', null, { timeout: 5000 })
+    return `${open} px open`
+  })
+  await check('side panel: a tab opens it without a selection; the fold button closes it', async () => {
+    await page.getByRole('tab', { name: 'Forecast' }).click()
+    await page.locator('#rng-tabpanel-forecast').waitFor({ timeout: 5000 })
+    assert((await inspector()) === 'open', 'the Forecast tab did not open the panel')
+    await page.getByRole('button', { name: 'Fold the side panel' }).click()
+    await page.waitForFunction(() => document.querySelector('.rng-app').dataset.inspector === 'folded', null, { timeout: 5000 })
+    assert(!(await page.locator('#rng-tabpanel-forecast').isVisible()), 'the panel body is still visible')
+  })
+}
+
+async function breachSection(page) {
+  await openConsole(page, `${QUERY.replace('&fly=0', '')}&ui=advanced`)
+  const compromised = () => page.evaluate(async () => ((await (await fetch('/api/x/range/session?since=0', { credentials: 'same-origin' })).json()).hosts || {})['host-a']?.state)
+  await check('breach: the camera flies to the compromised host, then back to where it was', async () => {
+    const before = await cameraState(page)
+    const pt = await page.evaluate(() => window.__precogRange.screenPoint('host-a'))
+    await page.mouse.click(pt.x, pt.y)
+    await settle(page, 700)
+    const home = await cameraState(page)
+    let nearest = before.distance
+    let state = null
+    for (let i = 0; i < 8 && state !== 'compromised'; i += 1) {
+      await page.keyboard.press('1')
+      await page.waitForTimeout(900)
+      state = await compromised()
+    }
+    assert(state === 'compromised', `host-a is ${state} after 8 tries`)
+    for (let i = 0; i < 14; i += 1) { nearest = Math.min(nearest, (await cameraState(page)).distance); await page.waitForTimeout(120) }
+    assert(nearest < home.distance * 0.75, `closest ${nearest.toFixed(1)}, home ${home.distance.toFixed(1)}`)
+    await page.waitForTimeout(3600)
+    await settle(page, 300)
+    const after = await cameraState(page)
+    assert(Math.abs(after.distance - home.distance) < 1.5 && Math.hypot(after.target[0] - home.target[0], after.target[2] - home.target[2]) < 1.5, `ended at distance ${after.distance.toFixed(1)}, home ${home.distance.toFixed(1)}`)
+    return `distance ${home.distance.toFixed(0)} -> ${nearest.toFixed(0)} -> ${after.distance.toFixed(0)}`
+  })
+}
+
 async function hintSection(page) {
   await check('camera hint: shown on first visit, dismissed once, stays dismissed', async () => {
     await page.evaluate(() => localStorage.removeItem('precog.range.hint-camera'))
@@ -422,6 +475,8 @@ export async function run() {
       if (!only || only.has('hint')) await hintSection(page)
       if (!only || only.has('arrange')) await arrangeSection(page)
       if (!only || only.has('simple')) await simpleSection(page, theme)
+      if (!only || only.has('panel')) await panelSection(page)
+      if (!only || only.has('breach')) await breachSection(page)
       await page.screenshot({ path: join(shots, `camera-${theme}.png`) })
       await context.close()
     }

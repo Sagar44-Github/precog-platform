@@ -41,7 +41,7 @@ const counter = async (page) => {
   return m ? [Number(m[1]), Number(m[2])] : null
 }
 const progress = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('precog.range.tours') || 'null'))
-const CONSOLE = `${base}/app/console?quality=low&autoquality=0`
+const CONSOLE = `${base}/app/console?quality=low&autoquality=0&fly=0`
 const repoRoot = resolve(webRoot, '..')
 
 /** axe-core, WCAG 2.1 A and AA, on the whole page as it is now. Returns violation ids with their node counts. */

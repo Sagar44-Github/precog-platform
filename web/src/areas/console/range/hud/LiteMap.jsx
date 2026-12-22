@@ -1,57 +1,82 @@
-// Lite 2D fallback: the same city as an SVG plan for devices without WebGL2 or by choice.
-// Shapes carry the state as well as colour: diamond = compromised, square = contained, double ring = shadowed.
+// Lite 2D view: the same floor plan as the 3D scene, for devices without WebGL2 or by choice. Every host has its own
+// icon and every cable runs where it runs in 3D. Shapes carry the state as well as colour: a diamond for compromised,
+// a square for contained, a dashed double frame for shadowed.
 import { useMemo } from 'react'
 import { computeLayout } from '../world/layout.js'
 import { applyArrangement } from '../world/arrange.js'
+import { routeLinks } from '../world/cables.js'
+import { iconPath } from './hostIcons.jsx'
+
+const Icon = ({ type, size }) => <path className="lite-icon" d={iconPath(type)} transform={`scale(${size / 24}) translate(-12 -12)`} />
 
 export default function LiteMap({ network, session, selection, onSelect, arrangement = null }) {
   const layout = useMemo(() => (network ? applyArrangement(computeLayout(network), arrangement) : null), [network, arrangement])
+  const routes = useMemo(() => (layout ? routeLinks(network.links || [], layout) : {}), [network, layout])
   if (!layout) return <div className="rng-lite"><p className="rng-empty">No network yet.</p></div>
   const { minX, maxX, minZ, maxZ } = layout.bounds
-  const pad = 4
+  const pad = 1.4
   const view = `${minX - pad} ${minZ - pad} ${maxX - minX + pad * 2} ${maxZ - minZ + pad * 2}`
   const pos = (id) => layout.nodes[id]?.position
-  const forecastTargets = new Map((session?.forecast?.targets || []).map((t) => [t.host_id, t]))
+  // A target rounded to 0% is not worth drawing (the 3D view skips it too).
+  const targets = (session?.forecast?.status === 'pending' ? session.forecast.targets : []).filter((t) => t.confidence >= 0.005)
+  const forecastTargets = new Map(targets.map((t) => [t.host_id, t]))
+  // Servers in a rack share one spot on the floor: they are drawn side by side in rows of three, inside their rack.
+  const spot = (id) => {
+    const n = layout.nodes[id]
+    if (!n?.rack) return { x: n?.position[0] ?? 0, z: n?.position[2] ?? 0, size: 2.3 }
+    return { x: n.position[0] + ((n.slot % 3) - 1) * 0.72, z: n.position[2] + (Math.floor(n.slot / 3) - 1) * 0.95, size: 0.66 }
+  }
+  const small = network.hosts.length <= 12
   return (
     <div className="rng-lite">
       <svg viewBox={view} role="img" aria-label="Two-dimensional plan of the simulated network">
         {layout.districts.map((d) => (
-          <g key={d.id} data-zone={d.id} className={`lite-zone zone-${d.id} ${session?.isolated_zones?.includes(d.id) ? 'is-isolated' : ''}`} onClick={() => onSelect({ kind: 'zone', id: d.id })}>
-            <rect x={d.center[0] - d.size[0] / 2} y={d.center[1] - d.size[1] / 2} width={d.size[0]} height={d.size[1]} rx="1.4" />
-            <text x={d.center[0]} y={d.center[1] + d.size[1] / 2 + 1.6} textAnchor="middle">{d.name}</text>
+          <g key={d.id} data-zone={d.id} className={`lite-zone zone-${d.id} ${session?.isolated_zones?.includes(d.id) ? 'is-isolated' : ''}`} style={{ '--zone': `var(--range-zone-${d.id}, var(--range-conduit))` }} onClick={() => onSelect({ kind: 'zone', id: d.id })}>
+            <rect x={d.center[0] - d.size[0] / 2} y={d.center[1] - d.size[1] / 2} width={d.size[0]} height={d.size[1]} rx="0.4" />
+            <text x={d.center[0] - d.size[0] / 2 + 0.25} y={d.side === 'front' ? d.center[1] + d.size[1] / 2 + 0.8 : d.center[1] - d.size[1] / 2 - 0.3}>{d.name}</text>
           </g>
         ))}
         {(network.links || []).map((l) => {
-          const a = pos(l.a)
-          const b = pos(l.b)
-          if (!a || !b) return null
+          const route = routes[l.id]
+          if (!route) return null
           const st = session?.links?.[l.id]
-          return <line key={l.id} data-link={l.id} className={`lite-link kind-${l.kind} ${st?.state === 'cut' ? 'is-cut' : ''} ${st?.encrypted ? 'is-enc' : ''}`} x1={a[0]} y1={a[2]} x2={b[0]} y2={b[2]} onClick={() => onSelect({ kind: 'link', id: l.id })} />
-        })}
-        {session?.forecast ? session.forecast.targets.map((t) => {
-          const a = pos(session.forecast.from_host)
-          const b = pos(t.host_id)
-          if (!a || !b) return null
-          return <line key={`f-${t.host_id}`} className="lite-forecast" x1={a[0]} y1={a[2]} x2={b[0]} y2={b[2]} strokeOpacity={0.3 + t.confidence * 0.7} />
-        }) : null}
-        {network.hosts.map((h) => {
-          const p = pos(h.id)
-          if (!p) return null
-          const st = session?.hosts?.[h.id]?.state || 'normal'
-          const selected = selection?.kind === 'host' && selection.id === h.id
-          const f = forecastTargets.get(h.id)
+          const d = route.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(2)} ${p[2].toFixed(2)}`).join('')
           return (
-            <g key={h.id} data-host={h.id} className={`lite-host state-${st} ${selected ? 'is-selected' : ''} ${h.decoy ? 'is-decoy' : ''}`} transform={`translate(${p[0]} ${p[2]})`} onClick={() => onSelect({ kind: 'host', id: h.id })} role="button" aria-label={`${h.name}: ${st}`}>
-              {st === 'compromised' ? <path d="M0 -1.1 L1.1 0 L0 1.1 L-1.1 0 Z" /> : st === 'contained' ? <rect x="-0.9" y="-0.9" width="1.8" height="1.8" /> : <circle r="0.85" />}
-              {st === 'shadowed' ? <circle r="1.35" className="ring" /> : null}
-              {f ? <text y="-1.6" textAnchor="middle" className="lite-pct">{Math.round(f.confidence * 100)}%</text> : null}
-              {selected || st !== 'normal' || h.crown_jewel ? <text y="2.3" textAnchor="middle">{h.name}</text> : null}
+            <g key={l.id} data-link={l.id} className={`lite-link kind-${l.kind} ${st?.state === 'cut' ? 'is-cut' : ''} ${st?.encrypted ? 'is-enc' : ''} ${selection?.kind === 'link' && selection.id === l.id ? 'is-selected' : ''}`} onClick={() => onSelect({ kind: 'link', id: l.id })}>
+              <path className="hit" d={d} /><path d={d} />
             </g>
           )
         })}
+        {targets.map((t) => {
+          if (!pos(session.forecast.from_host) || !pos(t.host_id)) return null
+          const [a, b] = [spot(session.forecast.from_host), spot(t.host_id)]
+          return <line key={`f-${t.host_id}`} className="lite-forecast" x1={a.x} y1={a.z} x2={b.x} y2={b.z} strokeOpacity={0.3 + t.confidence * 0.7} />
+        })}
         {Object.values(layout.nodes).filter((n) => n.kind === 'infra').map((n) => (
-          <rect key={n.id} className="lite-infra" x={n.position[0] - 0.7} y={n.position[2] - 0.4} width="1.4" height="0.8" onClick={() => onSelect({ kind: 'infra', id: n.id })} />
+          <g key={n.id} className={`lite-infra type-${n.type} ${selection?.kind === 'infra' && selection.id === n.id ? 'is-selected' : ''}`} transform={`translate(${n.position[0]} ${n.position[2]})`} onClick={() => onSelect({ kind: 'infra', id: n.id })}>
+            <rect x={n.type === 'switch' ? -0.75 : -1.05} y={n.type === 'switch' ? -0.5 : -1.05} width={n.type === 'switch' ? 1.5 : 2.1} height={n.type === 'switch' ? 1 : 2.1} rx={n.type === 'internet' || n.type === 'router' ? 1.05 : 0.2} />
+            <Icon type={n.type} size={n.type === 'switch' ? 0.95 : 1.5} />
+          </g>
         ))}
+        {network.hosts.map((h) => {
+          if (!pos(h.id)) return null
+          const st = session?.hosts?.[h.id]?.state || 'normal'
+          const selected = selection?.kind === 'host' && selection.id === h.id
+          const f = forecastTargets.get(h.id)
+          const { x, z, size } = spot(h.id)
+          const r = size / 2
+          const badge = `translate(${r * 0.86} ${-r * 0.86}) scale(${size > 1 ? 1 : 0.55})`
+          return (
+            <g key={h.id} data-host={h.id} className={`lite-host state-${st} ${selected ? 'is-selected' : ''} ${h.decoy ? 'is-decoy' : ''} ${h.crown_jewel ? 'is-crown' : ''}`} transform={`translate(${x} ${z})`} onClick={(e) => { e.stopPropagation(); onSelect({ kind: 'host', id: h.id }) }} role="button" aria-label={`${h.name}: ${st}`}>
+              {st === 'shadowed' ? <rect className="ring" x={-r - 0.22} y={-r - 0.22} width={size + 0.44} height={size + 0.44} rx={r * 0.4} /> : null}
+              <rect className="tile" x={-r} y={-r} width={size} height={size} rx={r * 0.28} />
+              <Icon type={h.type} size={size * 0.68} />
+              {st === 'compromised' ? <path className="badge" d="M0 -0.48L0.48 0L0 0.48L-0.48 0Z" transform={badge} /> : st === 'contained' ? <rect className="badge" x="-0.36" y="-0.36" width="0.72" height="0.72" transform={badge} /> : null}
+              {f ? <text y={-r - 0.3} textAnchor="middle" className="lite-pct">{Math.round(f.confidence * 100)}%</text> : null}
+              {small || selected || st !== 'normal' || h.crown_jewel || f ? <text y={r + 0.75} textAnchor="middle">{h.name}</text> : null}
+            </g>
+          )
+        })}
       </svg>
     </div>
   )

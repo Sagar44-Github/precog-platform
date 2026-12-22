@@ -1,7 +1,7 @@
 // Smart label layout: no overlaps, budget, forced labels, leaders, determinism, modes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { countOverlaps, DEFAULT_BUDGET, hostReason, labelScale, layoutLabels, zoneTextOpacity } from './labelLayout.js'
+import { countOverlaps, DEFAULT_BUDGET, hostReason, labelScale, layoutLabels } from './labelLayout.js'
 
 const view = { width: 1000, height: 600 }
 // A tight cluster: 20 labels whose anchors sit within 60 px of each other.
@@ -74,10 +74,19 @@ test('host reasons: state first, normal hosts only when near or in "all"', () =>
   assert.equal(hostReason({ state: 'normal', infra: true }, 'all'), 'infra')
 })
 
-test('label scale and zone text fade are bounded and monotonic', () => {
+test('label scale is bounded and monotonic', () => {
   assert.ok(labelScale(10) <= 1.06 && labelScale(1000) >= 0.82)
   assert.ok(labelScale(40) >= labelScale(120))
-  assert.equal(zoneTextOpacity(5), 0)
-  assert.equal(zoneTextOpacity(100), 1)
-  assert.ok(zoneTextOpacity(25) > 0 && zoneTextOpacity(25) < 1)
+})
+
+test('a caption hangs under its model and goes above it when that spot is taken', () => {
+  const caption = { key: 'db', x: 500, y: 320, w: 90, h: 20, lift: 140, lead: [500, 250], reason: 'host' }
+  const free = layoutLabels([caption], view).get('db')
+  assert.deepEqual([free.dx, free.dy, free.leader], [0, 0, null])
+  const above = layoutLabels([caption], { ...view, obstacles: [{ x: 440, y: 290, w: 120, h: 40 }] }).get('db')
+  assert.deepEqual([above.dx, above.dy, above.leader], [0, -140, null])
+  // Neither is free: it moves aside, and the leader line starts at the model, not at the empty caption spot.
+  const aside = layoutLabels([caption], { ...view, obstacles: [{ x: 440, y: 290, w: 120, h: 40 }, { x: 440, y: 150, w: 120, h: 40 }] }).get('db')
+  assert.ok(Math.hypot(aside.dx, aside.dy) > 6 && aside.visible)
+  assert.deepEqual([aside.leader.x1, aside.leader.y1], [500, 250])
 })

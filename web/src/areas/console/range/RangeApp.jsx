@@ -113,7 +113,8 @@ export default function RangeApp() {
   const [loading, setLoading] = useState(true)
   const [selection, setSelection] = useState(null)
   const [tab, setTab] = useState('host')
-  const [inspector, setInspector] = useState(true)
+  // The side panel is folded to a slim rail of tabs until something is selected or a tab is opened.
+  const [inspector, setInspector] = useState(false)
   const [stage, setStage] = useState('world')
   const [camera, setCamera] = useState('map')
   const [hintOpen, setHintOpen] = useState(() => readStored('hint-camera') !== 'done')
@@ -145,6 +146,9 @@ export default function RangeApp() {
   const [embed, setEmbed] = useState(null)
   const [command, setCommand] = useState(null)
   const [announce, setAnnounce] = useState('')
+  // The camera flies to a host that is breached and back; the More menu turns it off. ?fly=0 is for the test scripts.
+  const [flights, setFlights] = useState(() => query.get('fly') !== '0' && readStored('flights') !== 'off')
+  const toggleFlights = useCallback((on) => { writeStored('flights', on ? 'on' : 'off'); setFlights(on) }, [])
   const [three, setThree] = useState(null)
   const hostRef = useRef(null)
   const appRef = useRef(null)
@@ -155,7 +159,7 @@ export default function RangeApp() {
   const queue = useRef([])
   const live = useRef({})
   const demoCancel = useRef(false)
-  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed, arrange, lite, loading, focusOn: focusView.on, toursAt }
+  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed, arrange, lite, loading, focusOn: focusView.on, toursAt, flights }
 
   const toast = useCallback((text, kind = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -295,6 +299,9 @@ export default function RangeApp() {
       engine.on('needs-network', () => handlers.current.refetchNetwork?.()),
       engine.on('contextlost', () => { toast('The graphics context was lost. Switched to the lite 2D map.', 'error'); setLite(true) }),
       engine.on('cameramode', (mode) => setCamera(mode)),
+      engine.on('focus', (id) => handlers.current.breach?.(id)),
+      // A panel opened or the window changed: fit the overview to the new free area.
+      engine.on('resize', () => { clearTimeout(g.refit); g.refit = setTimeout(() => { if (gfx.current === g && g.stageShown === 'world') { g.applyInsets(); rig.reframe() } }, 80) }),
       engine.on('rebuilt', () => { g.refreshTargets(); if (world.layout) ribbon.layout(world.layout.bounds) }),
     ]
     const timer = setInterval(() => {
@@ -322,8 +329,9 @@ export default function RangeApp() {
     gfx.current = g
     setThree(g)
     return () => {
-      if (g.framedKey) viewMemo.current = { key: g.framedKey, position: rig.camera.position.toArray(), target: rig.controls.target.toArray() }
+      if (g.framedKey) viewMemo.current = { key: g.framedKey, framed: rig.framed, position: rig.camera.position.toArray(), target: rig.controls.target.toArray() }
       clearInterval(timer)
+      clearTimeout(g.refit)
       offs.forEach((off) => off())
       g.picker.dispose()
       g.arranger.dispose()
@@ -362,18 +370,18 @@ export default function RangeApp() {
     if (g.framedKey !== frameKey.split(':').slice(0, 2).join(':')) {
       const first = g.framedKey === null && !g.introDone
       g.framedKey = frameKey.split(':').slice(0, 2).join(':')
-      const view = g.rig.overview()
       const memo = viewMemo.current
       if (first && memo && memo.key === g.framedKey) {
         g.rig.flyTo(memo.position, memo.target, { instant: true })
+        g.rig.framed = memo.framed
         g.introDone = true
       } else if (first && !reducedMotion) {
-        const c = g.world.layout.bounds.center
-        g.rig.flyTo([c[0] - 60, 120, c[2] + 160], [c[0], 0, c[2]], { instant: true })
-        g.rig.flyTo(view.position, view.target, { duration: 2.6 })
+        const { center: c, radius: r } = g.world.layout.bounds
+        g.rig.flyTo([c[0] - r, r * 2.4, c[2] + r * 4.2], [c[0], 0, c[2]], { instant: true })
+        g.rig.fit({ reset: true, duration: 2.2 })
         g.introDone = true
       } else if (g.stageShown === 'world') {
-        g.rig.flyTo(view.position, view.target, { instant: first })
+        g.rig.fit({ reset: true, instant: first })
       }
     }
     if (g.world.instancing !== settings.instancing) g.world.setInstancing(settings.instancing)
@@ -457,17 +465,18 @@ export default function RangeApp() {
     g.stego.show(stage === 'stego')
     if (g.stageShown === stage) return
     g.stageShown = stage
+    g.engine.staticShadows = stage === 'world' // the lab stages move their blocks all the time
+    g.engine.touchShadows()
     // The network opens in the Map camera; the labs orbit their bench.
     g.rig.setMode(stage === 'world' ? 'map' : 'orbit', { keepView: true })
     if (stage === 'crypto') {
       const o = CRYPTO_ORIGIN
-      g.rig.flyTo([o[0] + 1, o[1] + 16, o[2] + 40], [o[0], o[1] + 2.5, o[2]], { duration: 1.8 })
+      g.rig.flyTo([o[0] + 1.4, o[1] + 21.8, o[2] + 57], [o[0], o[1] + 2.5, o[2]], { duration: 1.8 })
     } else if (stage === 'stego') {
       const o = STEGO_ORIGIN
-      g.rig.flyTo([o[0] + 1, o[1] + 19, o[2] + 37], [o[0], o[1] + 2, o[2]], { duration: 1.8 })
+      g.rig.flyTo([o[0] + 1.4, o[1] + 26.3, o[2] + 53], [o[0], o[1] + 2, o[2]], { duration: 1.8 })
     } else if (g.world.layout) {
-      const view = g.rig.overview()
-      g.rig.flyTo(view.position, view.target, { duration: 1.6 })
+      g.rig.fit({ reset: true, duration: 1.6 })
     }
   }, [three, stage])
 
@@ -502,7 +511,7 @@ export default function RangeApp() {
     if (!el) return undefined
     const fit = () => { el.style.setProperty('--rng-top-offset', `${Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY))}px`) }
     fit()
-    // Banners above the console (the data-scope strip) load after the first paint and change the offset.
+    // Banners above the console can appear after the first paint and change the offset.
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
     const shell = el.closest('.app-shell-content') || el.parentElement
     if (ro) { ro.observe(document.body); if (shell) for (const child of shell.children) if (child !== el && !child.contains(el)) ro.observe(child) }
@@ -672,10 +681,13 @@ export default function RangeApp() {
     setInspector(true)
   }, [])
 
+  // Nothing selected: the Host tab has nothing to show, so the panel makes room. A tab the user opened stays open.
+  useEffect(() => { if (!selection && live.current.tab === 'host') setInspector(false) }, [selection])
+
   const focusOn = useCallback((id) => {
     const g = gfx.current
     const p = g?.world.nodePosition(id, 0.5)
-    if (p) g.rig.focus(p, 16)
+    if (p) g.rig.focus(p, 15)
   }, [])
 
   handlers.current = {
@@ -701,6 +713,17 @@ export default function RangeApp() {
       const grid = live.current.arrange?.snap ? 1 : 0
       const next = move.kind === 'zone' ? moveZone(arrRef.current.value, base, move.id, move.to, { grid }) : moveNode(arrRef.current.value, base, move.id, move.to, { grid })
       commitArrangement(next)
+    },
+    // A host fell: fly to it, hold, and come back. Not while the user drags, arranges, follows a tour or turned it off,
+    // and at most once in eight seconds, so a fast session does not become a roller coaster.
+    breach: (id) => {
+      const g = gfx.current
+      const L = live.current
+      const now = performance.now()
+      if (!g || !L.flights || L.stage !== 'world' || L.arrange?.on || document.documentElement.getAttribute('data-tour') === 'on') return
+      if (now - (g.lastFlight || -1e9) < 8000) return
+      const p = g.world.nodePosition(id, 0.5)
+      if (p && g.rig.visit(p, { distance: 17 })) g.lastFlight = now
     },
     refetchNetwork: () => {
       api.rangeSession(lastSeq.current, true).then((s) => ingest(s)).catch(fail)
@@ -738,7 +761,7 @@ export default function RangeApp() {
 
   const chooseStage = useCallback((id) => {
     setStage(id)
-    if (id === 'crypto' || id === 'stego') { setTab(id); setInspector(true); dispatchFocus({ type: 'inspector', value: true }) } else if (live.current.tab === 'crypto' || live.current.tab === 'stego') setTab('host')
+    if (id === 'crypto' || id === 'stego') { setTab(id); setInspector(true); dispatchFocus({ type: 'inspector', value: true }) } else if (live.current.tab === 'crypto' || live.current.tab === 'stego') { setTab('host'); setInspector(Boolean(live.current.selection)) }
   }, [])
 
   const chooseUi = useCallback((value) => {
@@ -992,9 +1015,11 @@ export default function RangeApp() {
   const pickedEvent = picked ? events.find((e) => e.seq === picked) : null
   const over = session && session.status !== 'active'
   const g = three
+  const folded = !inspector && !focusView.on // Focus view shows and hides the whole panel with its own button
+  const topTarget = session?.forecast?.status === 'pending' ? session.forecast.targets?.[0] : null
 
   return (
-    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-ui={ui} data-arrange={arrange.on ? 'on' : 'off'} data-dock={dockCollapsed && ui === 'advanced' ? 'collapsed' : 'open'} data-focus-view={focusView.on ? 'on' : 'off'} data-focus-controls={focusView.on && !focusView.controls ? 'hidden' : 'shown'} data-focus-inspector={focusView.inspector ? 'open' : 'closed'} data-focus-timeline={focusView.timeline ? 'open' : 'closed'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
+    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-ui={ui} data-inspector={folded ? 'folded' : 'open'} data-arrange={arrange.on ? 'on' : 'off'} data-dock={dockCollapsed && ui === 'advanced' ? 'collapsed' : 'open'} data-focus-view={focusView.on ? 'on' : 'off'} data-focus-controls={focusView.on && !focusView.controls ? 'hidden' : 'shown'} data-focus-inspector={focusView.inspector ? 'open' : 'closed'} data-focus-timeline={focusView.timeline ? 'open' : 'closed'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
       <TopBar session={session} network={network} presets={presets} busy={busy} running={running} onRun={() => setRunning((v) => !v)} onStep={tickOnce}
         onStart={startSession} onReset={resetSession} speed={speed} onSpeed={setSpeed} stale={stale} readOnly={readOnly} ui={ui} />
       {stale || readOnly ? (
@@ -1004,7 +1029,7 @@ export default function RangeApp() {
         </div>
       ) : null}
       <ViewRail stage={stage} onStage={chooseStage} camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))} labels={settings.labels} onLabels={(m) => { writeStored('labels', m); setSettings((s) => ({ ...s, labels: m })) }}
-        fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} ui={ui} onUi={chooseUi}
+        fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} ui={ui} onUi={chooseUi} flights={flights} onFlights={toggleFlights}
         focus={(
           <>
             {focusView.on ? (
@@ -1043,7 +1068,7 @@ export default function RangeApp() {
         {!lite && g?.world?.layout && stage === 'world' ? (
           <div className="rng-corner">
             <CameraControls onZoom={(f) => g.rig.zoom(f)} onFit={() => g.rig.fit()} onTop={() => setCameraMode(camera === 'tactical' ? 'map' : 'tactical')} onReset={() => g.rig.reset()} top={camera === 'tactical'} arrange={arrange.on} locked={arrUi.locked} onArrange={() => setArrange((a) => ({ ...a, on: !a.on }))} />
-            <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 30)} open={mapOpen} onToggle={() => setMapOpen((v) => { writeStored('minimap', v ? 'closed' : 'open'); return !v })} />
+            <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 26)} open={mapOpen} onToggle={() => setMapOpen((v) => { writeStored('minimap', v ? 'closed' : 'open'); return !v })} />
           </div>
         ) : null}
         {!lite && stage === 'world' && arrange.on ? (
@@ -1095,15 +1120,19 @@ export default function RangeApp() {
         <Toasts toasts={toasts} onDismiss={(id) => setToasts((list) => list.filter((t) => t.id !== id))} />
         {loading ? <div className="rng-loading" role="status"><span className="rng-spinner" aria-hidden="true" /> Building the network…</div> : null}
       </main>
-      <aside className="c-right rng-inspector" aria-label="Inspector" data-focus={tab === 'forecast' && session?.forecast?.status === 'pending' ? 'true' : 'false'}>
-        <div className="rng-tabs" role="tablist" aria-label="Inspector tabs">
-          {TABS.filter((t) => ui === 'advanced' || SIMPLE_TABS.includes(t.id) || t.id === stage).map((t) => (
-            <button key={t.id} type="button" role="tab" id={`rng-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`rng-tabpanel-${t.id}`} className={tab === t.id ? 'is-on' : ''} onClick={() => chooseTab(t.id)}>
-              <Glyph name={t.glyph} size={16} /><span>{t.label}</span>
-            </button>
-          ))}
+      <aside className={`c-right rng-inspector ${folded ? 'is-folded' : ''}`} aria-label="Inspector" data-focus={tab === 'forecast' && session?.forecast?.status === 'pending' ? 'true' : 'false'}>
+        <div className="rng-tabbar">
+          <div className="rng-tabs" role="tablist" aria-label="Inspector tabs" aria-orientation={folded ? 'vertical' : 'horizontal'}>
+            {TABS.filter((t) => ui === 'advanced' || SIMPLE_TABS.includes(t.id) || t.id === stage).map((t) => (
+              <button key={t.id} type="button" role="tab" id={`rng-tab-${t.id}`} aria-selected={!folded && tab === t.id} aria-controls={`rng-tabpanel-${t.id}`} className={!folded && tab === t.id ? 'is-on' : ''} onClick={() => chooseTab(t.id)}>
+                <Glyph name={t.glyph} size={folded ? 20 : 16} /><span>{t.label}</span>
+                {folded && t.id === 'forecast' && topTarget ? <em className="rng-tab-note" title={`Precog predicts ${network?.hosts.find((h) => h.id === topTarget.host_id)?.name || topTarget.host_id} next`}>{Math.round(topTarget.confidence * 100)}%</em> : null}
+              </button>
+            ))}
+          </div>
+          {!focusView.on ? <button type="button" className="rng-fold" onClick={() => setInspector((v) => !v)} aria-expanded={!folded} aria-label={folded ? 'Open the side panel' : 'Fold the side panel'} title={folded ? 'Open the side panel' : 'Fold the side panel to make room for the network'}><Glyph name="panelRight" /></button> : null}
         </div>
-        <div className="rng-tabpanels">
+        <div className="rng-tabpanels" hidden={folded}>
           <div role="tabpanel" id="rng-tabpanel-host" aria-labelledby="rng-tab-host" hidden={tab !== 'host'}>
             <HostPanel active={tab === 'host'} selection={selection} session={session} network={network} readOnly={readOnly} onAction={(id) => runAction(id)} />
           </div>

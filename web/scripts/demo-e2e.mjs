@@ -158,7 +158,8 @@ async function runDemo(browser, theme, first) {
     }
     check(T('4 each decoy command shows the DECOY badge in the feed'), shownDecoy.length >= 3 && shownDecoy.every((b) => b.includes('DECOY')), shownDecoy.map((b) => b.trim()).join(', '))
     const timer = page.locator('section[aria-label="Attacker engagement timer"]').first()
-    await page.waitForFunction(() => /Commands after shadow\s*\d+/.test(document.querySelector('section[aria-label="Attacker engagement timer"]')?.textContent || ''), null, { timeout: 15000 }).catch(() => {})
+    // The panel refreshes on the page's own poll, so give the count time to catch up with the feed.
+    await page.waitForFunction(() => Number((document.querySelector('section[aria-label="Attacker engagement timer"]')?.textContent || '').match(/Commands after shadow\s*(\d+)/)?.[1]) >= 3, null, { timeout: 15000 }).catch(() => {})
     const timerText = (await timer.textContent()) || ''
     const afterShadow = Number((timerText.match(/Commands after shadow\s*(\d+)/) || [])[1])
     const clock = (text) => (text.match(/Attacker engaged for (\d+):(\d+)/) || []).slice(1).reduce((m, v) => m * 60 + Number(v), 0)
