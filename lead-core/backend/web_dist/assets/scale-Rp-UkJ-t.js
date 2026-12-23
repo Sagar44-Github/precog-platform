@@ -1,0 +1,1 @@
+var e=.47,t=.34,n=Object.freeze({width:1.8,height:1.75,depth:.86,top:2.62});export{t as n,e as r,n as t};
