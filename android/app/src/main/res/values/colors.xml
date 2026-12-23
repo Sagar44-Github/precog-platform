@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The web app's light theme (web/src/shared/theme.css). values-night holds the dark one. -->
+<resources>
+    <color name="background">#F5F6F8</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text">#14181D</color>
+    <color name="text_muted">#4F5964</color>
+    <color name="accent">#2563AD</color>
+    <color name="accent_ink">#FFFFFF</color>
+    <color name="border">#8A939D</color>
+    <color name="icon_background">#0B0D10</color>
+</resources>

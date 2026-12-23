@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Precog SOC</string>
+    <string name="server_title">Connect to Precog</string>
+    <string name="server_help">Start Precog on the laptop, connect both to the same Wi-Fi, and type the address the laptop shows.</string>
+    <string name="server_hint">192.168.1.20:5000</string>
+    <string name="server_label">Address of the laptop</string>
+    <string name="server_connect">Connect</string>
+    <string name="server_checking">Looking for Precog…</string>
+    <string name="simulation_note">Everything in this app is a simulation.</string>
+    <string name="offline_title">The laptop does not answer</string>
+    <string name="offline_retry">Try again</string>
+    <string name="offline_change">Change the address</string>
+    <string name="channel_alerts">Attacks and forecasts</string>
+    <string name="channel_watch">Watching the simulation</string>
+    <string name="watch_title">Precog is watching</string>
+    <string name="watch_text">You get a message when something happens in the simulation.</string>
+    <string name="watch_stop">Stop</string>
+    <string name="biometric_cancel">Cancel</string>
+</resources>
