@@ -1,6 +1,6 @@
 {
   "tag": "before",
-  "started": "2026-12-19T07:31:16.190Z",
+  "started": "2026-12-23T01:02:04.964Z",
   "gpu": true,
   "runs": [
     {
@@ -9,37 +9,23 @@
       "state": "idle",
       "file": "before-light-1366x768-idle.png",
       "background": [
-        252,
-        252,
-        252
+        232,
+        232,
+        232
       ],
       "nodes": 15,
-      "minNodeContrast": 1.01,
-      "medianNodeContrast": 1.01,
-      "nodesBelow3": [
-        "domain-controller",
-        "host-a",
-        "host-b",
-        "server-b",
-        "file-server",
-        "db-server",
-        "internet",
-        "edge-fw",
-        "core-rtr",
-        "dc-fw",
-        "sw-campus",
-        "sw-dmz",
-        "sw-servers",
-        "sw-datacenter",
-        "sw-core"
-      ],
+      "minNodeContrast": 5.99,
+      "medianNodeContrast": 13.85,
+      "nodesBelow3": [],
       "labels": {
-        "visible": 13,
-        "overlaps": 6,
-        "minimapShare": 0.088
+        "visible": 10,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.003,
+        "minContrast": 6.33
       },
-      "fps": 60,
-      "drawCalls": 69,
+      "fps": 59,
+      "drawCalls": 25,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -48,37 +34,23 @@
       "state": "mid-attack",
       "file": "before-light-1366x768-mid-attack.png",
       "background": [
-        252,
-        252,
-        252
+        236,
+        236,
+        236
       ],
       "nodes": 15,
-      "minNodeContrast": 1.01,
-      "medianNodeContrast": 1.01,
-      "nodesBelow3": [
-        "domain-controller",
-        "host-a",
-        "host-b",
-        "server-b",
-        "file-server",
-        "db-server",
-        "internet",
-        "edge-fw",
-        "core-rtr",
-        "dc-fw",
-        "sw-campus",
-        "sw-dmz",
-        "sw-servers",
-        "sw-datacenter",
-        "sw-core"
-      ],
+      "minNodeContrast": 7.67,
+      "medianNodeContrast": 14.37,
+      "nodesBelow3": [],
       "labels": {
-        "visible": 17,
-        "overlaps": 17,
-        "minimapShare": 0.088
+        "visible": 10,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.003,
+        "minContrast": 6.35
       },
-      "fps": 47.4,
-      "drawCalls": 230,
+      "fps": 57.5,
+      "drawCalls": 36,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -87,37 +59,23 @@
       "state": "shadowed",
       "file": "before-light-1366x768-shadowed.png",
       "background": [
-        252,
-        252,
-        252
+        236,
+        236,
+        236
       ],
       "nodes": 15,
-      "minNodeContrast": 1.01,
-      "medianNodeContrast": 1.01,
-      "nodesBelow3": [
-        "domain-controller",
-        "host-a",
-        "host-b",
-        "server-b",
-        "file-server",
-        "db-server",
-        "internet",
-        "edge-fw",
-        "core-rtr",
-        "dc-fw",
-        "sw-campus",
-        "sw-dmz",
-        "sw-servers",
-        "sw-datacenter",
-        "sw-core"
-      ],
+      "minNodeContrast": 7.67,
+      "medianNodeContrast": 14.23,
+      "nodesBelow3": [],
       "labels": {
-        "visible": 18,
-        "overlaps": 18,
-        "minimapShare": 0.088
+        "visible": 11,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.003,
+        "minContrast": 6.35
       },
-      "fps": 49,
-      "drawCalls": 238,
+      "fps": 57.1,
+      "drawCalls": 40,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -126,37 +84,23 @@
       "state": "idle",
       "file": "before-light-1920x1080-idle.png",
       "background": [
-        252,
-        252,
-        252
+        232,
+        232,
+        232
       ],
       "nodes": 15,
-      "minNodeContrast": 1,
-      "medianNodeContrast": 1.01,
-      "nodesBelow3": [
-        "domain-controller",
-        "host-a",
-        "host-b",
-        "server-b",
-        "file-server",
-        "db-server",
-        "internet",
-        "edge-fw",
-        "core-rtr",
-        "dc-fw",
-        "sw-campus",
-        "sw-dmz",
-        "sw-servers",
-        "sw-datacenter",
-        "sw-core"
-      ],
+      "minNodeContrast": 7.43,
+      "medianNodeContrast": 13.57,
+      "nodesBelow3": [],
       "labels": {
-        "visible": 13,
-        "overlaps": 2,
-        "minimapShare": 0.03
+        "visible": 10,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.001,
+        "minContrast": 6.33
       },
-      "fps": 59.5,
-      "drawCalls": 69,
+      "fps": 53.7,
+      "drawCalls": 25,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -165,37 +109,23 @@
       "state": "mid-attack",
       "file": "before-light-1920x1080-mid-attack.png",
       "background": [
-        252,
-        252,
-        252
+        236,
+        236,
+        236
       ],
       "nodes": 15,
-      "minNodeContrast": 1,
-      "medianNodeContrast": 1.01,
-      "nodesBelow3": [
-        "domain-controller",
-        "host-a",
-        "host-b",
-        "server-b",
-        "file-server",
-        "db-server",
-        "internet",
-        "edge-fw",
-        "core-rtr",
-        "dc-fw",
-        "sw-campus",
-        "sw-dmz",
-        "sw-servers",
-        "sw-datacenter",
-        "sw-core"
-      ],
+      "minNodeContrast": 8.09,
+      "medianNodeContrast": 14.23,
+      "nodesBelow3": [],
       "labels": {
-        "visible": 17,
-        "overlaps": 7,
-        "minimapShare": 0.03
+        "visible": 10,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.001,
+        "minContrast": 6.35
       },
-      "fps": 37.3,
-      "drawCalls": 230,
+      "fps": 53.7,
+      "drawCalls": 36,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -204,37 +134,23 @@
       "state": "shadowed",
       "file": "before-light-1920x1080-shadowed.png",
       "background": [
-        252,
-        252,
-        252
+        236,
+        236,
+        236
       ],
       "nodes": 15,
-      "minNodeContrast": 1,
-      "medianNodeContrast": 1.01,
-      "nodesBelow3": [
-        "domain-controller",
-        "host-a",
-        "host-b",
-        "server-b",
-        "file-server",
-        "db-server",
-        "internet",
-        "edge-fw",
-        "core-rtr",
-        "dc-fw",
-        "sw-campus",
-        "sw-dmz",
-        "sw-servers",
-        "sw-datacenter",
-        "sw-core"
-      ],
+      "minNodeContrast": 8.34,
+      "medianNodeContrast": 14.25,
+      "nodesBelow3": [],
       "labels": {
-        "visible": 18,
-        "overlaps": 9,
-        "minimapShare": 0.03
+        "visible": 11,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.001,
+        "minContrast": 6.35
       },
-      "fps": 37.3,
-      "drawCalls": 238,
+      "fps": 53.7,
+      "drawCalls": 40,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -248,16 +164,18 @@
         0
       ],
       "nodes": 15,
-      "minNodeContrast": 6.91,
-      "medianNodeContrast": 11.55,
+      "minNodeContrast": 12.75,
+      "medianNodeContrast": 14.61,
       "nodesBelow3": [],
       "labels": {
-        "visible": 13,
-        "overlaps": 8,
-        "minimapShare": 0.088
+        "visible": 10,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.003,
+        "minContrast": 8.06
       },
-      "fps": 59,
-      "drawCalls": 69,
+      "fps": 56.6,
+      "drawCalls": 36,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -271,16 +189,18 @@
         0
       ],
       "nodes": 15,
-      "minNodeContrast": 8.68,
-      "medianNodeContrast": 13.78,
+      "minNodeContrast": 12.03,
+      "medianNodeContrast": 14.18,
       "nodesBelow3": [],
       "labels": {
-        "visible": 17,
-        "overlaps": 17,
-        "minimapShare": 0.088
+        "visible": 10,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.003,
+        "minContrast": 8.06
       },
-      "fps": 48.3,
-      "drawCalls": 230,
+      "fps": 57.1,
+      "drawCalls": 79,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -294,16 +214,18 @@
         0
       ],
       "nodes": 15,
-      "minNodeContrast": 8.27,
-      "medianNodeContrast": 12.98,
+      "minNodeContrast": 12.03,
+      "medianNodeContrast": 14.17,
       "nodesBelow3": [],
       "labels": {
-        "visible": 18,
-        "overlaps": 20,
-        "minimapShare": 0.088
+        "visible": 11,
+        "overlaps": 0,
+        "coveringHosts": 1,
+        "minimapShare": 0.003,
+        "minContrast": 8.06
       },
-      "fps": 48.3,
-      "drawCalls": 238,
+      "fps": 57.1,
+      "drawCalls": 51,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -317,16 +239,18 @@
         0
       ],
       "nodes": 15,
-      "minNodeContrast": 8.61,
-      "medianNodeContrast": 15.43,
+      "minNodeContrast": 6.03,
+      "medianNodeContrast": 14.52,
       "nodesBelow3": [],
       "labels": {
-        "visible": 13,
-        "overlaps": 2,
-        "minimapShare": 0.03
+        "visible": 10,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.001,
+        "minContrast": 8.06
       },
-      "fps": 53.3,
-      "drawCalls": 69,
+      "fps": 53.7,
+      "drawCalls": 36,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -340,16 +264,18 @@
         0
       ],
       "nodes": 15,
-      "minNodeContrast": 8.78,
-      "medianNodeContrast": 16.28,
+      "minNodeContrast": 5.6,
+      "medianNodeContrast": 14.06,
       "nodesBelow3": [],
       "labels": {
-        "visible": 17,
-        "overlaps": 7,
-        "minimapShare": 0.03
+        "visible": 10,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.001,
+        "minContrast": 8.06
       },
-      "fps": 41.6,
-      "drawCalls": 230,
+      "fps": 53.7,
+      "drawCalls": 47,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     },
     {
@@ -363,16 +289,18 @@
         0
       ],
       "nodes": 15,
-      "minNodeContrast": 8.91,
-      "medianNodeContrast": 16.7,
+      "minNodeContrast": 5.6,
+      "medianNodeContrast": 13.96,
       "nodesBelow3": [],
       "labels": {
-        "visible": 18,
-        "overlaps": 9,
-        "minimapShare": 0.03
+        "visible": 11,
+        "overlaps": 0,
+        "coveringHosts": 0,
+        "minimapShare": 0.001,
+        "minContrast": 8.06
       },
-      "fps": 34.5,
-      "drawCalls": 238,
+      "fps": 53.7,
+      "drawCalls": 87,
       "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)"
     }
   ],

@@ -1,0 +1,66 @@
+/* Hosts and Paths. Cards, fields and buttons come from shared/ops-pages.css. */
+.hosts-filters { justify-content: flex-start; }
+.hosts-filters .ops-field { flex: 0 1 220px; }
+.hosts-filters .ops-field:first-child { flex: 1 1 260px; }
+.hosts-count { margin: 0 auto 8px; color: var(--text-muted); font-size: 14px; }
+.hosts-row [role="cell"] { display: grid; gap: 2px; min-width: 0; }
+.hosts-row [role="cell"] > a { font-weight: 600; }
+.hosts-row [role="cell"] > :is(a, span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hosts-row [role="cell"] > span { color: var(--text); }
+.hosts-row small, .hosts-card small { color: var(--text-muted); font-size: 12px; }
+.hosts-row .soc-status-badge { justify-self: start; }
+.hosts-pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-muted); font-size: 14px; }
+
+.hosts-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 auto 16px; }
+.hosts-facts > div { display: grid; align-content: start; gap: 6px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.hosts-facts dt { color: var(--text-muted); font-size: 13px; }
+.hosts-facts dd { margin: 0; font-size: 18px; font-weight: 600; }
+.hosts-facts .soc-status-badge { justify-self: start; }
+.hosts-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.hosts-card { display: grid; align-content: start; gap: 10px; padding: 16px; }
+.hosts-card h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.hosts-card p { margin: 0; font-size: 14px; line-height: 1.5; }
+.hosts-card ul { display: grid; gap: 8px; margin: 0; padding-left: 18px; font-size: 14px; }
+.hosts-card li > small { display: block; margin-top: 2px; }
+.hosts-card a { color: var(--accent); }
+.hosts-card .hosts-basis, .hosts-basis, .hosts-muted { color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.hosts-basis { margin-top: 12px; }
+.hosts-history { display: grid; margin: 0; padding: 0; list-style: none; }
+.hosts-history li { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.hosts-history li:first-child { border-top: 0; }
+.hosts-history time { color: var(--text-muted); font-size: 13px; }
+.hosts-history small { display: block; margin-top: 2px; }
+
+.paths-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); align-items: start; gap: 16px; }
+.paths-map { position: sticky; top: 76px; height: min(66vh, 620px); min-height: 380px; overflow: hidden; }
+.paths-map .rng-lite { inset: 12px; }
+.paths-side { display: grid; gap: 16px; }
+.paths-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.paths-cut { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.paths-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.paths-way { display: grid; gap: 4px; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: 14px/1.4 var(--font-ui); text-align: left; cursor: pointer; }
+.paths-way b { font-weight: 500; }
+.paths-way:hover { border-color: var(--border-strong); }
+.paths-way[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-raised); }
+.paths-way:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.paths-effect { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+@media (max-width: 1000px) {
+  .paths-grid, .hosts-columns { grid-template-columns: minmax(0, 1fr); }
+  .paths-map { position: relative; top: 0; height: 380px; min-height: 0; }
+}
+@media (max-width: 620px) {
+  .paths-pair, .paths-cut { grid-template-columns: minmax(0, 1fr); }
+  .paths-map { height: 300px; }
+  .hosts-history li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .hosts-history li > span { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 720px) {
+  /* Two lines per host: name and state, then role and risk. */
+  .hosts-row { grid-template-columns: minmax(0, 1fr) auto !important; align-content: center; gap: 2px 10px; }
+  .hosts-row [role="cell"]:nth-child(1), .hosts-row [role="cell"]:nth-child(3) { grid-row: 1; }
+  .hosts-row [role="cell"]:nth-child(3), .hosts-row [role="cell"]:nth-child(4) { grid-column: 2; justify-items: end; }
+  .hosts-row small { display: none; }
+  .hosts-row [role="cell"]:nth-child(1) > a { font-size: 15px; }
+  .ops-page .virtual-table-head { height: 1px; min-height: 0; padding: 0; overflow: hidden; opacity: 0; }
+}
+@media (max-width: 720px) { .hosts-filters .ops-field, .hosts-filters .ops-field:first-child { flex: 0 0 auto; } }

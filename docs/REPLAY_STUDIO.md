@@ -22,11 +22,11 @@ Scenario drafts are persisted under `lead-core/backend/data/scenarios/` using at
 
 ### Replay studio
 
-Open `/replay` to select and start a scenario. The controls support pause/resume, speed from 0.25× through 8×, breakpoints on scenario event sequence numbers, step forward, step back, and seeking to a recorded position. The studio records the initial state and a snapshot after each processed event. Stepping and seeking restore the recorded world, graph, packet store, incidents, and containment state before continuing the same scenario.
+Open **Scenarios → Replay** (`/scenarios/replay`) to select and start a scenario. **Play** on a scenario card opens it there; if another replay still runs, an administrator can end it and start the chosen one. The controls support pause/resume, speed from 0.25× through 8×, breakpoints on scenario event sequence numbers, step forward, step back, and seeking to a recorded position. The studio records the initial state and a snapshot after each processed event. Stepping and seeking restore the recorded world, graph, packet store, incidents, and containment state before continuing the same scenario.
 
 Each completed run receives a sequential `RUN-000001` style identifier. A fresh/empty run-data folder starts at `RUN-000001`; saved finished-run history supplies the next number after a normal restart. Completed run records are stored beneath `lead-core/backend/data/runs/`. The service retains the newest 50 finished runs and at most 2,000 snapshots for the active recording. A restarted process loads finished runs and saved user scenarios; the in-memory live world and an unfinished replay start clean.
 
-The archive at `/runs` links to each run detail page and offers side-by-side comparison at `/runs/compare?a=…&b=…`. Comparisons show additions and removals across alerts, incidents, forecasts and actions, plus outcome and metric changes. Wall-clock fields are excluded from the normalized comparison; the displayed run timestamps still reflect when each run actually occurred. Run identifiers and timestamps are not claims of model determinism.
+The archive at `/reports/runs` links to each run detail page and offers side-by-side comparison at `/reports/runs/compare?a=…&b=…`. Comparisons show additions and removals across alerts, incidents, forecasts and actions, plus outcome and metric changes. Wall-clock fields are excluded from the normalized comparison; the displayed run timestamps still reflect when each run actually occurred. Run identifiers and timestamps are not claims of model determinism.
 
 ## API
 
@@ -43,7 +43,7 @@ All routes are under `/api/x/`. Write requests use the platform's JSON content-t
 | `POST /scenarios` | Save or update a validated `user-` scenario |
 | `DELETE /scenarios/{id}` | Delete a saved `user-` scenario |
 | `GET /replay/studio/status` | Playback status and current run |
-| `POST /replay/studio/start` | Start an authorized replay |
+| `POST /replay/studio/start` | Start a replay paused; `replace: true` ends a running one first (administrators only) |
 | `POST /replay/step` | Advance one event while paused |
 | `POST /replay/step-back` | Restore the preceding recorded position |
 | `POST /replay/seek` | Restore a recorded position |

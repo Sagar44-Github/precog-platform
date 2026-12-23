@@ -170,7 +170,7 @@ async function replayFallback(browser, theme, errors) {
     const feedStep = steps.findIndex((x) => x.title === 'Channel feed')
     // Resume the blue tour at the Channel feed step on the Replay console (the stored position resumes on its page).
     await page.evaluate((index) => localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'], active: { id: 'blue', index } })), feedStep)
-    await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${base}/app/scenarios/replay`, { waitUntil: 'domcontentloaded' })
     await pop(page).waitFor({ timeout: 20000 })
     await settled(page)
     const START = '.c-replay .c-btn-start'
@@ -328,9 +328,9 @@ async function run() {
         assert(!(await pop(page).count()), 'the tour is still open')
         await startTour(page, 'Red team')
         await settled(page)
-        await page.goto(`${base}/app/alerts`, { waitUntil: 'domcontentloaded' })
+        await page.goto(`${base}/app/incidents/alerts`, { waitUntil: 'domcontentloaded' })
         await page.waitForTimeout(3000)
-        assert(page.url().includes('/app/alerts'), `pulled back to ${page.url()} after loading another page`)
+        assert(page.url().includes('/app/incidents/alerts'), `pulled back to ${page.url()} after loading another page`)
         assert(!(await pop(page).count()), 'the tour resumed on another page')
         assert(!(await progress(page))?.active, 'the stored position was not cleared')
         await page.goto(CONSOLE, { waitUntil: 'domcontentloaded' })

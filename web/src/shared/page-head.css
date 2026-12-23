@@ -1,0 +1,29 @@
+/* Every workspace page has the same frame, so edges line up from page to page. */
+.app-shell-content { --page-x: clamp(16px, 2.4vw, 32px); }
+.app-shell-content :is(.ops-page, .gov-content, .incident-content, .precog-page, .replay-page) { width: 100%; max-width: 1440px; min-width: 0; min-height: 0; margin: 0 auto; padding: 16px var(--page-x) 40px; box-sizing: border-box; color: var(--text); }
+
+/* Page name, tabs and first line, the same on every workspace page and in the labs. */
+.page-head { display: grid; gap: 8px; width: 100%; max-width: 1440px; margin: 0 auto; padding: 20px var(--page-x) 0; box-sizing: border-box; }
+.page-head.is-slim { padding-top: 6px; }
+.page-head h2 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+.page-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.page-tabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--text-muted); font-size: 14px; text-decoration: none; white-space: nowrap; }
+.page-tabs a:first-child { margin-left: -12px; }
+.page-tabs a:hover { color: var(--text); }
+.page-tabs a.is-on { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+.page-tabs a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.page-intro, .record-row { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.page-intro { margin: 0 0 16px; }
+.page-intro > p, .record-head p { max-width: 76ch; margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.page-intro > p { flex: 1 1 340px; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.record-head { display: grid; gap: 8px; margin: 0 0 16px; }
+.record-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.record-back { justify-self: start; display: inline-flex; align-items: center; min-height: 32px; color: var(--text-muted); font-size: 14px; text-decoration: none; }
+.record-back:hover { color: var(--text); }
+.record-back:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .app-shell-content { --page-x: 12px; }
+  .page-head { padding-top: 6px; }
+  .page-head h2 { display: none; }  /* the top bar shows it */
+}

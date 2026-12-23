@@ -1296,13 +1296,20 @@ def replay_studio_status():
 @auth.rate_limit(max_requests=10, window_seconds=60)
 def replay_studio_start():
     data = _body()
-    if set(data) - {"scenario_id", "speed"} or "scenario_id" not in data:
-        raise ApiError("bad_request", "Send scenario_id and optional speed.", 400)
+    replace = data.get("replace", False)
+    if set(data) - {"scenario_id", "speed", "replace"} or "scenario_id" not in data or not isinstance(replace, bool):
+        raise ApiError("bad_request", "Send scenario_id and optional speed and replace (true or false).", 400)
+    # Ending somebody's running replay needs the same right as restarting it.
+    if replace and not auth.ROLE_PERMISSIONS[auth.role_for_user(current_user)]["can_restart_replay"]:
+        raise ApiError("forbidden", "Only an administrator can end a running replay.", 403)
     speed = data.get("speed", 1.0)
     if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not 0.25 <= float(speed) <= 8:
         raise ApiError("bad_request", "Studio speed must be between 0.25x and 8x.", 400)
     replay = _ctx()["hooks"].require("replay")
-    status = replay.start(_text(data, "scenario_id"), float(speed), paused=True)
+    scenario_id = _text(data, "scenario_id")
+    if replace and scenario_id in replay.library.ids():
+        replay.stop()
+    status = replay.start(scenario_id, float(speed), paused=True)
     return jsonify(_out("studio_status", {"status": status, "active_run": _studio().active()}))
 
 

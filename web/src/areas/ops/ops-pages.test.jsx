@@ -14,156 +14,111 @@ import SettingsPage from './settings.jsx'
 import SystemPage from './system.jsx'
 import ReportsPage from './reports.jsx'
 import ReportDetailPage from './report-detail.jsx'
-import { HostDetailPage, HostsPage } from '../twin/index.jsx'
-import IncidentsApp from '../incidents/index.jsx'
-import { AnalyticsPage, ForecastDetailPage, ForecastsPage } from '../precog/index.jsx'
+import HostsPage, { HostDetailPage } from '../hosts/index.jsx'
+import PathsPage from '../hosts/paths.jsx'
+import IncidentsPage, { IncidentPage } from '../incidents/index.jsx'
+import { AccuracyPage, ForecastDetailPage, ForecastsPage } from '../precog/index.jsx'
 import ContainmentPage from '../containment/index.jsx'
-import ReplayStudioApp from '../replay/index.jsx'
 import HelpPage from './help.jsx'
 import AboutPage from './about.jsx'
 
 function render(path) {
   return renderToStaticMarkup(<StaticRouter location={path}><AuthProvider><ThemeProvider><UiPreferencesProvider><AppShell><Routes>
-    <Route path="/alerts" element={<AlertsPage />} />
-    <Route path="/alerts/:alertId" element={<AlertDetailPage />} />
-    <Route path="/incidents/*" element={<IncidentsApp />} />
+    <Route path="/incidents" element={<IncidentsPage />} />
+    <Route path="/incidents/alerts" element={<AlertsPage />} />
+    <Route path="/incidents/alerts/:alertId" element={<AlertDetailPage />} />
+    <Route path="/incidents/responses" element={<ContainmentPage />} />
+    <Route path="/incidents/:incidentId" element={<IncidentPage />} />
     <Route path="/reports" element={<ReportsPage />} />
     <Route path="/reports/:sessionId" element={<ReportDetailPage />} />
     <Route path="/forecasts" element={<ForecastsPage />} />
+    <Route path="/forecasts/accuracy" element={<AccuracyPage />} />
     <Route path="/forecasts/:id" element={<ForecastDetailPage />} />
-    <Route path="/analytics" element={<AnalyticsPage />} />
-    <Route path="/containment" element={<ContainmentPage />} />
-    <Route path="/replay/*" element={<ReplayStudioApp />} />
-    <Route path="/scenarios/*" element={<ReplayStudioApp />} />
-    <Route path="/help" element={<HelpPage />} />
-    <Route path="/about" element={<AboutPage />} />
     <Route path="/hosts" element={<HostsPage />} />
+    <Route path="/hosts/paths" element={<PathsPage />} />
     <Route path="/hosts/:id" element={<HostDetailPage />} />
     <Route path="/audit" element={<AuditPage />} />
-    <Route path="/system" element={<SystemPage />} />
     <Route path="/settings" element={<SettingsPage />} />
+    <Route path="/settings/system" element={<SystemPage />} />
+    <Route path="/help" element={<HelpPage />} />
+    <Route path="/help/about" element={<AboutPage />} />
   </Routes></AppShell></UiPreferencesProvider></ThemeProvider></AuthProvider></StaticRouter>)
 }
 
-test('alerts route renders search, filters, export, and simulation context', () => {
-  const html = render('/alerts')
-  assert.match(html, /Search and review detection events/)
+const heading = (html) => html.match(/<h2[^>]*>([^<]*)<\/h2>/)?.[1]
+
+test('every page shows one heading, and its tabs mark where you are', () => {
+  for (const [path, title, tab] of [['/incidents', 'Incidents', 'Cases'], ['/incidents/alerts', 'Incidents', 'Alerts'], ['/incidents/responses', 'Incidents', 'Responses'], ['/forecasts', 'Forecast model', 'Forecasts'], ['/forecasts/accuracy', 'Forecast model', 'How good is it\\?'], ['/hosts', 'Hosts', 'All hosts'], ['/hosts/paths', 'Hosts', 'Paths'], ['/reports', 'Reports', 'Sessions'], ['/settings/system', 'Settings', 'System health'], ['/help/about', 'Help', 'About']]) {
+    const html = render(path)
+    assert.equal(heading(html), title, path)
+    assert.match(html, new RegExp(`aria-current="page"[^>]*>${tab}<`), path)
+    assert.match(html, /SIMULATION/, path)
+  }
+})
+
+test('alerts: search, filters and export', () => {
+  const html = render('/incidents/alerts')
+  assert.match(html, /Every detection of the current replay/)
   assert.match(html, /Export CSV/)
   assert.match(html, /Apply filters/)
-  assert.match(html, /SIMULATION/)
 })
 
-test('alert detail route keeps event context and a return path', () => {
-  const html = render('/alerts/evt-demo')
-  assert.match(html, /Alert detail/)
-  assert.match(html, /Back to alerts/)
-  assert.match(html, /technique context/)
+test('one alert keeps its context and a way back', () => {
+  const html = render('/incidents/alerts/evt-demo')
+  assert.match(html, /href="\/incidents\/alerts"/)
+  assert.match(html, /its host, risk and technique/)
 })
 
-test('asset routes show the live inventory and say the exposure figures are simulated', () => {
-  const inventory = render('/hosts')
-  const detail = render('/hosts/host-a')
-  assert.match(inventory, /Asset directory/)
-  assert.match(inventory, /No real vulnerability scan is performed/)
-  assert.match(detail, /aria-busy="true"/)
+test('hosts say that nothing is scanned', () => {
+  assert.match(render('/hosts'), /nothing is scanned/)
+  assert.match(render('/hosts/host-a'), /aria-busy="true"/)
 })
 
-test('audit and system pages describe the records and runtime inspection', () => {
-  const auditHtml = render('/audit')
-  assert.match(auditHtml, /Read-only records written by detection/)
-  assert.match(auditHtml, /Verify chain/)
-  assert.match(auditHtml, /Checking audit log integrity/)
-  assert.match(render('/system'), /Loaded modules, registration hooks/)
+test('audit and system pages say what they check', () => {
+  const audit = render('/audit')
+  assert.match(audit, /a changed entry breaks the chain/)
+  assert.match(audit, /Verify chain/)
+  assert.match(audit, /Checking audit log integrity/)
+  assert.match(render('/settings/system'), /What the backend loaded/)
 })
 
-test('settings provide persisted display preference controls', () => {
+test('settings offer the saved display choices', () => {
   const html = render('/settings')
   assert.match(html, /Data density/)
   assert.match(html, /Default severity/)
-  assert.match(html, /presentation only/)
+  assert.match(html, /not what is detected or predicted/)
 })
 
-test('incident routes expose case metrics and refresh-safe detail loading', () => {
+test('cases show their totals, and one case loads from its address', () => {
   const list = render('/incidents')
-  const detail = render('/incidents/inc-ses-000001')
-  assert.match(list, /Related scripted alerts become one case/)
-  assert.match(list, /VISIBLE CASES/)
-  assert.match(list, /SIMULATION/)
-  assert.match(detail, /Loading investigation/)
+  assert.match(list, /Related alerts become one case/)
+  assert.match(list, /High severity/)
+  assert.match(render('/incidents/inc-ses-000001'), /Loading investigation/)
 })
 
-test('report routes offer printable session summaries and explicit metric scope', () => {
-  const list = render('/reports')
+test('reports can be printed and exported', () => {
+  assert.match(render('/reports'), /One report for each replay session/)
   const detail = render('/reports/ses-000001')
-  assert.match(list, /Printable, exportable summaries/)
-  assert.match(list, /not overall model accuracy/)
-  assert.match(detail, /PRINTABLE REPORT/)
   assert.match(detail, /Print report/)
   assert.match(detail, /Export timeline CSV/)
 })
 
-test('forecast routes show a loading skeleton under their own page title', () => {
-  const ledger = render('/forecasts')
-  const detail = render('/forecasts/fc-000001')
-  assert.match(ledger, /Precog forecasts/)
-  assert.match(ledger, /aria-busy="true"/)
-  assert.match(detail, /Forecast explanation/)
-  assert.match(detail, /aria-busy="true"/)
+test('forecast pages and responses start with a loading skeleton', () => {
+  for (const path of ['/forecasts', '/forecasts/accuracy', '/forecasts/fc-000001', '/incidents/responses']) assert.match(render(path), /aria-busy="true"/, path)
 })
 
-test('analytics route starts with a loading skeleton and shell navigation entries', () => {
-  const html = render('/analytics')
-  assert.match(html, /Model analytics/)
-  assert.match(html, /aria-busy="true"/)
-  assert.match(html, /Forecasts/)
-  assert.match(html, /Analytics/)
-  assert.match(html, /SIMULATION/)
-})
-
-test('response governance route loads under its title with the simulation label', () => {
-  const html = render('/containment')
-  assert.match(html, /Response governance/)
-  assert.match(html, /aria-busy="true"/)
-  assert.match(html, /SIMULATION/)
-})
-
-test('replay studio exposes the control room and the simulation scope', () => {
-  const html = render('/replay')
-  assert.match(html, /Replay studio/)
-  assert.match(html, /Start paused/)
-  assert.match(html, /Playback speed/)
-  assert.match(html, /Scripted demo data only/)
-})
-
-test('scenario library lists shipped rehearsals and links to the builder', () => {
-  const html = render('/scenarios')
-  assert.match(html, /Four shipped rehearsals/)
-  assert.match(html, /Build scenario/)
-  assert.match(html, /No real traffic or systems are affected/)
-})
-
-test('help page includes the walkthrough, shortcuts, glossary, and simulation quickstart', () => {
+test('help lists every tour, the steps, the keys and the words', () => {
   const html = render('/help')
-  assert.match(html, /Help &amp; walkthrough/)
-  assert.match(html, /Start guided tour/)
-  assert.match(html, /Golden Path quickstart/)
-  assert.match(html, /Precision@1 \/ @3/)
-  assert.match(html, /SIMULATION/)
+  assert.equal((html.match(/aria-label="Start the /g) || []).length, 5)
+  assert.match(html, /One attack, from start to report/)
+  assert.match(html, /Keys in the live console/)
+  assert.match(html, /Right first time/)
 })
 
-test('about page states the simulation scope, architecture, limitations, and credits', () => {
-  const html = render('/about')
-  assert.match(html, /About Precog SOC/)
+test('about states the scope, the limits and the credits', () => {
+  const html = render('/help/about')
   assert.match(html, /Simulation environment/)
   assert.match(html, /Limitations/)
   assert.match(html, /Credits and licensing/)
   assert.match(html, /no vulnerability scan is run/i)
-})
-
-test('guided tour deep links render a keyboard-operated dialog at the requested step', () => {
-  const html = render('/twin?tour=golden-path&step=0')
-  assert.match(html, /role="dialog" aria-modal="true"/)
-  assert.match(html, /Start with the network/)
-  assert.match(html, /STEP 1 OF 7/)
-  assert.match(html, /Close tour/)
 })

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../shared/icons.jsx'
+import { PageIntro, RecordHead } from '../../shared/PageHead.jsx'
 import '../../shared/ops-pages.css'
 
 export function useResource(load, key) {
@@ -23,13 +24,9 @@ export function useResource(load, key) {
   return { data, loading, error, refresh: () => setRevision((value) => value + 1) }
 }
 
-export function PageHeader({ eyebrow, title, description, actions }) {
-  return (
-    <header className="ops-page-header">
-      <div><p className="ops-eyebrow">{eyebrow}</p><h2>{title}</h2><p className="ops-description">{description}</p></div>
-      <div className="ops-header-actions">{actions}</div>
-    </header>
-  )
+/** The first lines of a page: what it shows. With `back`, the page is one record and gets its name and a way back. */
+export function PageHeader({ title, description, actions, back, backLabel }) {
+  return back ? <RecordHead back={back} backLabel={backLabel} title={title} actions={actions}>{description}</RecordHead> : <PageIntro actions={actions}>{description}</PageIntro>
 }
 
 export function PageFrame({ children, className = '' }) {
@@ -74,7 +71,7 @@ export function StateBadge({ value }) {
 }
 
 export function SourceBadge({ value }) {
-  return <span className={`ops-source source-${value === 'scripted' ? 'scripted' : 'detector'}`}>{value === 'scripted' ? 'SCRIPTED' : 'NIDS DETECTOR'}</span>
+  return <span className={`ops-source source-${value === 'scripted' ? 'scripted' : 'detector'}`}>{value === 'scripted' ? 'Scripted' : 'Detector'}</span>
 }
 
 export function Pagination({ cursor, nextCursor, total, onPrevious, onNext }) {

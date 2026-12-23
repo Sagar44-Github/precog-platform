@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../shared/AuthContext.jsx'
 import { apiGet, apiPost } from '../../shared/api.js'
 import { Icon } from '../../shared/icons.jsx'
 import { durationLabel, incidentStats, savedFilterList, severityTone } from './logic.js'
+import { PageIntro, RecordHead } from '../../shared/PageHead.jsx'
 import './incidents.css'
 
 const FILTERS_KEY = 'precog.incident-filters.v1'
@@ -37,16 +38,14 @@ function Frame({ children }) {
   return <div className="incident-content">{children}</div>
 }
 
-function PageHeading({ eyebrow, title, description, actions }) {
-  return <div className="incident-page-heading"><div><p className="incident-eyebrow">{eyebrow}</p><h1>{title}</h1><p>{description}</p></div>{actions && <div className="incident-heading-actions">{actions}</div>}</div>
-}
-
 function ErrorNotice({ children }) {
   return <div className="incident-error" role="alert"><Icon name="activity" size={17} />{children}</div>
 }
 
+const sentence = (word) => (word ? word[0].toUpperCase() + word.slice(1).toLowerCase().replaceAll('_', ' ') : '')
+
 function EmptyCases() {
-  return <div className="incident-empty"><div className="incident-empty-glyph"><Icon name="shield" size={25} /></div><h2>No incidents match these filters</h2><p>Clear a filter or run a scripted scenario to create an investigation timeline.</p><Link to="/console-classic">Open replay console <Icon name="chevron" size={15} /></Link></div>
+  return <div className="incident-empty"><div className="incident-empty-glyph"><Icon name="shield" size={25} /></div><h2>No incidents match these filters</h2><p>Clear a filter or run a scripted scenario to create an investigation timeline.</p><Link to="/scenarios/replay">Play a scenario <Icon name="chevron" size={15} /></Link></div>
 }
 
 function IncidentList() {
@@ -83,15 +82,15 @@ function IncidentList() {
   const summary = incidentStats(data.items)
   return (
     <>
-      <PageHeading eyebrow="CASE MANAGEMENT · LIVE REPLAY" title="Incident investigations" description="Related scripted alerts become one case with evidence, attack path, forecast outcome and analyst decisions." actions={<><Link to="/alerts" className="incident-button incident-button-quiet">Alert explorer</Link><Link to="/console-classic" className="incident-button incident-button-primary"><Icon name="play" size={15} /> Run a replay</Link></>} />
+      <PageIntro actions={<Link to="/scenarios/replay" className="incident-button incident-button-primary"><Icon name="play" size={15} /> Play a scenario</Link>}>Related alerts become one case, with its evidence, attack path, forecast and decisions.</PageIntro>
       <div className="incident-kpis" aria-label="Incident summary">
-        <div><span>VISIBLE CASES</span><b>{data.total}</b><small>matching the current view</small></div>
-        <div><span>HIGH SEVERITY</span><b>{summary.high}</b><small>requires analyst review</small></div>
-        <div><span>OPEN</span><b>{summary.open}</b><small>awaiting disposition</small></div>
-        <div><span>WITH FORECASTS</span><b>{summary.forecasted}</b><small>model estimate attached</small></div>
+        <div><span>Cases</span><b>{data.total}</b><small>matching the current view</small></div>
+        <div><span>High severity</span><b>{summary.high}</b><small>requires analyst review</small></div>
+        <div><span>Open</span><b>{summary.open}</b><small>awaiting disposition</small></div>
+        <div><span>With a forecast</span><b>{summary.forecasted}</b><small>model estimate attached</small></div>
       </div>
       <section className="incident-filter-card" aria-label="Incident filters">
-        <div className="incident-filter-title"><div><span className="incident-section-marker" />FILTER CASES</div><button type="button" className="incident-text-button" onClick={saveCurrent}>Save current filter</button></div>
+        <div className="incident-filter-title"><h3>Filter</h3><button type="button" className="incident-text-button" onClick={saveCurrent}>Save current filter</button></div>
         <div className="incident-filter-grid">
           <label>Status<select value={filters.status} onChange={(event) => setFilter('status', event.target.value)}><option value="">All statuses</option><option value="open">Open</option><option value="contained">Contained</option><option value="closed">Closed</option><option value="reopened">Reopened</option></select></label>
           <label>Severity<select value={filters.severity} onChange={(event) => setFilter('severity', event.target.value)}><option value="">All severities</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option></select></label>
@@ -100,7 +99,7 @@ function IncidentList() {
         </div>
         {!!saved.length && <div className="incident-saved-filters"><span>Saved:</span>{saved.map((item) => <button type="button" key={item.label} onClick={() => applySaved(item)}>{item.label}</button>)}</div>}
       </section>
-      <div className="incident-list-heading"><h2>Case queue <span>{data.total.toString().padStart(2, '0')}</span></h2><button type="button" className="incident-text-button" onClick={() => { setCursor(null); setFilters({ status: '', severity: '', host: '', technique: '' }) }}>Clear filters</button></div>
+      <div className="incident-list-heading"><h2>Cases</h2><button type="button" className="incident-text-button" onClick={() => { setCursor(null); setFilters({ status: '', severity: '', host: '', technique: '' }) }}>Clear filters</button></div>
       {error && <ErrorNotice>{error}</ErrorNotice>}
       {loading && !data.items.length ? <div className="incident-loading" aria-live="polite">Loading case records…</div> : data.items.length === 0 ? <EmptyCases /> : <div className="incident-case-list">
         {data.items.map((item) => <IncidentCard key={item.incident_id} item={item} />)}
@@ -118,10 +117,10 @@ function IncidentCard({ item }) {
       <div className="incident-case-main">
         <div className="incident-case-top"><span className="incident-case-id">{item.incident_id}</span><span className={`incident-status status-${item.status}`}>{item.status.replace('_', ' ')}</span><time>{item.updated_at?.replace('T', ' ').replace('Z', ' UTC')}</time></div>
         <h3>{item.title}</h3>
-        <div className="incident-case-meta"><span className={`incident-severity-label tone-${severityTone(item.severity)}`}>{item.severity} SEVERITY</span><span>{item.alert_ids?.length || 0} alerts</span><span>{item.affected_hosts?.length || 0} hosts</span><span>{durationLabel(item.duration_seconds)}</span></div>
-        <div className="incident-path-row"><span>PATH</span>{path.slice(0, 5).map((host, index) => <span className="incident-path-host" key={`${host}-${index}`}>{host}</span>)}</div>
+        <div className="incident-case-meta"><span className={`incident-severity-label tone-${severityTone(item.severity)}`}>{sentence(item.severity)} severity</span><span>{item.alert_ids?.length || 0} alerts</span><span>{item.affected_hosts?.length || 0} hosts</span><span>{durationLabel(item.duration_seconds)}</span></div>
+        <div className="incident-path-row"><span>Path</span>{path.slice(0, 5).map((host, index) => <span className="incident-path-host" key={`${host}-${index}`}>{host}</span>)}</div>
       </div>
-      <div className="incident-case-side"><span className="incident-forecast-chip">{item.forecast_outcome?.label ? item.forecast_outcome.label.toUpperCase() : item.forecasts?.length ? 'ESTIMATE ATTACHED' : 'NO FORECAST'}</span><Icon name="chevron" size={18} /></div>
+      <div className="incident-case-side"><span className="incident-forecast-chip">{item.forecast_outcome?.label ? sentence(item.forecast_outcome.label) : item.forecasts?.length ? 'Has a forecast' : 'No forecast'}</span><Icon name="chevron" size={18} /></div>
     </Link>
   )
 }
@@ -129,7 +128,6 @@ function IncidentCard({ item }) {
 function IncidentDetail() {
   const { incidentId } = useParams()
   const { role } = useAuth()
-  const navigate = useNavigate()
   const revision = useIncidentRefresh()
   const [incident, setIncident] = useState(null)
   const [timeline, setTimeline] = useState([])
@@ -166,48 +164,51 @@ function IncidentDetail() {
     finally { setBusy(false) }
   }
   if (!incident && !error) return <div className="incident-loading" aria-live="polite">Loading investigation…</div>
-  if (!incident) return <><Link className="incident-back" to="/incidents">← All incidents</Link><ErrorNotice>{error}</ErrorNotice></>
+  if (!incident) return <><RecordHead back="/incidents" backLabel="Cases" title="Case not found" /><ErrorNotice>{error}</ErrorNotice></>
   const path = incident.attack_path?.length ? incident.attack_path : incident.affected_hosts
   return (
     <>
-      <div className="incident-detail-backbar"><button type="button" onClick={() => navigate('/incidents')}>← All incidents</button><span> / {incident.incident_id}</span><div><a className="incident-button incident-button-quiet" href={`/api/x/incidents/${encodeURIComponent(incidentId)}/export?format=markdown`}>Export Markdown</a><a className="incident-button incident-button-quiet" href={`/api/x/incidents/${encodeURIComponent(incidentId)}/export`}>Export JSON</a></div></div>
       {error && <ErrorNotice>{error}</ErrorNotice>}
-      <PageHeading eyebrow={`INCIDENT ${incident.incident_id} · ${incident.scenario_id || 'REPLAY'}`} title={incident.title} description="Investigation record assembled from scripted detections, the replay graph and simulated response history." actions={<span className={`incident-status status-${incident.status}`}>{incident.status.toUpperCase()}</span>} />
+      <RecordHead back="/incidents" backLabel="Cases" title={incident.title} actions={<><a className="incident-button incident-button-quiet" href={`/api/x/incidents/${encodeURIComponent(incidentId)}/export?format=markdown`}>Export Markdown</a><a className="incident-button incident-button-quiet" href={`/api/x/incidents/${encodeURIComponent(incidentId)}/export`}>Export JSON</a></>}><span className={`incident-status status-${incident.status}`}>{sentence(incident.status)}</span> <code>{incident.incident_id}</code></RecordHead>
       <div className="incident-detail-grid">
         <section className="incident-panel incident-summary-panel">
-          <div className="incident-panel-head"><div><p className="incident-eyebrow">CASE SUMMARY</p><h2>At a glance</h2></div><span className={`incident-severity-label tone-${severityTone(incident.severity)}`}>{incident.severity}</span></div>
+          <div className="incident-panel-head"><div><h2>At a glance</h2></div><span className={`incident-severity-label tone-${severityTone(incident.severity)}`}>{incident.severity}</span></div>
           <div className="incident-summary-stats"><div><b>{incident.alert_ids.length}</b><span>alerts</span></div><div><b>{incident.affected_hosts.length}</b><span>affected hosts</span></div><div><b>{incident.forecasts.length}</b><span>forecasts</span></div><div><b>{durationLabel(incident.duration_seconds)}</b><span>duration</span></div></div>
           <div className="incident-summary-row"><span>Opened</span><time>{incident.created_at?.replace('T', ' ').replace('Z', ' UTC')}</time></div>
           <div className="incident-summary-row"><span>Techniques</span><span>{incident.techniques.map((item) => item.technique_id).join(', ') || '—'}</span></div>
           {incident.containment_basis && <p className="incident-basis"><b>Contained in simulation:</b> {incident.containment_basis}</p>}
-          {incident.compromised_hosts?.length > 0 && <div className="incident-host-list"><span>COMPROMISED HOSTS</span>{incident.compromised_hosts.map((host) => <Link key={host} to={`/console-classic?host=${encodeURIComponent(host)}`}>{host}</Link>)}</div>}
-          <Link className="incident-button incident-button-quiet" to={`/containment?incident=${encodeURIComponent(incident.incident_id)}&host=${encodeURIComponent(incident.forecasts?.[0]?.targets?.[0]?.host_id || incident.affected_hosts?.[0] || '')}`}>Open response playbooks ↗</Link>
+          {incident.compromised_hosts?.length > 0 && <div className="incident-host-list"><span>Compromised hosts</span>{incident.compromised_hosts.map((host) => <Link key={host} to={`/hosts/${encodeURIComponent(host)}`}>{host}</Link>)}</div>}
+          <Link className="incident-button incident-button-quiet" to={`/incidents/responses?incident=${encodeURIComponent(incident.incident_id)}&host=${encodeURIComponent(incident.forecasts?.[0]?.targets?.[0]?.host_id || incident.affected_hosts?.[0] || '')}`}>Plan a response</Link>
           {canAnnotate && <div className="incident-status-controls">{incident.status !== 'closed' ? <button type="button" disabled={busy} onClick={() => changeStatus('closed')}>Close with reason</button> : <button type="button" disabled={busy} onClick={() => changeStatus('reopened')}>Reopen with reason</button>}</div>}
           {!canAnnotate && <p className="incident-readonly">Viewer access is read-only. Ask an analyst to add notes or change case status.</p>}
         </section>
         <section className="incident-panel incident-path-panel">
-          <div className="incident-panel-head"><div><p className="incident-eyebrow">ATTACK PATH · 2D VIEW</p><h2>Hosts in this case</h2></div><Link to="/console-classic">Open network twin <Icon name="chevron" size={14} /></Link></div>
+          <div className="incident-panel-head"><div><h2>Hosts in this case</h2></div><Link to={`/hosts/paths?to=${encodeURIComponent(path.at(-1) || '')}`}>Other ways in <Icon name="chevron" size={14} /></Link></div>
           <div className="incident-path-visual" aria-label={`Incident host path: ${path.join(' to ')}`}>
-            {path.map((host, index) => <div className="incident-path-stop" key={`${host}-${index}`}><Link to={`/console-classic?host=${encodeURIComponent(host)}`} className={incident.compromised_hosts?.includes(host) ? 'is-compromised' : ''}><span>{String(index + 1).padStart(2, '0')}</span><b>{host}</b><small>{incident.compromised_hosts?.includes(host) ? 'COMPROMISED' : 'OBSERVED'}</small></Link>{index < path.length - 1 && <i aria-hidden="true" />}</div>)}
+            {path.map((host, index) => <div className="incident-path-stop" key={`${host}-${index}`}><Link to={`/hosts/${encodeURIComponent(host)}`} className={incident.compromised_hosts?.includes(host) ? 'is-compromised' : ''}><span>{String(index + 1).padStart(2, '0')}</span><b>{host}</b><small>{incident.compromised_hosts?.includes(host) ? 'Compromised' : 'Seen'}</small></Link>{index < path.length - 1 && <i aria-hidden="true" />}</div>)}
             {!path.length && <p>No host path has been recorded yet.</p>}
           </div>
-          <p className="incident-sim-note">Path is reconstructed from this replay’s graph events. It represents the six-host demo network.</p>
+          <p className="incident-sim-note">Path is reconstructed from this replay’s graph events.</p>
         </section>
         <section className="incident-panel incident-timeline-panel">
-          <div className="incident-panel-head"><div><p className="incident-eyebrow">CHRONOLOGICAL EVIDENCE</p><h2>Investigation timeline</h2></div><span>{timeline.length} events</span></div>
-          <ol className="incident-timeline">{timeline.map((item) => <li key={item.event_id} className={`timeline-${item.type}`}><span className="incident-timeline-dot" /><div><div className="incident-timeline-meta"><b>{item.type.replaceAll('_', ' ')}</b><time>{item.timestamp?.replace('T', ' ').replace('Z', ' UTC')}</time></div><p>{item.summary}</p>{item.ref_id && <Link to={['alert', 'technique', 'compromise'].includes(item.type) ? `/alerts/${encodeURIComponent(item.ref_id)}` : `/forecasts/${encodeURIComponent(item.ref_id)}`}>Open evidence <Icon name="chevron" size={12} /></Link>}{item.actor && <small>{item.actor} · {item.role}</small>}</div></li>)}</ol>
+          <div className="incident-panel-head"><div><h2>Investigation timeline</h2></div><span>{timeline.length} events</span></div>
+          <ol className="incident-timeline">{timeline.map((item) => <li key={item.event_id} className={`timeline-${item.type}`}><span className="incident-timeline-dot" /><div><div className="incident-timeline-meta"><b>{item.type.replaceAll('_', ' ')}</b><time>{item.timestamp?.replace('T', ' ').replace('Z', ' UTC')}</time></div><p>{item.summary}</p>{item.ref_id && <Link to={['alert', 'technique', 'compromise'].includes(item.type) ? `/incidents/alerts/${encodeURIComponent(item.ref_id)}` : `/forecasts/${encodeURIComponent(item.ref_id)}`}>Open evidence <Icon name="chevron" size={12} /></Link>}{item.actor && <small>{item.actor} · {item.role}</small>}</div></li>)}</ol>
         </section>
         <div className="incident-detail-stack">
-          <section className="incident-panel incident-evidence-panel"><div className="incident-panel-head"><div><p className="incident-eyebrow">DETECTION RECORDS</p><h2>Evidence <span>{incident.evidence.length}</span></h2></div></div><div className="incident-evidence-list">{incident.evidence.map((item) => <Link key={item.event_id} to={`/alerts/${encodeURIComponent(item.event_id)}`}><span className={`incident-evidence-marker tone-${severityTone(item.severity)}`} /><span><b>{item.technique_name || item.technique_id}</b><small>{item.host} · {item.event_id}</small></span><span>{item.severity}</span><Icon name="chevron" size={15} /></Link>)}</div></section>
-          <section className="incident-panel incident-forecast-panel"><div className="incident-panel-head"><div><p className="incident-eyebrow">PRECOG · MODEL ESTIMATE</p><h2>Forecast & response</h2></div></div>{incident.forecast_outcome ? <div className="incident-outcome"><b>{incident.forecast_outcome.label?.toUpperCase()}</b><span>{incident.forecast_outcome.blocked ? 'Scripted move was blocked by a confirmed simulated action.' : 'Observed next move compared with the ranked estimate.'}</span></div> : <p className="incident-quiet-copy">{incident.forecasts.length ? 'An estimate was generated; its outcome is pending.' : 'No forecast was produced for this incident.'}</p>}{incident.forecasts.map((forecast) => <div className="incident-forecast-row" key={forecast.forecast_id}><span>{forecast.forecast_id} · {forecast.status}</span><div>{forecast.targets.map((target) => <b key={target.host_id}>{target.rank}. {target.host_id} <small>{Math.round(target.confidence * 100)}%</small></b>)}</div></div>)}{incident.actions.map((action) => <div className="incident-action-row" key={action.action_id}><span>SIMULATED CONTAINMENT</span><b>{action.target_host} · {action.status.replace('_', ' ')}</b><small>{action.result || 'No execution result recorded.'}</small></div>)}<p className="incident-sim-note">Forecasts are estimates from a scripted generator over six demo hosts, not a guarantee of real-world protection.</p></section>
+          <section className="incident-panel incident-evidence-panel"><div className="incident-panel-head"><div><h2>Evidence <span>{incident.evidence.length}</span></h2></div></div><div className="incident-evidence-list">{incident.evidence.map((item) => <Link key={item.event_id} to={`/incidents/alerts/${encodeURIComponent(item.event_id)}`}><span className={`incident-evidence-marker tone-${severityTone(item.severity)}`} /><span><b>{item.technique_name || item.technique_id}</b><small>{item.host} · {item.event_id}</small></span><span>{item.severity}</span><Icon name="chevron" size={15} /></Link>)}</div></section>
+          <section className="incident-panel incident-forecast-panel"><div className="incident-panel-head"><div><h2>Forecast & response</h2></div></div>{incident.forecast_outcome ? <div className="incident-outcome"><b>{sentence(incident.forecast_outcome.label)}</b><span>{incident.forecast_outcome.blocked ? 'Scripted move was blocked by a confirmed simulated action.' : 'Observed next move compared with the ranked estimate.'}</span></div> : <p className="incident-quiet-copy">{incident.forecasts.length ? 'An estimate was generated; its outcome is pending.' : 'No forecast was produced for this incident.'}</p>}{incident.forecasts.map((forecast) => <div className="incident-forecast-row" key={forecast.forecast_id}><span>{forecast.forecast_id} · {forecast.status}</span><div>{forecast.targets.map((target) => <b key={target.host_id}>{target.rank}. {target.host_id} <small>{Math.round(target.confidence * 100)}%</small></b>)}</div></div>)}{incident.actions.map((action) => <div className="incident-action-row" key={action.action_id}><span>Simulated containment</span><b>{action.target_host} · {action.status.replace('_', ' ')}</b><small>{action.result || 'No execution result recorded.'}</small></div>)}<p className="incident-sim-note">Forecasts are estimates from a scripted generator over six demo hosts, not a guarantee of real-world protection.</p></section>
         </div>
-        <section className="incident-panel incident-notes-panel"><div className="incident-panel-head"><div><p className="incident-eyebrow">ANALYST WORKSPACE</p><h2>Case notes <span>{incident.notes.length}</span></h2></div><span>Audit logged</span></div><div className="incident-notes-list">{incident.notes.map((item) => <article key={item.note_id}><p>{item.body}</p><footer>{item.author} · {item.role} <time>{item.created_at?.replace('T', ' ').replace('Z', ' UTC')}</time></footer></article>)}{!incident.notes.length && <p className="incident-quiet-copy">No analyst notes yet. Record a concise observation for the next reviewer.</p>}</div>{canAnnotate && <form className="incident-note-form" onSubmit={addNote}><label htmlFor="incident-note">Add a plain-text note</label><textarea id="incident-note" maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="What should the next analyst know?"/><div><small>{note.length} / 2000 characters · Text only</small><button className="incident-button incident-button-primary" type="submit" disabled={busy || !note.trim()}>Add note</button></div></form>}</section>
+        <section className="incident-panel incident-notes-panel"><div className="incident-panel-head"><div><h2>Case notes <span>{incident.notes.length}</span></h2></div><span>Audit logged</span></div><div className="incident-notes-list">{incident.notes.map((item) => <article key={item.note_id}><p>{item.body}</p><footer>{item.author} · {item.role} <time>{item.created_at?.replace('T', ' ').replace('Z', ' UTC')}</time></footer></article>)}{!incident.notes.length && <p className="incident-quiet-copy">No analyst notes yet. Record a concise observation for the next reviewer.</p>}</div>{canAnnotate && <form className="incident-note-form" onSubmit={addNote}><label htmlFor="incident-note">Add a plain-text note</label><textarea id="incident-note" maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="What should the next analyst know?"/><div><small>{note.length} / 2000 characters · Text only</small><button className="incident-button incident-button-primary" type="submit" disabled={busy || !note.trim()}>Add note</button></div></form>}</section>
       </div>
-      <p className="incident-disclaimer">SIMULATION · All activity, forecasts and containment actions on this screen come from scripted replay data. Containment changes only in-memory demo state.</p>
+      <p className="incident-disclaimer">All activity, forecasts and containment actions on this screen come from scripted replay data. Containment changes only in-memory demo state.</p>
     </>
   )
 }
 
-export default function IncidentsApp() {
-  return <Frame><Routes><Route index element={<IncidentList />} /><Route path=":incidentId" element={<IncidentDetail />} /><Route path="*" element={<IncidentList />} /></Routes></Frame>
+export default function IncidentsPage() {
+  return <Frame><IncidentList /></Frame>
+}
+
+export function IncidentPage() {
+  return <Frame><IncidentDetail /></Frame>
 }

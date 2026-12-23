@@ -16,7 +16,7 @@ export default function SystemPage() {
   const versions = data?.versions || {}
 
   return <PageFrame>
-    <PageHeader eyebrow="PLATFORM / RUNTIME INSPECTION" title="System health" description="Loaded modules, registration hooks, application versions, and the active simulation data mode." actions={<Button className="ops-button-secondary" type="button" onClick={refresh}>Refresh status</Button>} />
+    <PageHeader description="What the backend loaded, which versions run, and where the data comes from." actions={<Button className="ops-button-secondary" type="button" onClick={refresh}>Refresh</Button>} />
     <ResourceNotice loading={loading} error={error} data={data} onRetry={refresh} />
     {data && <>
       <div className="ops-stat-grid">

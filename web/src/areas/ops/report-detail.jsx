@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { api } from '../../shared/api.js'
 import { Button, EmptyMessage, PageFrame, PageHeader, ResourceNotice, Severity, SourceBadge, formatTime, useResource } from './shared.jsx'
 import './incidents-reports.css'
@@ -37,10 +37,10 @@ export default function ReportDetailPage() {
   }
 
   return <PageFrame className="report-detail-page">
-    <PageHeader eyebrow="REVIEW / PRINTABLE REPORT" title={title} description={report ? `Session ${report.session_id} · replay-only evidence from ${formatTime(report.started_at)}` : 'A printable record of one replay session.'} actions={<><Link to="/reports" className="ops-button ops-button-secondary report-no-print">Back to reports</Link><Button className="ops-button-secondary report-no-print" type="button" onClick={exportCsv} disabled={!report}>Export timeline CSV</Button><Button className="ops-button-secondary report-no-print" type="button" onClick={exportJson} disabled={!report}>Export JSON</Button><Button className="report-print-button report-no-print" type="button" onClick={() => window.print()} disabled={!report}>Print report</Button></>} />
+    <PageHeader back="/reports" backLabel="Reports" title={title} description={report ? `Started ${formatTime(report.started_at)}` : 'One replay session.'} actions={<><Button className="ops-button-secondary report-no-print" type="button" onClick={exportCsv} disabled={!report}>Export timeline CSV</Button><Button className="ops-button-secondary report-no-print" type="button" onClick={exportJson} disabled={!report}>Export JSON</Button><Button className="report-print-button report-no-print" type="button" onClick={() => window.print()} disabled={!report}>Print report</Button></>} />
     <ResourceNotice loading={loading} error={error} data={report} onRetry={refresh} />
     {report && <article className="report-print-root">
-      <header className="report-document-header"><div><p className="ops-eyebrow">PRECOG SOC · SIMULATION REPORT</p><h2>{title}</h2><p className="ops-mono">{report.session_id}</p></div><div><span className="incident-simulation-tag">SIMULATED REPLAY</span><small>{report.ended_at ? `Completed ${formatTime(report.ended_at)}` : 'Session is still in progress'}</small></div></header>
+      <header className="report-document-header"><div><p className="ops-eyebrow">Precog SOC, simulation report</p><h2>{title}</h2><p className="ops-mono">{report.session_id}</p></div><div><span className="incident-simulation-tag">Simulated replay</span><small>{report.ended_at ? `Completed ${formatTime(report.ended_at)}` : 'Session is still in progress'}</small></div></header>
       <section className="report-summary-grid" aria-label="Session summary">
         <div className="ops-stat"><span>Session severity</span><strong><Severity value={report.severity} /></strong></div>
         <div className="ops-stat"><span>Alerts recorded</span><strong>{report.alert_count}</strong></div>

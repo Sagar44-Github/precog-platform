@@ -1,7 +1,7 @@
 // Release check (Part 2 step D): start a throwaway DATA_MODE=live backend that serves the committed Flask bundle
 // (lead-core/backend/web_dist), confirm /app/ and /api/x/health answer 200, that the served page is this bundle (same
 // entry script as web_dist/index.html, and it carries this release's strings), and capture the 3D console and the
-// classic console in light and dark themes with a non-blank canvas and no console errors.
+// replay in light and dark themes with a non-blank canvas and no console errors.
 //
 //   node scripts/release-check.mjs           (writes web/e2e-artifacts/release/)
 import { chromium } from './browser.mjs'
@@ -71,11 +71,11 @@ async function main() {
       const pixels = await canvasPixels(page)
       check(`${theme}: the 3D canvas is not blank`, pixels.colours >= 12, `${pixels.colours} distinct colours`)
       await page.screenshot({ path: join(out, `console-${theme}.png`) })
-      await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
+      await page.goto(`${base}/app/scenarios/replay`, { waitUntil: 'domcontentloaded' })
       await page.locator('.c-app').waitFor({ timeout: 15000 })
       await page.waitForTimeout(1500)
-      check(`${theme}: the classic console opens`, await page.locator('.c-app').isVisible())
-      await page.screenshot({ path: join(out, `console-classic-${theme}.png`) })
+      check(`${theme}: the replay opens`, await page.locator('.c-app').isVisible())
+      await page.screenshot({ path: join(out, `replay-${theme}.png`) })
       await context.close()
     }
     check('no console errors in either theme', errors.length === 0, errors.slice(0, 3).join(' | '))

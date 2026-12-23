@@ -97,7 +97,7 @@ test('an idle workspace shows a compact path to available replays without a Gold
   const idle = { ...state, replay: { state: 'idle', scenario_id: null, speed: 1, position: 0 }, forecast: null }
   const out = html(<ForecastPanel state={idle} resolved={null} />)
   assert.match(out, /Workspace ready/)
-  assert.match(out, /Open Replay Studio/)
+  assert.match(out, /Open the replay/)
   assert.doesNotMatch(out, /Start Golden Path/)
 })
 
@@ -112,7 +112,7 @@ test('the node panel shows the host, its state, its recent alerts and Contain wh
 })
 
 test('the alerts panel lists alerts or says there are none', () => {
-  assert.match(html(<AlertsPanel state={state} />), /href="\/alerts\/evt-000001"/)
+  assert.match(html(<AlertsPanel state={state} />), /href="\/incidents\/alerts\/evt-000001"/)
   assert.match(html(<AlertsPanel state={state} />), /Workstation A sent a packet/)
   assert.match(html(<AlertsPanel state={{ ...state, alerts: [] }} />), /No alerts yet/)
 })
@@ -129,7 +129,7 @@ test('the timeline strip has a mark per alert and a forecast marker', () => {
 test('the scene summary is text for screen readers', () => {
   const output = html(<SceneSummary state={state} />)
   assert.match(output, /2 hosts\. 1 compromised: Workstation A\. 1 forecast: Web Server B 74 %\./)
-  assert.match(output, /Browse hosts as a list/)
+  assert.match(output, /Hosts as a list/)
 })
 
 test('charts show an empty state instead of an empty frame', () => {

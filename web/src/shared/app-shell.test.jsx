@@ -18,19 +18,11 @@ test('the desktop shell provides workspace navigation and a permanent simulation
   const html = render(<AppShell><div>console content</div></AppShell>)
   assert.match(html, /Workspace navigation/)
   assert.match(html, /Live console/)
-  assert.match(html, /Replay console/)
-  assert.doesNotMatch(html, /What-if lab/)
-  assert.match(html, /Monitoring &amp; Operations/)
-  assert.match(html, /aria-haspopup="menu"/)
-  assert.match(html, /Hosts &amp; assets/)
-  assert.match(html, /Datasets/)
+  for (const label of ['Scenarios', 'Incidents', 'Hosts', 'Forecast model', 'Reports', 'Audit log', 'Phone app', 'Crypto Lab', 'Stego Lab', 'Settings', 'Help']) assert.match(html, new RegExp(`<span>${label}</span>`), label)
+  assert.doesNotMatch(html, /Network twin|Replay studio|Dataset upload|Run history/)
   assert.match(html, /Active dataset workspace/)
-  assert.doesNotMatch(html, /href="\/alerts"/)
-  assert.match(html, /Settings/)
   assert.match(html, /Primary mobile navigation/)
   assert.match(html, /Open navigation/)
-  assert.match(html, /Primary mobile navigation/)
-  assert.doesNotMatch(html, /Mobile SOC/)
   assert.match(html, /title="Return to landing page"/)
   assert.match(html, /<a class="app-brand"[^>]*href="\/"/)
   assert.match(html, /project-logo-dark\.svg/)
@@ -39,9 +31,9 @@ test('the desktop shell provides workspace navigation and a permanent simulation
   assert.ok(html.indexOf('Skip to main content') < html.indexOf('app-brand'))
 })
 
-test('the command palette exposes replay, navigation, and theme actions', () => {
+test('the command palette lists every page and tab, starting a scenario, and the theme', () => {
   const html = render(<CommandPalette open onClose={() => {}} permissions={{ can_run_replay: true }} />)
-  for (const label of ['Open live console', 'Open replay console', 'Open alert explorer', 'Open session reports', 'Open dataset workspaces', 'Compare datasets', 'Choose and start a replay', 'Switch to light theme']) {
+  for (const label of ['Live console', 'Crypto Lab', 'Scenarios: Replay', 'Incidents: Alerts', 'Incidents: Responses', 'Forecast model: Data', 'Reports: Runs', 'Settings: System health', 'Start a scenario', 'Switch to light theme']) {
     assert.match(html, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   }
   assert.doesNotMatch(html, /mobile SOC|phone PWA/i)

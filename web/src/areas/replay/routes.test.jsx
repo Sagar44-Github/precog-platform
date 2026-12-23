@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom/server.js'
 import { Route, Routes } from 'react-router-dom'
-import ReplayStudioApp from './index.jsx'
+import { RunComparePage, RunDetailPage, RunListPage, ScenarioBuilderPage, ScenarioLibraryPage } from './index.jsx'
 import AppShell from '../../shared/AppShell.jsx'
 import { AuthProvider } from '../../shared/AuthContext.jsx'
 import { ThemeProvider } from '../../shared/theme-context.jsx'
@@ -11,30 +11,33 @@ import { ThemeProvider } from '../../shared/theme-context.jsx'
 function render(location) {
   return renderToStaticMarkup(
     <StaticRouter location={location}>
-      <AuthProvider><ThemeProvider><Routes><Route path="*" element={<AppShell><ReplayStudioApp /></AppShell>} /></Routes></ThemeProvider></AuthProvider>
+      <AuthProvider><ThemeProvider><AppShell><Routes>
+        <Route path="/scenarios" element={<ScenarioLibraryPage />} />
+        <Route path="/scenarios/new" element={<ScenarioBuilderPage />} />
+        <Route path="/scenarios/:scenarioId/edit" element={<ScenarioBuilderPage />} />
+        <Route path="/reports/runs" element={<RunListPage />} />
+        <Route path="/reports/runs/compare" element={<RunComparePage />} />
+        <Route path="/reports/runs/:runId" element={<RunDetailPage />} />
+      </Routes></AppShell></ThemeProvider></AuthProvider>
     </StaticRouter>,
   )
 }
 
-test('studio and scenario library deep links render the app shell and simulation disclosure', () => {
-  const studio = render('/replay')
-  assert.match(studio, /Replay studio/)
-  assert.match(studio, /Scenario library/)
-  assert.match(studio, /SIMULATION/)
+test('the scenario library renders in the shell with the simulation label', () => {
   const library = render('/scenarios')
   assert.match(library, /Scenarios/)
-  assert.match(library, /Build scenario/)
+  assert.match(library, /SIMULATION/)
+  assert.match(library, /href="\/scenarios\/new"/)
+  assert.match(library, /href="\/scenarios\/replay"/)
 })
 
-test('scenario builder and edit deep links resolve to the builder workbench', () => {
-  assert.match(render('/scenarios/new'), /Scenario builder/)
+test('new and edit addresses open the builder', () => {
+  assert.match(render('/scenarios/new'), /Build a scenario/)
   assert.match(render('/scenarios/user-demo/edit'), /Edit scenario/)
 })
 
-test('run history, report and query based comparison deep links resolve', () => {
-  assert.match(render('/runs'), /Run history/)
-  assert.match(render('/runs/RUN-000001'), /RUN-000001/)
-  const comparison = render('/runs/compare?a=RUN-000001&b=RUN-000002')
-  assert.match(comparison, /Run comparison/)
-  assert.match(comparison, /Wall-clock fields are excluded/)
+test('run list, run report and comparison addresses resolve', () => {
+  assert.match(render('/reports/runs'), /aria-current="page"[^>]*>Runs</)
+  assert.match(render('/reports/runs/RUN-000001'), /RUN-000001/)
+  assert.match(render('/reports/runs/compare?a=RUN-000001&b=RUN-000002'), /Two runs side by side/)
 })

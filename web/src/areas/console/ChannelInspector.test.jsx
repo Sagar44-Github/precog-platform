@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DiffHeatmap, FORENSIC_NOTE, HandshakePanel, HoneytokenResult, NOT_RECORDED, PacketInspector, packetPath, routeBadge, shown } from './ChannelInspector.jsx'
-import { findPacketLink } from '../../shared/network3d/Scene3D.jsx'
 import { ChannelFeed } from './panels.jsx'
 
 const opened = { event_id: 'ch-000001', ts: '2026-12-01T09:30:00Z', session_id: 'ses-1', host: 'server-b', direction: 'attacker_to_target', route: 'real', seq: 0, kind: 'opened', text: 'Channel opened', ciphertext_len: 0, entropy: null, file: null }
@@ -28,15 +27,6 @@ test('the handshake panel shows tap-provided cipher suite and fingerprint', () =
 test('route badge is REAL or DECOY with words, not colour alone', () => {
   assert.deepEqual(routeBadge('decoy'), { label: 'DECOY', className: 'c-route-decoy' })
   assert.deepEqual(routeBadge('REAL'), { label: 'REAL', className: 'c-route-real' })
-})
-
-test('packets travel to the decoy mirror once the route is decoy', () => {
-  assert.equal(packetPath({ ...command, route: 'decoy' }).to, 'decoy:server-b')
-  assert.equal(packetPath(command).to, 'server-b')
-  const links = [{ source: { id: 'host-a' }, target: { id: 'server-b' }, encrypted: true }, { source: 'host-a', target: 'decoy:server-b', decoyRoute: true }]
-  assert.equal(findPacketLink(links, { to: 'decoy:server-b' }), links[1])
-  assert.equal(findPacketLink(links, { to: 'server-b' }), links[0])
-  assert.equal(findPacketLink(links, { to: 'nowhere' }), null)
 })
 
 test('the channel feed offers the handshake and packet inspection', () => {

@@ -1,53 +1,84 @@
+// Help: the guided tours, how one attack goes from start to report, the shortcuts and the words used in the app.
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Button, PageFrame, PageHeader } from './shared.jsx'
+import { Link } from 'react-router-dom'
+import { readProgress, tourRegistry } from '../../shared/tour/engine.js'
+import { TOURS } from '../../shared/tour/tours.js'
+import { PageFrame, PageHeader } from './shared.jsx'
 import './help-about.css'
 
+const STEPS = [
+  ['Play a scenario', '/scenarios/replay', 'Choose golden-path-shadow and press Start. The attacker takes the first computer.'],
+  ['Read the alerts', '/incidents/alerts', 'The detector marks the suspicious traffic, with a severity and a technique.'],
+  ['Look at the forecast', '/forecasts', 'Precog ranks the computers the attacker is likely to try next.'],
+  ['Respond', '/scenarios/replay', 'Shadow the likely target, then confirm. The attacker now talks to a decoy.'],
+  ['See the result', '/scenarios/replay', 'The replay goes on and shows whether the forecast was right.'],
+  ['Read the report', '/reports', 'The finished session: timeline, forecasts and responses.'],
+]
+
 const shortcuts = [
-  ['Ctrl / Cmd + K', 'Open the command palette'],
-  ['Escape', 'Close the command palette or guided tour'],
-  ['Tab / Shift + Tab', 'Move through controls in page order'],
-  ['Enter / Space', 'Activate focused controls and map markers'],
+  ['Ctrl K', 'Search and open any page'],
+  ['Escape', 'Close the search, a dialog or a tour'],
+  ['Tab', 'Next control (Shift Tab: previous)'],
+  ['Enter or Space', 'Use the selected control'],
 ]
 
 const consoleKeys = [
-  ['1 – 9', 'Attacker action on the selected host (initial access, scan, brute-force, exploit, lateral move, exfiltrate, persist, encrypted C2, hide in image)'],
-  ['Shift + C S X Z R P D I', 'Defender action: contain, shadow, cut channel, isolate zone, rotate keys, patch, deploy decoy, inspect'],
-  ['Space', 'Advance the session one tick'],
-  ['O V G T K', 'Camera: orbit, fly (WASD), follow the attacker, tactical top-down, cinematic tour'],
-  ['F / Escape', 'Focus the selected host / clear the selection'],
-  ['L / P / ?', 'Lite 2D map / PNG screenshot / shortcut sheet'],
-  ['Right-click a host', 'Open the action ring at the host'],
+  ['1 to 9', 'Attack the selected host: break in, scan, guess passwords, exploit, move, steal data, stay, encrypted channel, hide in a picture'],
+  ['Shift and a letter', 'Defend: C contain, S shadow, X cut channel, Z isolate zone, R new keys, P patch, D decoy, I inspect'],
+  ['Space', 'Next tick'],
+  ['O V G T K', 'Camera: orbit, fly, follow the attacker, top-down, tour'],
+  ['F', 'Go to the selected host'],
+  ['L, P, ?', '2D map, screenshot, all shortcuts'],
+  ['Right-click a host', 'Its actions'],
 ]
 
 const glossary = [
-  ['Attack path', 'The ordered hosts the scripted replay compromised.'],
-  ['Forecast', 'A ranked prediction of reachable hosts for the current simulated attack.'],
-  ['Precision@1 / @3', 'Session-level forecast hit rates. They do not measure general model accuracy.'],
-  ['Simulated weakness', 'Invented DEMO data used to rank hosts; no vulnerability scan is run.'],
-  ['Time travel', 'Read-only snapshots of previous world versions. It never rewinds the live replay.'],
-  ['Containment', 'A simulated state change that takes effect only after proposal and confirmation.'],
-  ['Cyber range', 'The live console session: a seeded network (6 to 150 hosts) where you play attacker, defender or both, turn by turn.'],
-  ['Crypto lab', 'Runs the real X25519, HKDF-SHA256 and AES-256-GCM code and shows each AES round; every trace is checked against the cryptography library.'],
-  ['Stego lab', 'Hides a message in the lowest bit of an image (LSB-1) and measures how visible it is: PSNR, SSIM and the chi-square test DETECT uses.'],
+  ['Attack path', 'The computers the attacker took, in order.'],
+  ['Forecast', 'A ranked guess of the next computer the attacker will try, with a confidence for each.'],
+  ['Shadow', 'Sends the attacker\u2019s traffic to a decoy copy. The attacker keeps the same session and notices nothing.'],
+  ['Cut', 'Closes the attacker\u2019s channel and contains the computer.'],
+  ['Contain', 'Takes a computer off the simulated network. It happens only after you confirm.'],
+  ['Right first time', 'How often the attacker went to the forecast\u2019s first choice (also called precision at 1).'],
+  ['Weak point', 'Invented for the demo and used to rank computers. Nothing is scanned.'],
+  ['Crypto Lab', 'The real encryption code of the project, shown step by step and checked against a standard library.'],
+  ['Stego Lab', 'Hides a message in a picture or a sound, tries to detect it, and tests what destroys it.'],
 ]
 
 export default function HelpPage() {
-  const navigate = useNavigate()
-  const [tourDone, setTourDone] = useState(false)
-  useEffect(() => { try { setTourDone(localStorage.getItem('precog-guided-tour-completed') === '1') } catch {} }, [])
-
-  return <PageFrame className="help-about-page">
-    <PageHeader eyebrow="REFERENCE / OPERATOR GUIDE" title="Help & walkthrough" description="A short route through the simulated response loop, page guides, keyboard shortcuts, and SOC terminology." actions={<Button type="button" onClick={() => navigate('/twin?tour=golden-path&step=0')}>{tourDone ? 'Restart guided tour' : 'Start guided tour'}</Button>} />
-    <div className="help-simulation-note"><b>Simulation only.</b> The guided tour uses scripted events. It does not generate real traffic or contain a real host.</div>
-    <section className="ops-card help-quickstart"><div className="ops-card-header"><div><h3>Golden Path quickstart</h3><p>Follow the same detect → forecast → propose → confirm → re-evaluate sequence as the demo rehearsal.</p></div><span className="help-card-tag">6 STEPS</span></div>
-      <ol className="help-steps"><li><b>Start a replay.</b><span>Open Replay Studio or use the guided tour to start the deterministic Golden Path.</span></li><li><b>Review detection.</b><span>Open Alerts to see scripted packets labelled by the detector.</span></li><li><b>Inspect the prediction.</b><span>Open Forecasts and check the candidate list and explanation.</span></li><li><b>Propose a response.</b><span>In Containment, review the exact host list before confirming.</span></li><li><b>Re-evaluate.</b><span>Replay resumes, resolves the forecast, and reports the resulting path.</span></li><li><b>Review the record.</b><span>Use Replay Studio, Incidents, and Reports to inspect the finished session.</span></li></ol>
-    </section>
-    <div className="help-reference-grid">
-      <section className="ops-card help-reference-card"><div className="ops-card-header"><div><h3>Keyboard shortcuts</h3><p>Navigation and dialog controls</p></div></div><dl className="help-shortcuts">{shortcuts.map(([key, description]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{description}</dd></div>)}</dl></section>
-      <section className="ops-card help-reference-card"><div className="ops-card-header"><div><h3>Live console keys</h3><p>Active while the 3D console has focus, not while typing</p></div></div><dl className="help-shortcuts">{consoleKeys.map(([key, description]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{description}</dd></div>)}</dl></section>
-      <section className="ops-card help-reference-card"><div className="ops-card-header"><div><h3>Operator links</h3><p>Open a workspace directly</p></div></div><nav className="help-links" aria-label="Operator workspace links"><button type="button" onClick={() => navigate('/console')}>Live console</button><button type="button" onClick={() => navigate('/twin')}>Network twin</button><button type="button" onClick={() => navigate('/replay')}>Replay Studio</button><button type="button" onClick={() => navigate('/incidents')}>Incidents</button><button type="button" onClick={() => navigate('/containment')}>Response governance</button><button type="button" onClick={() => navigate('/mobile')}>Phone app</button></nav></section>
-    </div>
-    <section className="ops-card help-glossary"><div className="ops-card-header"><div><h3>Glossary</h3><p>Terms used throughout the simulated SOC</p></div></div><dl>{glossary.map(([term, definition]) => <div key={term}><dt>{term}</dt><dd>{definition}</dd></div>)}</dl></section>
-  </PageFrame>
+  const [done, setDone] = useState(() => readProgress().done)
+  useEffect(() => tourRegistry.subscribe(() => setDone(readProgress().done)), [])
+  return (
+    <PageFrame className="help-page">
+      <PageHeader description="Everything here is a simulation: no real traffic is captured and no real computer is touched." />
+      <section className="ops-card help-card">
+        <h3>Guided tours</h3>
+        <ul className="help-tours">
+          {TOURS.map((tour) => (
+            <li key={tour.id}>
+              <span><b>{tour.title}</b>{done.includes(tour.id) && <em>Finished</em>}<small>{tour.summary}</small></span>
+              <button type="button" className="ops-button ops-button-secondary" aria-label={`Start the ${tour.title} tour`} onClick={() => tourRegistry.start(tour.id)}>Start</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="ops-card help-card">
+        <h3>One attack, from start to report</h3>
+        <ol className="help-steps">{STEPS.map(([title, to, text]) => <li key={title}><Link to={to}>{title}</Link><span>{text}</span></li>)}</ol>
+      </section>
+      <div className="help-columns">
+        <section className="ops-card help-card">
+          <h3>Keys in the live console</h3>
+          <dl className="help-keys">{consoleKeys.map(([key, text]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{text}</dd></div>)}</dl>
+        </section>
+        <section className="ops-card help-card">
+          <h3>Keys everywhere</h3>
+          <dl className="help-keys">{shortcuts.map(([key, text]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{text}</dd></div>)}</dl>
+        </section>
+      </div>
+      <section className="ops-card help-card">
+        <h3>Words used here</h3>
+        <dl className="help-words">{glossary.map(([word, text]) => <div key={word}><dt>{word}</dt><dd>{text}</dd></div>)}</dl>
+      </section>
+    </PageFrame>
+  )
 }

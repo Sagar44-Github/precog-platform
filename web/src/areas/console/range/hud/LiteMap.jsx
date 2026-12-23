@@ -9,7 +9,8 @@ import { iconPath } from './hostIcons.jsx'
 
 const Icon = ({ type, size }) => <path className="lite-icon" d={iconPath(type)} transform={`scale(${size / 24}) translate(-12 -12)`} />
 
-export default function LiteMap({ network, session, selection, onSelect, arrangement = null }) {
+/** `route` draws a way from host to host, `cut` ("a>b") marks one step of it as removed. */
+export default function LiteMap({ network, session, selection, onSelect, arrangement = null, route = [], cut = '' }) {
   const layout = useMemo(() => (network ? applyArrangement(computeLayout(network), arrangement) : null), [network, arrangement])
   const routes = useMemo(() => (layout ? routeLinks(network.links || [], layout) : {}), [network, layout])
   if (!layout) return <div className="rng-lite"><p className="rng-empty">No network yet.</p></div>
@@ -58,6 +59,24 @@ export default function LiteMap({ network, session, selection, onSelect, arrange
             <Icon type={n.type} size={n.type === 'switch' ? 0.95 : 1.5} />
           </g>
         ))}
+        {route.slice(1).map((id, i) => {
+          if (!pos(route[i]) || !pos(id)) return null
+          const [a, b] = [spot(route[i]), spot(id)]
+          const [dx, dz] = [b.x - a.x, b.z - a.z]
+          const length = Math.hypot(dx, dz) || 1
+          // An arc, so a step does not run through the hosts that stand between its two ends.
+          const bend = (dx < 0 ? -1 : 1) * Math.min(3, length * 0.24)
+          const [cx, cz] = [a.x + dx / 2 + (dz / length) * bend, a.z + dz / 2 - (dx / length) * bend]
+          const edge = (n, room) => { const far = Math.hypot(cx - n.x, cz - n.z) || 1; return [n.x + ((cx - n.x) / far) * n.size * room, n.z + ((cz - n.z) / far) * n.size * room] }
+          const [[sx, sz], [ex, ez]] = [edge(a, 0.66), edge(b, 0.76)]
+          const gone = cut === `${route[i]}>${id}`
+          return (
+            <g key={`${route[i]}>${id}`} className={`lite-route ${gone ? 'is-cut' : ''}`}>
+              <path d={`M${sx} ${sz}Q${cx} ${cz} ${ex} ${ez}`} />
+              {gone ? <path d="M-0.5 -0.5L0.5 0.5M0.5 -0.5L-0.5 0.5" transform={`translate(${(sx + 2 * cx + ex) / 4} ${(sz + 2 * cz + ez) / 4})`} /> : <path className="tip" d="M0 0L-0.9 -0.42L-0.9 0.42Z" transform={`translate(${ex} ${ez}) rotate(${(Math.atan2(ez - cz, ex - cx) * 180) / Math.PI})`} />}
+            </g>
+          )
+        })}
         {network.hosts.map((h) => {
           if (!pos(h.id)) return null
           const st = session?.hosts?.[h.id]?.state || 'normal'
@@ -67,7 +86,7 @@ export default function LiteMap({ network, session, selection, onSelect, arrange
           const r = size / 2
           const badge = `translate(${r * 0.86} ${-r * 0.86}) scale(${size > 1 ? 1 : 0.55})`
           return (
-            <g key={h.id} data-host={h.id} className={`lite-host state-${st} ${selected ? 'is-selected' : ''} ${h.decoy ? 'is-decoy' : ''} ${h.crown_jewel ? 'is-crown' : ''}`} transform={`translate(${x} ${z})`} onClick={(e) => { e.stopPropagation(); onSelect({ kind: 'host', id: h.id }) }} role="button" aria-label={`${h.name}: ${st}`}>
+            <g key={h.id} data-host={h.id} className={`lite-host state-${st} ${selected ? 'is-selected' : ''} ${h.decoy ? 'is-decoy' : ''} ${h.crown_jewel ? 'is-crown' : ''}`} transform={`translate(${x} ${z})`} onClick={(e) => { e.stopPropagation(); onSelect({ kind: 'host', id: h.id }) }} role="button" aria-label={`${f ? `${Math.round(f.confidence * 100)}% ` : ''}${h.name}: ${st}${f ? ', forecast' : ''}`}>
               {st === 'shadowed' ? <rect className="ring" x={-r - 0.22} y={-r - 0.22} width={size + 0.44} height={size + 0.44} rx={r * 0.4} /> : null}
               <rect className="tile" x={-r} y={-r} width={size} height={size} rx={r * 0.28} />
               <Icon type={h.type} size={size * 0.68} />

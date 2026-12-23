@@ -1,6 +1,8 @@
 # Dataset uploads
 
-Dataset upload is an administrator-only, local simulation feature at `/app/datasets/upload`.
+Dataset upload is an administrator-only, local simulation feature. It has no page in the app any more (removed in the
+page cleanup, December 2026); use the API below. Uploaded packs appear in the **Dataset** list and under
+**Forecast model → Data**.
 It accepts a validated workspace ZIP or UTF-8 CSV, TSV, and JSON event rows. Raw files are
 staged under the ignored backend data directory and removed when the job ends. Converted
 packs are stored under `lead-core/backend/data/user_packs`; they are excluded from Git and

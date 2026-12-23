@@ -223,7 +223,16 @@ def test_replay_studio_routes_run_history_comparison_and_snapshot(studio_env, lo
     detail = logged_in.get("/api/x/runs/%s" % run_id)
     assert detail.status_code == 200 and detail.get_json()["summary"]["outcome"] == "completed"
     assert logged_in.get("/api/x/runs").get_json()[0]["run_id"] == run_id
-    second_start = logged_in.post("/api/x/replay/studio/start", json={"scenario_id": "quiet-scan", "speed": 8})
+    # A running replay stays, unless an administrator asks to end it; an analyst may not.
+    start = lambda client, **extra: client.post("/api/x/replay/studio/start", json={"scenario_id": "quiet-scan", "speed": 8, **extra}, headers={"X-Precog-Request": "1"})
+    assert start(logged_in).status_code == 200
+    assert start(logged_in).status_code == 409
+    assert start(logged_in, replace="yes").status_code == 400
+    analyst = logged_in.application.test_client()
+    assert analyst.post("/api/x/login", json={"username": "analyst", "password": "test-analyst-password"}).status_code == 200
+    assert start(analyst, replace=True).status_code == 403
+    second_start = start(logged_in, replace=True)
+    assert second_start.status_code == 200
     second_id = second_start.get_json()["active_run"]["run_id"]
     assert logged_in.post("/api/x/replay/resume", json={}).status_code == 200
     assert replay.wait_until_done(5)

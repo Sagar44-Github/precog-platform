@@ -12,11 +12,8 @@
     "preview": "vite preview --port 4173",
     "pretest": "npm run build-landing-data",
     "test": "node --test scripts/run-tests-paths.test.mjs && node scripts/run-tests.mjs",
-    "audit:browser": "node scripts/browser-audit.mjs",
-    "audit:datasets": "node scripts/d7-datasets-browser-audit.mjs",
-    "audit:upload": "node scripts/d8-upload-browser-audit.mjs",
-    "audit:scale": "node scripts/d6-scale-audit.mjs",
     "audit:landing": "node scripts/landing-browser-audit.mjs",
+    "e2e:pages": "node scripts/pages-e2e.mjs",
     "e2e:containment": "node scripts/containment-e2e.mjs",
     "e2e:demo": "node scripts/demo-e2e.mjs",
     "e2e:actions": "node scripts/actions-e2e.mjs",
@@ -25,15 +22,13 @@
     "release:check": "node scripts/release-check.mjs"
   },
   "dependencies": {
-    "3d-force-graph": "^1.80.1",
     "chart.js": "^4.5.1",
     "firebase": "^13.0.0",
     "katex": "0.19.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",
-    "three": "^0.186.1",
-    "three-spritetext": "^1.10.0"
+    "three": "^0.186.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

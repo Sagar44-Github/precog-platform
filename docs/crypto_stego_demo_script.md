@@ -14,14 +14,14 @@ cd web; npm run build; cd ..
 $env:DATA_MODE = 'live'; .venv\Scripts\python.exe lead-core\backend\run_app.py
 ```
 
-Open `http://127.0.0.1:5000/app/console-classic` (**Replay console** in the sidebar) and sign in as `admin`. A fresh
+Open `http://127.0.0.1:5000/app/scenarios/replay` (**Scenarios → Replay** in the sidebar) and sign in as `admin`. A fresh
 server makes the values below exact (session `ses-000001`, 13 audit entries at the end). On a reused server the
 session number and the entry count are higher; everything else is the same. If the welcome tour opens, press
 **Esc**. Close other tabs that poll the same server.
 
 On a projector, the **Live console** has a **Focus view**: press **Shift+F** (or the ⤢ button at the right of the
 view bar) to show only the 3D console, full screen, with a slim control bar that fades when you stop moving the
-mouse. **Esc**, **Shift+F** or **Exit focus view** bring the app back. The Replay console steps below do not use it.
+mouse. **Esc**, **Shift+F** or **Exit focus view** bring the app back. The replay steps below do not use it.
 
 ## The 5 minutes
 
@@ -29,10 +29,10 @@ mouse. **Esc**, **Shift+F** or **Exit focus view** bring the app back. The Repla
 | --- | --- | --- | --- |
 | 0:00 | 1. Start and handshake | Replay control: **Scenario** → `golden-path-shadow`, **Speed** → `2×`, **Start ▶**. In the right panel open **Channel feed**. | Feed head "Live · real host route" with a **REAL** badge. **Channel handshake**: cipher suite `X25519-HKDF-SHA256-AES-256-GCM`, key fingerprint = 16 hex characters (first 8 bytes of SHA-256 of the session key; it changes every run), session `ses-000001`. Feed items: Channel opened, then `whoami` and `ls /srv/app`, each with **REAL**. |
 | 0:40 | 2. A real packet | On the `whoami` item: **Inspect encrypted packet**. | **Wire frame** (REAL): Nonce `000000010000000000000001` (direction 1 ‖ sequence 1), AAD, ciphertext preview, GCM tag, length, the same key fingerprint as the handshake. **Tap-decrypted plaintext**: `{"text": "whoami", "type": "command"}`. The word `whoami` does not appear anywhere in the wire frame. Optional: **Tamper one bit** → "Rejected: …" (the GCM tag check fails). |
-| 1:20 | 3. Shadow | The replay stops at "Waiting for your decision". **Next likely targets**: Web Server B about 45 %, File Server about 39 %, Workstation B about 16 %. Click **Shadow Web Server B** → dialog → **Confirm shadow** (within the 60 s countdown). | Toast "Shadow redirection active". On the map Web Server B becomes a **wireframe cube** (shadowed). The feed adds "Shadowed to decoy"; its head turns to "Live · redirected to decoy" with **DECOY**. Session id still `ses-000001`, still one "Channel opened": the attacker never reconnects. |
+| 1:20 | 3. Shadow | The replay stops at "Waiting for your decision". **Next likely targets**: Web Server B about 45 %, File Server about 39 %, Workstation B about 16 %. Click **Shadow Web Server B** → dialog → **Confirm shadow** (within the 60 s countdown). | Toast "Shadow redirection active". On the map a see-through **decoy copy** appears next to Web Server B (shadowed). The feed adds "Shadowed to decoy"; its head turns to "Live · redirected to decoy" with **DECOY**. Session id still `ses-000001`, still one "Channel opened": the attacker never reconnects. |
 | 2:00 | 4. Three decoy commands | Watch the feed and the **Deception engagement** panel. | `cat db_config.env`, `download payroll.png`, `download org-chart.png`, `download telemetry.bin`, each with **◈ DECOY**. Timer "Attacker engaged for 00:0x", counting up every second, **LIVE**. "Commands after shadow" climbs to **4**, "Honeytokens taken" to **1 (payroll.png)**. |
 | 2:40 | 5. Stego exfil and honeytoken | On the `payroll.png` exfil item: **Honeytoken trace**. Then the rail: **Events**. | Honeytoken trace: the HMAC-signed token recovered from the exfiltrated PNG, "✓ valid", **Recovered session `ses-000001`**: the stolen file names the session it was served to. Events: a **T1027.003** alert (LSB steganography in `org-chart.png`, source `nids_detector`) and **T1048** (high-entropy `telemetry.bin`). Back to **Network**. |
-| 3:20 | 6. Cut | At the second decision: **Cut channel on Web Server B** → **Confirm cut**. | Toast "Channel cut and contained". Feed ends with "Channel cut". Web Server B becomes a **solid cube** (contained). The next attempt from Workstation A is reported as **blocked**. **Latest forecast outcome**: **Hit · Decoy** (the predicted move happened and landed on the decoy). Engagement panel: **CHANNEL CUT**, 4 commands, 1 honeytoken. |
+| 3:20 | 6. Cut | At the second decision: **Cut channel on Web Server B** → **Confirm cut**. | Toast "Channel cut and contained". Feed ends with "Channel cut". Web Server B stands inside a **closed shield** (contained). The next attempt from Workstation A is reported as **blocked**. **Latest forecast outcome**: **Hit · Decoy** (the predicted move happened and landed on the decoy). Engagement panel: **CHANNEL CUT**, 4 commands, 1 honeytoken. |
 | 4:00 | 7. Audit green, then red | Rail: **Metrics** → **Audit integrity** → **Verify**. Then **Security checks** → **Tamper a copy of the audit log**, then **Replay a used confirmation**. | "✓ Audit chain verified · 13 entries intact." Tamper: "✗ Temporary copy, line 6 edited: chain broken at entry 6 of 13." and "✓ Real audit log: intact (13 entries)." Replay: "✓ First use of token …: accepted (HTTP 200)", "✓ Same token again: HTTP 401 bad_signature: This confirmation was already used.", "No containment state changed." **Verify** again: still green, 13 entries. |
 | 4:40 | Close | Sidebar **Live console** → **Results** tab → **CSV**. | A CSV of every measured number, each row naming the code that produced it. "Every step was a scripted simulation; every number came from the real code." |
 

@@ -58,7 +58,6 @@ export function TopBar({ session, network, presets, busy, running, onRun, onStep
         <span className="sim-badge rng-sim" title="Every attack, defence and packet here is simulated. No real systems are scanned or touched.">SIMULATION</span>
       </div>
       <div className="c-replay rng-session-control" role="group" aria-label="Session control">
-        <span className="c-control-label">Session</span>
         <select className="c-select-scenario" aria-label="Network" title="Network to build" value={preset} onChange={(e) => setPreset(e.target.value)} disabled={readOnly || busy}>
           {presetList.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
         </select>
@@ -169,7 +168,7 @@ export function ViewRail({ camera, onCamera, quality, onQuality, labels = 'smart
                 </label>
               ) : null}
               <button type="button" className="rng-more-item" onClick={() => { close(); onMenu('guide') }} aria-label="Guided demo"><Glyph name="guide" /> Guided demo</button>
-              <Link to="/console-classic" className="rng-more-item c-action-link" onClick={close}><Glyph name="exit" /> Replay console</Link>
+              <Link to="/scenarios/replay" className="rng-more-item c-action-link" onClick={close}><Glyph name="exit" /> Replay console</Link>
             </>
           )}
         </MoreMenu>

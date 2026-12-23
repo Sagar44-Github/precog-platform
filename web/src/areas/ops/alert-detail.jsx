@@ -14,7 +14,7 @@ export default function AlertDetailPage() {
   const host = data?.assets.find((item) => item.host_id === alert?.host)
 
   return <PageFrame>
-    <PageHeader eyebrow="DETECTION / EVENT RECORD" title={alert?.event_id || 'Alert detail'} description="One detection event with its host, risk, technique context, and source." actions={<Link to="/alerts" className="ops-button ops-button-secondary">Back to alerts</Link>} />
+    <PageHeader back="/incidents/alerts" backLabel="Alerts" title={alert?.event_id || 'Alert'} description="One detection: its host, risk and technique." />
     <ResourceNotice loading={loading} error={error} data={data} onRetry={refresh} />
     {alert && <>
       <div className="ops-stat-grid">

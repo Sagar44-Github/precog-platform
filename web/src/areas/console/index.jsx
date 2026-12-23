@@ -1,27 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { api } from '../../shared/api.js'
 import { LoadingState, StaleBanner, ToastProvider, useToast } from '../../shared/components.jsx'
 import { useWorldState } from '../../shared/usePolling.js'
 import { AlertsPanel, ForecastPanel, LeftRail, NodeDetailPanel, ReportsPanel, SceneSummary, TimelineStrip, TopBar, useChannelFeed, useEngagementSession } from './panels.jsx'
-import Scene3D from './Scene3D.jsx'
-import { buildScene } from './sceneModel.js'
+import ReplayMap from './replay/ReplayMap.jsx'
+import StepsPanel from './replay/StepsPanel.jsx'
 import { matchReevaluation } from './logic.js'
 import { useAuth } from '../../shared/AuthContext.jsx'
 import './console.css'
 
-// The 3D console (owner: VIZ). App.jsx imports the default export.
+// Scenarios, Replay: runs a scripted attack against the active dataset, with the forecast and the signed responses.
 
 function Console({ state, stale }) {
   const { role, permissions } = useAuth() || {}
   const canOperate = permissions && typeof permissions.can_contain === 'boolean' ? permissions.can_contain : role !== 'viewer'
   const { show } = useToast()
-  const [view, setView] = useState('graph')
+  // The scenario library opens a scenario here, ready to step through.
+  const wanted = useLocation().state?.scenarioId || ''
+  const [view, setView] = useState(wanted ? 'steps' : 'graph')
   const [selected, setSelected] = useState(null)
   const [resolved, setResolved] = useState(null)
   const channelFeed = useChannelFeed(state)
   const engagement = useEngagementSession(state)
-  const model = useMemo(() => buildScene(state, [], { channelEvents: channelFeed?.events || [] }), [state && state.version, channelFeed?.events])
 
   // the newest forecast that has an outcome, for the outcome card
   useEffect(() => {
@@ -45,6 +46,7 @@ function Console({ state, stale }) {
   let panel
   if (!state) panel = <LoadingState />
   else if (view === 'alerts') panel = <AlertsPanel state={state} />
+  else if (view === 'steps') panel = <StepsPanel replay={state.replay} canOperate={permissions ? Boolean(permissions.can_run_replay) : canOperate} canReplace={Boolean(permissions?.can_restart_replay)} scenarioId={wanted} />
   else if (view === 'reports') panel = <ReportsPanel state={state} engagement={engagement} />
   else if (selected) panel = <NodeDetailPanel state={state} hostId={selected} onClose={() => setSelected(null)} onDone={show} canOperate={canOperate} channelFeed={channelFeed} engagement={engagement} />
   else panel = <ForecastPanel state={state} resolved={resolved} reeval={reeval} onDone={show} canOperate={canOperate} channelFeed={channelFeed} engagement={engagement} />
@@ -55,8 +57,7 @@ function Console({ state, stale }) {
       <StaleBanner stale={stale} />
       <LeftRail view={view} onChange={(v) => { setView(v); setSelected(null) }} />
       <main className="c-centre">
-        {state && <div className="c-map-heading"><div><span className="c-eyebrow">TACTICAL NETWORK VIEW / 01</span><h1>Attack surface</h1></div><div className="c-map-totals"><span><b>{state.graph.hosts.length.toString().padStart(2, '0')}</b> ASSETS</span><span><b>{Object.keys(state.graph.hosts.reduce((zones, host) => ({ ...zones, [host.zone]: true }), {})).length.toString().padStart(2, '0')}</b> ZONES</span><span><b>{state.alerts.length.toString().padStart(2, '0')}</b> EVENTS</span></div></div>}
-        <Scene3D model={model} pendingForecast={pending} onSelect={(id) => { setSelected(id); if (id) setView('graph') }} />
+        <ReplayMap state={state} selected={selected} onSelect={(id) => { setSelected(id); if (id) setView('graph') }} />
         {state && <SceneSummary state={state} />}
       </main>
       <aside className="c-right" data-focus={pending ? 'true' : 'false'}>{panel}</aside>

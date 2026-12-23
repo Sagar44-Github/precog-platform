@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
 import { blockingPendingAction, isGoneError, pendingBlockReason, timedCall } from '../../shared/confirm-clock.js'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ApiError, api, apiGet, apiPost } from '../../shared/api.js'
+import { api, apiGet, apiPost } from '../../shared/api.js'
 import { POLL_INTERVAL_MS } from '../../shared/usePolling.js'
 import { CollapsibleSection } from '../../shared/components.jsx'
 import { AccuracyCounter, AttackPath2D, ForecastBars, SeverityBadge, StateChip } from '../../shared/operational-widgets.jsx'
@@ -63,7 +63,6 @@ export function ReplayControls({ replay, client = api, canOperate = true, permis
   const canStart = mayOperate && enabled.start && Boolean(scenario) && !loadingScenarios
   return (
     <div className="c-replay" role="group" aria-label="Replay controls">
-      <span className="c-control-label">REPLAY CONTROL</span>
       {mayOperate && <select className="c-select-scenario" aria-label="Scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} disabled={!mayOperate || !enabled.start || loadingScenarios || !scenarios.length}>
         {scenarios.length
           ? scenarios.map((s) => <option key={s.scenario_id} value={s.scenario_id}>{s.scenario_id}</option>)
@@ -87,26 +86,23 @@ export function TopBar({ state, stale, canOperate = true, permissions }) {
   const level = threatLevel(state)
   return (
     <header className="c-top">
-      <div className="c-top-state">{level && <span className={`c-threat c-threat-${level.key}`} aria-label={`Threat: ${level.word}`} aria-live="polite"><span aria-hidden="true">{level.icon}</span><span><small>THREAT LEVEL</small><b>{level.word}</b></span></span>}</div>
+      <div className="c-top-state">{level && <span className={`c-threat c-threat-${level.key}`} aria-label={`Threat: ${level.word}`} aria-live="polite"><span aria-hidden="true">{level.icon}</span><span><small>Threat level</small><b>{level.word}</b></span></span>}</div>
       <ReplayControls replay={state ? state.replay : null} canOperate={canOperate} permissions={permissions} />
-      <div className="c-top-actions"><Link to="/containment" className="c-action-link">Response governance <span aria-hidden="true">↗</span></Link><span className="c-conn" role="status"><i aria-hidden="true" />{stale ? 'Offline · stale data' : 'Connected'}</span></div>
+      <div className="c-top-actions"><Link to="/incidents/responses" className="c-action-link">Responses</Link><span className="c-conn" role="status"><i aria-hidden="true" />{stale ? 'Offline · stale data' : 'Connected'}</span></div>
     </header>
   )
 }
 
-export const RAIL = [['graph', 'Network', '◉'], ['alerts', 'Events', '≡'], ['reports', 'Metrics', '◔']]
+export const RAIL = [['graph', 'Network', '◉'], ['alerts', 'Events', '≡'], ['reports', 'Metrics', '◔'], ['steps', 'Steps', '⏭']]
 
 export function LeftRail({ view, onChange }) {
   return (
     <nav className="c-rail" aria-label="Console views">
-      <span className="c-rail-caption">CONSOLE VIEW</span>
       {RAIL.map(([key, label, icon]) => (
         <button type="button" key={key} className="c-rail-btn" aria-pressed={view === key} aria-label={label} title={label} onClick={() => onChange(key)}>
           <span className="c-rail-icon" aria-hidden="true">{icon}</span><span className="c-rail-label">{label}</span>
         </button>
       ))}
-      <span className="c-rail-spacer" />
-      <span className="c-rail-footer" title="Simulation environment">SIM<br />LAB</span>
     </nav>
   )
 }
@@ -135,7 +131,7 @@ export function ContainmentConfirmDialog({ mode, name, step, secondsLeft, messag
   const working = step === 'sending' || step === 'cancelling'
   return (
     <section className="c-dialog" role="dialog" aria-modal="true" aria-labelledby="contain-dialog-title" aria-describedby="contain-dialog-copy">
-      <span className="c-dialog-kicker">SIMULATED RESPONSE · REVIEW REQUIRED</span>
+      <span className="c-dialog-kicker">Simulated response, needs your review</span>
       <h3 id="contain-dialog-title">{copy.title(name)}</h3>
       <p id="contain-dialog-copy">{copy.body}</p>
       <div className="c-dialog-actions">
@@ -444,7 +440,7 @@ export function EngagementTimer({ engagement, state }) {
   return (
     <section className={`c-engagement${view.active ? ' is-active' : ' is-stopped'}`} aria-label="Attacker engagement timer">
       <div className="c-engagement-head">
-        <span className="c-eyebrow">DECEPTION ENGAGEMENT</span>
+        <span className="c-eyebrow">Time in the decoy</span>
         <span className={`c-engagement-badge${view.active ? ' is-active' : ''}`}>
           {view.active ? 'Live' : (view.stoppedReason || 'Stopped')}
         </span>
@@ -578,8 +574,8 @@ export function ForecastPanel({ state, resolved, onDone, canOperate = true, clie
     : 'Miss'
   return (
     <div className="c-panel-body">
-      <div className="c-panel-heading"><span className="c-eyebrow">PRECOG ENGINE / MODEL ESTIMATE</span><h2>Next likely targets</h2><p>Ranked from the current scripted attack path</p></div>
-      {state.replay?.state === 'idle' && <div className="c-empty-callout c-console-ready"><strong>Workspace ready</strong><span>Select an available scenario from Replay controls when you want to start the simulation.</span><Link to="/replay">Open Replay Studio ↗</Link></div>}
+      <div className="c-panel-heading"><h2>Next likely targets</h2><p>Ranked from the current scripted attack path</p></div>
+      {state.replay?.state === 'idle' && <div className="c-empty-callout c-console-ready"><strong>Workspace ready</strong><span>Select an available scenario from Replay controls when you want to start the simulation.</span><Link to="/scenarios/replay">Open the replay</Link></div>}
       <ForecastBars state={state} />
       {canOperate ? <ConsoleContain state={state} client={client} onDone={onDone} /> : <p className="c-muted">Viewer access is read-only. An analyst can propose and confirm simulated containment.</p>}
       <EngagementTimer engagement={engagement} state={state} />
@@ -633,14 +629,14 @@ export function NodeDetailPanel({ state, hostId, onClose, onDone, canOperate = t
 export function AlertsPanel({ state }) {
   return (
     <div className="c-panel-body">
-      <div className="c-panel-heading"><span className="c-eyebrow">DETECTION STREAM</span><h2>Security events</h2><p>{state.alerts.length} recent signals from the replay pipeline</p></div>
+      <div className="c-panel-heading"><h2>Security events</h2><p>{state.alerts.length} recent signals from the replay pipeline</p></div>
       <CollapsibleSection className="c-module" title="Recent events" meta={`${state.alerts.length} records`} open>
           {state.alerts.length === 0 ? <p className="c-muted">No alerts yet. Start the replay to see activity.</p> : state.alerts.slice(0, 50).map((a, idx) => {
             const eventId = a.event_id || `alert-${idx}`
             const alertHost = a.host ? hostName(state, a.host) : 'Unknown host'
             const meta = a.event_id ? `${alertHost} · ${a.event_id} ↗` : alertHost
             return (
-              <Link key={eventId} to={a.event_id ? `/alerts/${encodeURIComponent(a.event_id)}` : '/alerts'} className="c-alert c-alert-link">
+              <Link key={eventId} to={a.event_id ? `/incidents/alerts/${encodeURIComponent(a.event_id)}` : '/incidents/alerts'} className="c-alert c-alert-link">
                 <div className="c-row">
                   <SeverityBadge severity={a.severity || 'NORMAL'} />
                   <span className="c-mono c-muted">{a.ts ? formatTime(a.ts) : '—'}</span>
@@ -650,7 +646,7 @@ export function AlertsPanel({ state }) {
               </Link>
             )
           })}
-          <Link to="/alerts" className="c-panel-link">Open alert explorer ↗</Link>
+          <Link to="/incidents/alerts" className="c-panel-link">All alerts</Link>
       </CollapsibleSection>
     </div>
   )
@@ -713,16 +709,16 @@ export function AuditVerifyStatus({ auditStatus = null, client = api }) {
 export function ReportsPanel({ state, engagement = null, auditStatus = null, client = api }) {
   return (
     <div className="c-panel-body">
-      <div className="c-panel-heading"><span className="c-eyebrow">SESSION INTELLIGENCE</span><h2>Session metrics</h2><p>Replay counters and model calibration</p></div>
+      <div className="c-panel-heading"><h2>Session metrics</h2><p>Replay counters and model calibration</p></div>
       <EngagementTimer engagement={engagement} state={state} />
       <CollapsibleSection className="c-module" title="Audit integrity" meta="Hash chain" open>
         <AuditVerifyStatus auditStatus={auditStatus} client={client} />
         <SecurityChecks client={client} />
-        <Link to="/audit" className="c-panel-link">Open full audit log ↗</Link>
+        <Link to="/audit" className="c-panel-link">Full audit log</Link>
       </CollapsibleSection>
       <CollapsibleSection className="c-module" title="Forecast outcomes" meta={`${state.metrics.forecasts_resolved} resolved`} open><AccuracyCounter metrics={state.metrics} /><ForecastAccuracyChart metrics={state.metrics} /><p className="c-honesty-note">Session counters describe this replay. Precision@3 is trivial when three or fewer hosts are reachable.</p></CollapsibleSection>
       <CollapsibleSection className="c-module" title="Alert volume" meta={`${state.alerts.length} signals`}><AlertVolumeChart alerts={state.alerts} /></CollapsibleSection>
-      <Link to="/reports" className="c-panel-link">Open session reports ↗</Link>
+      <Link to="/reports" className="c-panel-link">Session reports</Link>
     </div>
   )
 }
@@ -748,7 +744,7 @@ export function TimelineStrip({ alerts = [], actions = [], channelEvents = [], f
   }
   return (
     <div className="c-timeline" role="img" aria-label={`${alerts.length} alerts on the timeline${shadowedCount ? ', shadowed' : ''}${cutCount ? ', channel cut' : ''}`}>
-      <div className="c-timeline-label"><span className="c-eyebrow">EVENT TIMELINE</span><small>{statusParts.length ? statusParts.join(' · ') : 'Awaiting replay signals'}</small></div>
+      <div className="c-timeline-label"><span className="c-eyebrow">Timeline</span><small>{statusParts.length ? statusParts.join(' · ') : 'Awaiting replay signals'}</small></div>
       <div className="c-timeline-track" aria-hidden="true">
         {marks.map((m) => (
           <span
@@ -768,5 +764,5 @@ export function TimelineStrip({ alerts = [], actions = [], channelEvents = [], f
 }
 
 export function SceneSummary({ state }) {
-  return <p className="c-summary" aria-live="polite"><span>{sceneSummary(state)}</span><Link className="c-summary-host-link" to="/hosts">Browse hosts as a list ↗</Link></p>
+  return <p className="c-summary" aria-live="polite"><span>{sceneSummary(state)}</span><Link className="c-summary-host-link" to="/hosts">Hosts as a list</Link></p>
 }

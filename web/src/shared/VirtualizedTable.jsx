@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { virtualWindow } from './network3d/lite-layout.js'
+import { virtualWindow } from './virtualWindow.js'
 import './virtualized-table.css'
 
 /** Fixed-row virtual table. Renderers stay in the DOM only for the visible window plus overscan. */

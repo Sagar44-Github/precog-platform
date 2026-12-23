@@ -62,7 +62,7 @@ export default function AlertsPage() {
 
   return (
     <PageFrame>
-      <PageHeader eyebrow="DETECTION / EVENT EXPLORER" title="Alerts" description="Search and review detection events from the current replay. Scripted records are identified in the source column." actions={<><Button className="ops-button-secondary" type="button" onClick={() => exportRows('csv')}>Export CSV</Button><Button className="ops-button-secondary" type="button" onClick={() => exportRows('json')}>Export JSON</Button></>} />
+      <PageHeader description="Every detection of the current replay. The source column says whether the detector or the script raised it." actions={<><Button className="ops-button-secondary" type="button" onClick={() => exportRows('csv')}>Export CSV</Button><Button className="ops-button-secondary" type="button" onClick={() => exportRows('json')}>Export JSON</Button></>} />
       <FilterBar className="ops-alert-filter" onSubmit={apply} onReset={reset}>
         <Field label="Search"><SearchField value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} placeholder="Explanation, host, technique…" /></Field>
         <Field label="Severity"><select value={draft.severity} onChange={(event) => setDraft({ ...draft, severity: event.target.value })}><option value="">All severities</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option><option>NORMAL</option></select></Field>
@@ -80,7 +80,7 @@ export default function AlertsPage() {
         {data.items.length ? <>
           <div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Event</th><th>Severity</th><th>Host</th><th>Technique</th><th>Risk</th><th>Source</th><th>Observed</th></tr></thead><tbody>
             {data.items.map((alert) => <tr key={alert.event_id}>
-              <td data-label="Event"><TableLink to={`/alerts/${encodeURIComponent(alert.event_id)}`}>{alert.event_id}</TableLink><span className="cell-secondary cell-wrap">{alert.explanation}</span></td>
+              <td data-label="Event"><TableLink to={`/incidents/alerts/${encodeURIComponent(alert.event_id)}`}>{alert.event_id}</TableLink><span className="cell-secondary cell-wrap">{alert.explanation}</span></td>
               <td data-label="Severity"><Severity value={alert.severity} /></td>
               <td data-label="Host"><Link className="ops-text-link ops-mono" to={`/hosts/${encodeURIComponent(alert.host)}`}>{alert.host}</Link></td>
               <td data-label="Technique">{alert.technique_id ? <><span className="ops-mono">{alert.technique_id}</span><span className="cell-secondary">{alert.technique_name}</span></> : '—'}</td>

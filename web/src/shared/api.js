@@ -163,7 +163,7 @@ export const api = {
   dryRunScenario: (scenario) => apiPost('/api/x/scenarios/dry-run', { scenario }),
   saveScenario: (scenario) => apiPost('/api/x/scenarios', { scenario }),
   deleteScenario: (id) => apiDelete(`/api/x/scenarios/${encodeURIComponent(id)}`),
-  startStudio: (scenarioId, speed = 1) => apiPost('/api/x/replay/studio/start', { scenario_id: scenarioId, speed }),
+  startStudio: (scenarioId, speed = 1, replace = false) => apiPost('/api/x/replay/studio/start', { scenario_id: scenarioId, speed, ...(replace && { replace }) }),
   studioStatus: () => apiGet('/api/x/replay/studio/status'),
   stepReplay: () => apiPost('/api/x/replay/step'),
   stepBackReplay: () => apiPost('/api/x/replay/step-back'),

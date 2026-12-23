@@ -26,7 +26,7 @@ export default function AuditPage() {
   const verifyClass = summary.status === 'verified' ? ' is-verified' : summary.status === 'failed' || summary.status === 'error' ? ' is-failed' : ''
 
   return <PageFrame>
-    <PageHeader eyebrow="GOVERNANCE / EVENT HISTORY" title="Audit log" description="Read-only records written by detection, forecast, containment, incident review, and workspace changes. Summaries are scrubbed before storage." actions={<><Button className="ops-button-secondary" type="button" onClick={verifyRefresh}>Verify chain</Button><Button className="ops-button-secondary" type="button" onClick={() => { refresh(); verifyRefresh() }}>Refresh log</Button></>} />
+    <PageHeader description="Every action, in order. Each entry holds the hash of the one before, so a changed entry breaks the chain." actions={<><Button className="ops-button-secondary" type="button" onClick={verifyRefresh}>Verify chain</Button><Button className="ops-button-secondary" type="button" onClick={() => { refresh(); verifyRefresh() }}>Refresh log</Button></>} />
     <section className={`ops-audit-verify${verifyClass}`} aria-label="Audit chain verification" role={summary.status === 'failed' || summary.status === 'error' ? 'alert' : 'status'}>
       <span className="ops-audit-verify-badge"><span aria-hidden="true">{summary.icon}</span>{summary.title}</span>
       <span className="ops-audit-verify-meta">{summary.detail}</span>
@@ -44,7 +44,7 @@ export default function AuditPage() {
         <div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Type</th><th>Reference</th><th>Summary</th><th>Timestamp</th></tr></thead><tbody>
           {data.items.map((entry, index) => <tr key={`${entry.ts}-${entry.ref_id}-${index}`}>
             <td data-label="Type"><span className={`ops-audit-type audit-${entry.type}`}>{entry.type}</span></td>
-            <td data-label="Reference" className="cell-mono">{entry.type === 'detection' ? <Link className="ops-text-link" to={`/alerts/${encodeURIComponent(entry.ref_id)}`}>{entry.ref_id}</Link> : entry.ref_id}</td>
+            <td data-label="Reference" className="cell-mono">{entry.type === 'detection' ? <Link className="ops-text-link" to={`/incidents/alerts/${encodeURIComponent(entry.ref_id)}`}>{entry.ref_id}</Link> : entry.ref_id}</td>
             <td data-label="Summary" className="cell-wrap">{entry.summary}</td>
             <td data-label="Timestamp"><span className="cell-secondary">{formatTime(entry.ts)}</span></td>
           </tr>)}

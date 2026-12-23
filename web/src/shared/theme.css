@@ -356,12 +356,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   /* Contrast: #416584 is 6.14:1 on --surface (#ffffff) and 5.82:1 on --bg (#f7f9fa). */
   --state-shadowed: #416584;
   --state-compromised: hsl(8 54% 44%);
-  --state-contained: hsl(174 58% 31%);
+  --state-contained: hsl(174 58% 29%);
   --forecast: hsl(260 48% 52%);
   --forecast-text: hsl(260 48% 42%);
   --severity-critical: hsl(8 58% 46%);
-  --severity-high: hsl(28 68% 40%);
-  --severity-medium: hsl(42 74% 35%);
+  --severity-high: hsl(28 68% 36%);
+  --severity-medium: hsl(42 74% 30%);
   --severity-low: hsl(215 12% 43%);
   --grid-line: hsl(215 12% 45% / 0.09);
   --surface-replay-control: var(--surface-raised);

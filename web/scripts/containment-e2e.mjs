@@ -1,5 +1,5 @@
-// Headless check of the containment fixes from VIZ's review (Part 2 step C), with real clicks in the classic console
-// (/app/console-classic, where the signed Propose -> Confirm dialog lives) against a throwaway DATA_MODE=live backend:
+// Headless check of the containment fixes from VIZ's review (Part 2 step C), with real clicks in the replay
+// (/app/scenarios/replay, where the signed Propose -> Confirm dialog lives) against a throwaway DATA_MODE=live backend:
 //   1. the countdown starts from the backend's expires_at (server_time paired with it), not a fresh local 60 s;
 //   2. Cancel waits for the backend: a failing cancel keeps the dialog open and shows the error, a working one closes
 //      the dialog only once the backend has cancelled the action;
@@ -45,8 +45,8 @@ async function api(page, path, payload) {
 const actionById = async (page, id) => (await api(page, '/api/x/containment/actions')).body.find((a) => a.action_id === id)
 const pendingActions = async (page) => (await api(page, '/api/x/containment/actions')).body.filter((a) => a.status === 'pending_confirmation')
 
-async function openClassic(page) {
-  await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
+async function openReplay(page) {
+  await page.goto(`${base}/app/scenarios/replay`, { waitUntil: 'domcontentloaded' })
   await page.locator('.c-app').waitFor({ timeout: 15000 })
 }
 
@@ -59,7 +59,7 @@ async function freshForecast(page, targetName) {
     const state = await (await fetch('/api/x/state')).json()
     return state.forecast?.status === 'pending' && !(state.actions || []).some((a) => a.status === 'pending_confirmation')
   }, null, { timeout: 60000 })
-  await openClassic(page)
+  await openReplay(page)
   await page.waitForFunction((name) => {
     const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === `Shadow ${name}`)
     return button && !button.disabled
@@ -79,7 +79,7 @@ async function main() {
     })
     page.on('pageerror', (err) => consoleErrors.push(String(err)))
     await login(page)
-    await openClassic(page)
+    await openReplay(page)
     const started = await api(page, '/api/x/replay/start', { scenario_id: 'golden-path-shadow', speed: 8 })
     check('golden-path-shadow starts in live mode', started.status === 200, `status ${started.status}`)
     await page.waitForFunction(async () => {
@@ -165,7 +165,7 @@ async function main() {
     await shadowButton.click()
     await dialog.waitFor({ timeout: 10000 })
     const [orphan] = await pendingActions(page)
-    await page.evaluate(() => { window.history.pushState({}, '', '/app/alerts'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    await page.evaluate(() => { window.history.pushState({}, '', '/app/incidents/alerts'); window.dispatchEvent(new PopStateEvent('popstate')) })
     await page.waitForFunction(async (id) => {
       const actions = await (await fetch('/api/x/containment/actions')).json()
       return actions.find((a) => a.action_id === id)?.status === 'cancelled'

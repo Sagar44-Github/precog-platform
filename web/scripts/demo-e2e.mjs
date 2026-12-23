@@ -1,9 +1,9 @@
 // Headless end-to-end run of the 7-step live demo (Part 2 step E) against a throwaway DATA_MODE=live backend, in the
 // dark and the light theme, with video. The signed Shadow / Cut flow, the channel feed and the packet inspector live
-// in the classic console (/app/console-classic):
+// in the replay (/app/scenarios/replay):
 //   1. start golden-path-shadow and open the handshake panel (cipher suite, key fingerprint, session)
 //   2. inspect a REAL packet: wire frame next to the tap-decrypted plaintext
-//   3. Propose + Confirm Shadow: the host becomes a wireframe cube, same session id, no reconnect
+//   3. Propose + Confirm Shadow: the host gets its decoy copy, same session id, no reconnect
 //   4. three or more DECOY commands with the DECOY badge, and the engagement timer
 //   5. the steganography exfil alert (T1027.003) and the honeytoken trace of the stolen PNG
 //   6. Propose + Confirm Cut: the blocked attempt, the contained host, and the forecast hit while shadowed
@@ -92,9 +92,9 @@ async function runDemo(browser, theme, first) {
   const T = (name) => `${theme}: ${name}`
   try {
     await login(page)
-    await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${base}/app/scenarios/replay`, { waitUntil: 'domcontentloaded' })
     await page.locator('.c-app').waitFor({ timeout: 15000 })
-    check(T('the classic console uses the theme'), await page.locator('.c-scene').getAttribute('data-theme') === theme)
+    check(T('the replay uses the theme'), await page.locator('.c-scene').getAttribute('data-theme') === theme)
 
     // 1. start golden-path-shadow, open the handshake panel
     const started = first
@@ -136,8 +136,8 @@ async function runDemo(browser, theme, first) {
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm shadow' }).click()
     await waitApi(page, '/api/x/graph', (g) => g.hosts.find((h) => h.host_id === target)?.state === 'shadowed', 20000, 'shadowed host')
     await page.waitForFunction((id) => window.__precogConsoleScene?.hosts().find((h) => h.id === id)?.state === 'shadowed', target, { timeout: 15000 })
-    const cube = await sceneHost(page, target)
-    check(T('3 the shadowed host is drawn as a wireframe cube'), cube?.geometry === 'BoxGeometry' && cube.wireframe === true, JSON.stringify(cube))
+    const shadowed = await sceneHost(page, target)
+    check(T('3 the shadowed host is drawn with its decoy copy'), shadowed?.marks?.includes(`twin:${target}`), JSON.stringify(shadowed))
     const after = (await api(page, '/api/x/channel/status')).body
     const openedAfter = (await api(page, '/api/x/channel/feed?since=0')).body.events.filter((e) => e.kind === 'opened').length
     check(T('3 same session id after Shadow'), after.session_id === status.session_id, `${status.session_id} -> ${after.session_id}`)
@@ -205,7 +205,7 @@ async function runDemo(browser, theme, first) {
     check(T('6 the channel ends with the cut event'), feed.at(-1)?.kind === 'cut')
     await page.waitForFunction((id) => window.__precogConsoleScene?.hosts().find((h) => h.id === id)?.state === 'contained', target, { timeout: 15000 })
     const contained = await sceneHost(page, target)
-    check(T('6 the contained host is a solid cube'), contained?.geometry === 'BoxGeometry' && contained.wireframe === false, JSON.stringify(contained))
+    check(T('6 the contained host is drawn inside its shield'), contained?.marks?.includes(`shield:${target}`), JSON.stringify(contained))
     await page.screenshot({ path: tag('6-cut-contained') })
 
     // 7. audit verify green, tamper demo red, replay rejection
@@ -267,16 +267,16 @@ async function extras(page, theme) {
   await page.unroute(/\/api\/x\/range\//)
   await page.locator('.c-conn', { hasText: 'Connected' }).waitFor({ timeout: 30000 }).then(() => check(T('+ 3D console recovers to "Connected"'), true))
     .catch(() => check(T('+ 3D console recovers to "Connected"'), false))
-  await page.goto(`${base}/app/console-classic`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${base}/app/scenarios/replay`, { waitUntil: 'domcontentloaded' })
   await page.locator('.c-app').waitFor({ timeout: 15000 })
   await page.route(/\/api\/x\/state(\?|$)/, (route) => route.abort('connectionrefused'))
   const banner = page.locator('.stale-banner', { hasText: 'Connection lost' })
-  await banner.waitFor({ timeout: 30000 }).then(async () => check(T('+ classic console shows the stale-connection banner'), true, (await banner.innerText()).slice(0, 80)))
-    .catch(() => check(T('+ classic console shows the stale-connection banner'), false))
-  await page.screenshot({ path: join(out, `${theme}-stale-classic.png`) })
+  await banner.waitFor({ timeout: 30000 }).then(async () => check(T('+ the replay shows the stale-connection banner'), true, (await banner.innerText()).slice(0, 80)))
+    .catch(() => check(T('+ the replay shows the stale-connection banner'), false))
+  await page.screenshot({ path: join(out, `${theme}-stale-replay.png`) })
   await page.unroute(/\/api\/x\/state(\?|$)/)
-  await banner.waitFor({ state: 'detached', timeout: 30000 }).then(() => check(T('+ the classic banner clears once the backend answers'), true))
-    .catch(async () => check(T('+ the classic banner clears once the backend answers'), !(await banner.isVisible().catch(() => false))))
+  await banner.waitFor({ state: 'detached', timeout: 30000 }).then(() => check(T('+ the banner clears once the backend answers'), true))
+    .catch(async () => check(T('+ the banner clears once the backend answers'), !(await banner.isVisible().catch(() => false))))
 }
 
 async function main() {

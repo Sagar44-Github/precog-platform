@@ -117,7 +117,7 @@ reports; system; sessions compare; time-travel; analytics.
 `/app/console` is now the 3D cyber range (`web/src/areas/console/range/`). It sits inside the app shell and keeps the
 replay console's layout, type and tokens: a top bar with THREAT LEVEL and SESSION CONTROL, the CONSOLE VIEW rail,
 the map heading with ASSETS / ZONES / EVENTS totals, a right panel, and the EVENT TIMELINE. The replay console is
-still at `/app/console-classic` ("Replay console" in the sidebar). The What-if lab page and route were removed.
+still there (now `/app/scenarios/replay`, **Scenarios → Replay**; see section 13). The What-if lab page and route were removed.
 
 | Area | What the user can do | Backed by |
 |---|---|---|
@@ -247,3 +247,29 @@ Fixed, by page:
 | Phone app | alert buttons' accessible name did not contain their visible text (axe `label-content-name-mismatch`); header title wrapped | name is the visible text; theme button icon-only below 480 px |
 | Help, About | described the old console | live console keys, range/crypto/stego glossary, About covers the range and labs |
 | Landing | "Start Golden Path in SOC" opened the 3D range, where the scripted replay does not play | opens the replay console |
+
+## 13. Page cleanup (December 2026)
+
+The sidebar went from 18 entries to **eight pages, plus Settings and Help**. One file, `web/src/shared/pages.js`, now
+holds every page, its tabs and its address; the sidebar, tabs, phone menu, Ctrl K search and headings all read it.
+
+| Page | Tabs | What moved in |
+|---|---|---|
+| Live console | Crypto Lab and Stego Lab below it | |
+| Scenarios | Library, Replay | Replay console, Replay studio |
+| Incidents | Cases, Alerts, Responses | Alerts, Response governance |
+| Hosts | All hosts, Paths | route tracing and "cut a link" from the network twin |
+| Forecast model | Forecasts, How good is it?, Data | Forecasts, Analytics, Datasets |
+| Reports | Sessions, Runs | Run history and run comparison |
+| Audit log, Phone app | | |
+| Settings | Preferences, System | System health |
+| Help | Guide, About | About |
+
+Removed: **Network twin** (an older version of the 3D console), **Dataset upload** (the API stays, see
+`DATASET_UPLOADS.md`) and **Dataset compare**. Every old address still opens the page that replaced it and keeps its
+query. The replay now shows the same 3D scene as the live console, so the old scene files and the packages
+`3d-force-graph` and `three-spritetext` are gone.
+
+`web/scripts/pages-e2e.mjs` replaces `browser-audit.mjs`, `d6-scale-audit.mjs`, `d7-datasets-browser-audit.mjs` and
+`d8-upload-browser-audit.mjs`. It checks 27 addresses in four sizes and both themes (name, SIMULATION label, sideways
+scrolling, 12 px text, axe), all old addresses, and eleven tasks a user does on these pages.

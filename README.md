@@ -14,7 +14,7 @@ A closed-loop security console that predicts where an attacker will move next an
 ![Python](https://img.shields.io/badge/Python-3.11-38bdf8?style=flat-square&logo=python&logoColor=white&labelColor=0b0f14)
 ![Flask](https://img.shields.io/badge/Flask-3.0-e6edf3?style=flat-square&logo=flask&logoColor=white&labelColor=0b0f14)
 ![React](https://img.shields.io/badge/React-Vite-38bdf8?style=flat-square&logo=react&logoColor=white&labelColor=0b0f14)
-![Three.js](https://img.shields.io/badge/3D-3d--force--graph-e6edf3?style=flat-square&logo=threedotjs&logoColor=white&labelColor=0b0f14)
+![Three.js](https://img.shields.io/badge/3D-Three.js-e6edf3?style=flat-square&logo=threedotjs&logoColor=white&labelColor=0b0f14)
 ![SQLite](https://img.shields.io/badge/SQLite-no%20Docker-64748b?style=flat-square&logo=sqlite&logoColor=white&labelColor=0b0f14)
 ![PWA](https://img.shields.io/badge/Mobile-installable%20PWA-14b8a6?style=flat-square&logo=pwa&logoColor=white&labelColor=0b0f14)
 ![Precog](https://img.shields.io/badge/Precog-Markov%20Top--3-a855f7?style=flat-square&labelColor=0b0f14)
@@ -31,6 +31,8 @@ A closed-loop security console that predicts where an attacker will move next an
 
 > [!IMPORTANT]
 > **This is a simulation.** The platform runs in **Replay Mode**: pre-recorded and scripted attack events are replayed through the same live pipeline that real traffic would use. No scan, exploit or attack tool is ever run against a real network, device or infrastructure, and **Contain** only changes an in-memory status and writes a log line.
+
+> **Pages today:** the app has eight pages (Live console with the Crypto Lab and Stego Lab, Scenarios, Incidents, Hosts, Forecast model, Reports, Audit log, Phone app) plus Settings and Help. The phase notes below are history and name the older addresses; every one of them still opens the page that replaced it (`web/src/shared/pages.js`).
 
 > **Phase B1 shell:** the desktop console now has a shared workspace rail, a Ctrl/Cmd+K command palette, dark/light theme support, and a mobile SOC handoff below 1024 px. The desktop and PWA remain one Flask-served web bundle. See [the B1 browser captures](docs/phase-b1/screenshots/) and [Demo Script V2](docs/DEMO_SCRIPT_V2.md). B1 adds no API routes or data contracts.
 
@@ -571,7 +573,7 @@ flowchart LR
 | Live updates | Polling with a version counter | About every 1.5 s |
 | Graphs | `networkx` (live) and `attackgraph` (static) | `attackgraph` is **not on PyPI**; installed from GitHub at a pinned commit |
 | Frontend | **React + Vite**, one project | Built to static files, served at `/app/` |
-| 3D | `3d-force-graph` (Three.js) | Octahedron, cube and sphere host shapes plus custom cones |
+| 3D | **Three.js** | Own scene: every host type is its own animated model, in rooms with cables and gates |
 | Charts | **Chart.js** | Calibration and alert-volume charts |
 | Mobile | Web app manifest + service worker (PWA) | Scope `/app/`; HTTPS when hosted |
 | Push | **Firebase Cloud Messaging** web push | Needs HTTPS when hosted |
@@ -591,7 +593,7 @@ flowchart LR
 | Attack graph | [`cwccie/attackgraph`](https://github.com/cwccie/attackgraph) (MIT) + `networkx` | Static topology, feasible paths and ATT&CK-mapped risk; `networkx` fallback if missing |
 | Precog (technique layer) | [`mayank02raj/MITRE-ATTACK-based-Attack-Chain-Prediction`](https://github.com/mayank02raj/MITRE-ATTACK-based-Attack-Chain-Prediction) | Markov table exported once to JSON, **with the author's permission** |
 | ATT&CK data | [`mitre-attack/attack-stix-data`](https://github.com/mitre-attack/attack-stix-data) | Curated 26-technique subset in `attack_techniques.json`, MITRE notice kept |
-| 3D | [`vasturiano/3d-force-graph`](https://github.com/vasturiano/3d-force-graph) | The console's graph scene |
+| 3D | [`mrdoob/three.js`](https://github.com/mrdoob/three.js) (MIT) | The console, the labs and the landing page |
 | Charts | [`chartjs/Chart.js`](https://github.com/chartjs/Chart.js) | Both chart components |
 | Technique format | [`apache/caldera`](https://github.com/apache/caldera), [`redcanaryco/atomic-red-team`](https://github.com/redcanaryco/atomic-red-team) | Output-format reference for scripted technique events |
 | Containment pattern | [`wazuh/wazuh`](https://github.com/wazuh/wazuh) Active Response | Pattern reference only; execution is simulated |
@@ -865,10 +867,9 @@ pytest
 
 | Area | What it shows |
 |---|---|
-| **Top bar** | Threat level, replay controls (Start, Pause, Resume, Restart, 1x/2x/4x), replay status, live accuracy counter, connection indicator |
-| **Centre** | The 3D graph: drag to rotate, scroll to zoom, click a host for details, double-click to reset |
-| **Right panel** | Forecast plus **Contain**; node detail when a host is selected; alerts or charts from the left rail |
-| **Timeline strip** | One mark per alert (shape by severity), a violet marker where a forecast was made, and the replay position |
+| **Live console** | You play the attacker, the defender or both on a 3D network; Precog forecasts the next host after every move |
+| **Scenarios → Replay** | A scripted attack, step by step: threat level, replay controls (Start, Pause, Resume, speed), the 3D plan, the forecast with **Contain**, the attacker's channel and the timeline |
+| **Crypto Lab, Stego Lab** | The real encryption and data hiding used by the attacker's channel, with your own messages, pictures and files |
 
 ### Contain, step by step
 
@@ -1265,7 +1266,7 @@ The repository, folders and branches use the **aliases**; the table above maps t
 
 | Subsystem | Repo / approach |
 |---|---|
-| 3D visualization and SOC console | `vasturiano/3d-force-graph` |
+| 3D visualization and SOC console | Three.js (first version on `vasturiano/3d-force-graph`) |
 | Charts | `chartjs/Chart.js` |
 | Push notifications | Firebase Cloud Messaging (web push) |
 | Containment and re-evaluation | Wazuh Active Response as a pattern (simulated) |

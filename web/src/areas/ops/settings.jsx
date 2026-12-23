@@ -6,7 +6,7 @@ export default function SettingsPage() {
   const { theme } = useTheme()
   const { preferences, setPreference } = useUiPreferences()
   return <PageFrame>
-    <PageHeader eyebrow="OPERATOR / DISPLAY PREFERENCES" title="Settings" description="Preferences are stored in this browser. These controls change presentation only and do not modify detection or forecast thresholds." />
+    <PageHeader description="Saved in this browser. They change how things look, not what is detected or predicted." />
     <div className="ops-settings-layout">
       <section className="ops-card"><div className="ops-card-header"><div><h3>Display</h3><p>Theme and density for operational tables</p></div></div><div className="ops-card-body">
         <div className="ops-setting-row"><div><h3>Color theme</h3><p>Current theme: {theme}. The preference is stored on this device.</p></div><div className="ops-setting-control"><ThemeToggle /></div></div>

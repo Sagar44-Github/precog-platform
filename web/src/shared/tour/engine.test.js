@@ -72,9 +72,9 @@ test('every tour is complete, calm and says it is a simulation', () => {
   assert.match(redText, /Stego Lab/)
   assert.deepEqual(TOURS_BY_ID.red.steps.filter((s) => s.route).map((s) => s.route), ['/console/crypto', '/console/stego'])
   const blue = TOURS_BY_ID.blue.steps.map((s) => s.title.toLowerCase()).join(' | ')
-  for (const word of ['alerts', 'forecast', 'shadow', 'contain', 'cut channel', 'decoy', 'channel feed', 'packet inspector', 'honeytoken', 'audit', 'security checks', 'governance', 'outcomes']) assert.ok(blue.includes(word), `blue tour misses ${word}`)
+  for (const word of ['alerts', 'forecast', 'shadow', 'contain', 'cut channel', 'decoy', 'channel feed', 'packet inspector', 'honeytoken', 'audit', 'security checks', 'responses', 'outcomes']) assert.ok(blue.includes(word), `blue tour misses ${word}`)
   const routes = new Set(TOURS_BY_ID.pages.steps.map((s) => s.route))
-  for (const r of ['/incidents', '/twin', '/hosts', '/alerts', '/forecasts', '/containment', '/replay', '/datasets', '/analytics', '/reports', '/audit', '/system', '/settings']) assert.ok(routes.has(r), r)
+  for (const r of ['/scenarios', '/incidents', '/hosts', '/forecasts', '/reports', '/audit', '/settings']) assert.ok(routes.has(r), r)
   assert.ok(TOURS_BY_ID.welcome.steps.length <= 7, 'welcome stays about thirty seconds')
   assert.ok(validateTour({ id: 'x', title: 'X', steps: [{ title: 'Hi!', text: 'loud' }] }).length >= 2)
 })
@@ -115,7 +115,7 @@ test('a step that can be missing must bring fallback targets with notes', () => 
 })
 
 test('the replay console steps fall back to the Start control, then the replay control bar', () => {
-  const steps = TOURS.flatMap((t) => t.steps).filter((s) => s.route === '/console-classic' && s.missing)
+  const steps = TOURS.flatMap((t) => t.steps).filter((s) => s.route === '/scenarios/replay' && s.missing)
   assert.equal(steps.length, 3)
   for (const s of steps) {
     assert.deepEqual(s.fallback.map((f) => f.target), ['.c-replay .c-btn-start:not(:disabled)', '.c-replay'], s.title)

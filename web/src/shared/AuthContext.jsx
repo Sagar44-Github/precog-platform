@@ -9,33 +9,24 @@ const SignInScene = lazy(() => import('./SignInScene.jsx'))
 
 const AuthContext = createContext(null)
 
+const NOBODY = { username: null, role: null, permissions: null }
+/** The part of the server's profile the pages use. The server checks every right again. */
+const profile = (reply) => ({ username: reply.username, role: reply.role || null, permissions: reply.permissions || null })
+
 export function AuthProvider({ children }) {
-  const [username, setUsername] = useState(null)
-  const [role, setRole] = useState(null)
+  const [user, setUser] = useState(NOBODY)
   const [checking, setChecking] = useState(true)
 
   useEffect(() => {
-    api.me()
-      .then((reply) => { setUsername(reply.username); setRole(reply.role || null) })
-      .catch(() => { setUsername(null); setRole(null) })
-      .finally(() => setChecking(false))
+    api.me().then((reply) => setUser(profile(reply)), () => setUser(NOBODY)).finally(() => setChecking(false))
   }, [])
 
   const value = {
-    username,
-    role,
-    readOnly: role === 'viewer',
+    ...user,
+    readOnly: user.role === 'viewer',
     checking,
-    async login(name, password) {
-      const reply = await api.login(name, password)
-      setUsername(reply.username)
-      setRole(reply.role || null)
-    },
-    async logout() {
-      await api.logout()
-      setUsername(null)
-      setRole(null)
-    },
+    async login(name, password) { setUser(profile(await api.login(name, password))) },
+    async logout() { await api.logout(); setUser(NOBODY) },
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

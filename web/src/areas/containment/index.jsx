@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../../shared/api.js'
 import { EmptyState, LoadingState } from '../../shared/components.jsx'
-import { Icon } from '../../shared/icons.jsx'
 import { useAuth } from '../../shared/AuthContext.jsx'
 import { allowedPlaybooksForRole, filterGovernanceRecords, previewProbabilityPercent } from './logic.js'
+import { PageIntro } from '../../shared/PageHead.jsx'
 import './containment.css'
 
 function labelFor(playbookId) {
@@ -26,7 +26,7 @@ function RecordCard({ record, release = false, onConfirm, onCancel, onApprove, o
   const canApprove = record.status === 'pending_approval'
   const hosts = record.preview_snapshot?.hosts_affected || []
   return <article className="gov-record">
-    <div className="gov-record-head"><div><p className="gov-kicker">{release ? 'RELEASE RECORD' : 'APPROVAL RECORD'} · {record.action_id}</p><h3>{labelFor(record.playbook_id)}</h3></div><span className={`gov-status is-${record.status}`}>{statusLabel(record.status)}</span></div>
+    <div className="gov-record-head"><div><h3>{labelFor(record.playbook_id)}{release ? ' (release)' : ''}</h3></div><span className={`gov-status is-${record.status}`}>{statusLabel(record.status)}</span></div>
     <div className="gov-record-meta"><span>{record.proposed_by} · {record.proposed_role}</span><time>{record.proposed_at}</time><span>{hosts.map((host) => host.name).join(', ')}</span></div>
     <p className="gov-record-reason">{record.reason}</p>
     {record.approval && <p className="gov-record-approval">{record.approval.decision} by {record.approval.actor} · {record.approval.role}</p>}
@@ -188,11 +188,11 @@ export default function ContainmentPage() {
   if (!topology && !error) return <div className="gov-page"><LoadingState /></div>
   return <main className="gov-page">
     <div className="gov-content">
-      <header className="gov-heading"><div><p className="gov-kicker">SIMULATED RESPONSE · PROPOSE → REVIEW → CONFIRM</p><h1>Response governance</h1><p>Preview impact, record an approval decision, then confirm the action. Containment changes only the replay’s in-memory state.</p></div><div className="gov-heading-links"><Link to="/incidents">Incidents ↗</Link><Link to="/twin">Network twin ↗</Link></div></header>
+      <PageIntro>Preview what a response would do, propose it, then confirm it. Only the simulation changes.</PageIntro>
       {error && <div className="gov-error" role="alert">{error}</div>}
       <div className="gov-layout">
         <section className="gov-card gov-launcher">
-          <div className="gov-card-heading"><div><p className="gov-kicker">PLAYBOOK LAUNCHER</p><h2>Build an action preview</h2></div><span className="gov-readonly">IN-MEMORY SIMULATION</span></div>
+          <div className="gov-card-heading"><div><h2>Choose a response</h2></div></div>
           {role === 'viewer' && <p className="gov-role-note">Viewer access is read only. An analyst can propose single-host containment; administrators can run broader playbooks.</p>}
           {availablePlaybooks.length > 0 ? <form onSubmit={doPreview}>
             <label>Response playbook<select value={playbookId} onChange={(event) => { setPlaybookId(event.target.value); setPreview(null); setError('') }}>{availablePlaybooks.map((item) => <option key={item.playbook_id} value={item.playbook_id}>{item.label}</option>)}</select></label>
@@ -208,7 +208,7 @@ export default function ContainmentPage() {
         </section>
 
         <section className="gov-card gov-impact" aria-live="polite">
-          <div className="gov-card-heading"><div><p className="gov-kicker">IMPACT REVIEW</p><h2>{preview ? labelFor(preview.playbook_id) : 'Preview before proposing'}</h2></div><span className="gov-readonly">MODEL ESTIMATE</span></div>
+          <div className="gov-card-heading"><div><h2>{preview ? labelFor(preview.playbook_id) : 'Preview before proposing'}</h2></div><span className="gov-readonly">Model estimate</span></div>
           {!preview ? <p className="gov-empty-copy">Choose a playbook and review affected hosts, feasible links, criticality and estimated forecast probability before proposing.</p> : <>
             <div className="gov-impact-stats"><div><b>{preview.hosts_affected.length}</b><span>hosts affected</span></div><div><b>{preview.feasible_edges_changed.length}</b><span>feasible links changed</span></div><div><b>{previewProbabilityPercent(preview, playbookId)}%</b><span>{isRelease ? 'probability restored' : 'forecast share removed'}</span></div><div><b>{preview.criticality_total.toFixed(2)}</b><span>summed criticality</span></div></div>
             <h3>Affected hosts</h3><ul className="gov-host-list">{preview.hosts_affected.map((host) => <li key={host.host_id}><span><b>{host.name}</b><small>{host.host_id} · {host.state} · {Math.round(host.criticality * 100)}% criticality</small></span><strong>{Math.round(host.forecast_probability * 100)}%</strong></li>)}</ul>
@@ -219,15 +219,15 @@ export default function ContainmentPage() {
         </section>
       </div>
 
-      {active && ['pending_approval', 'pending_confirmation'].includes(active.status) && <section className="gov-card gov-current-action"><div className="gov-card-heading"><div><p className="gov-kicker">PENDING ACTION · EXPIRES {active.expires_at}</p><h2>{labelFor(active.playbook_id)}</h2></div><span className={`gov-status is-${active.status}`}>{statusLabel(active.status)}</span></div><p>{active.reason}</p><div className="gov-pending-hosts">{active.preview_snapshot.hosts_affected.map((host) => <span key={host.host_id}>{host.name}</span>)}</div>{active.status === 'pending_approval' && <p className="gov-role-note">A different administrator must approve this proposal before it can be confirmed.</p>}</section>}
+      {active && ['pending_approval', 'pending_confirmation'].includes(active.status) && <section className="gov-card gov-current-action"><div className="gov-card-heading"><div><h2>{labelFor(active.playbook_id)}</h2></div><span className={`gov-status is-${active.status}`}>{statusLabel(active.status)}</span></div><p>{active.reason}</p><p className="gov-role-note">Waiting for a decision. Expires {active.expires_at}.</p><div className="gov-pending-hosts">{active.preview_snapshot.hosts_affected.map((host) => <span key={host.host_id}>{host.name}</span>)}</div>{active.status === 'pending_approval' && <p className="gov-role-note">A different administrator must approve this proposal before it can be confirmed.</p>}</section>}
 
       <section className="gov-card gov-history">
-        <div className="gov-card-heading"><div><p className="gov-kicker">DECISION LOG · {allRecords.length} RECENT</p><h2>Approvals, actions &amp; releases</h2></div><div className="gov-export-actions"><button className="gov-button gov-button-quiet" type="button" onClick={() => exportHistory('json')}>Export JSON</button><button className="gov-button gov-button-quiet" type="button" onClick={() => exportHistory('markdown')}>Export Markdown</button></div></div>
+        <div className="gov-card-heading"><div><h2>What was decided</h2></div><div className="gov-export-actions"><button className="gov-button gov-button-quiet" type="button" onClick={() => exportHistory('json')}>Export JSON</button><button className="gov-button gov-button-quiet" type="button" onClick={() => exportHistory('markdown')}>Export Markdown</button></div></div>
         <div className="gov-history-filter"><label>Status<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All statuses</option>{['pending_approval', 'pending_confirmation', 'executed', 'released', 'cancelled', 'expired', 'rejected', 'partially_executed'].map((value) => <option value={value} key={value}>{statusLabel(value)}</option>)}</select></label><label>Playbook<select value={playbookFilter} onChange={(event) => setPlaybookFilter(event.target.value)}><option value="all">All playbooks</option>{playbooks.map((item) => <option key={item.playbook_id} value={item.playbook_id}>{item.label}</option>)}</select></label><span>Audit logged · {records.revision} updates</span></div>
         {shownRecords.length === 0 ? <EmptyState>No governance actions yet. Preview a playbook to begin.</EmptyState> : <div className="gov-record-list">{shownRecords.map((record) => <RecordCard key={record.action_id} record={record} release={record.playbook_id === 'release-host'} busy={busy} canOperate={role !== 'viewer'} canAdminApprove={role === 'admin'} onConfirm={(item) => { setActiveRecord(item); setConfirming(true) }} onCancel={doCancel} onApprove={doApprove} onReject={doReject} />)}</div>}
       </section>
-      <footer className="gov-footer"><span>PRECOG SOC · SIMULATION</span><span>No real hosts, accounts or network controls are changed.</span></footer>
+      <footer className="gov-footer"><span>No real hosts, accounts or network controls are changed.</span></footer>
     </div>
-    {confirming && active && <div className="gov-modal-backdrop"><section className="gov-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="gov-confirm-title"><p className="gov-kicker">SIMULATED ACTION CONFIRMATION</p><h2 id="gov-confirm-title">Confirm {labelFor(active.playbook_id).toLowerCase()}?</h2><p>This affects {active.preview_snapshot.hosts_affected.map((host) => host.name).join(', ')} in the demo state. Legitimate simulated use may be interrupted; no real network changes occur.</p><div className="gov-form-actions"><button className="gov-button gov-button-quiet" type="button" onClick={() => setConfirming(false)}>Go back</button><button className="gov-button gov-button-primary" type="button" disabled={busy} onClick={doConfirm}>Confirm simulated action</button></div></section></div>}
+    {confirming && active && <div className="gov-modal-backdrop"><section className="gov-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="gov-confirm-title"><h2 id="gov-confirm-title">Confirm {labelFor(active.playbook_id).toLowerCase()}?</h2><p>This affects {active.preview_snapshot.hosts_affected.map((host) => host.name).join(', ')} in the demo state. Legitimate simulated use may be interrupted; no real network changes occur.</p><div className="gov-form-actions"><button className="gov-button gov-button-quiet" type="button" onClick={() => setConfirming(false)}>Go back</button><button className="gov-button gov-button-primary" type="button" disabled={busy} onClick={doConfirm}>Confirm simulated action</button></div></section></div>}
   </main>
 }

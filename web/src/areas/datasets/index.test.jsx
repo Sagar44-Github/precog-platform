@@ -5,18 +5,16 @@ import { Route, Routes } from 'react-router-dom'
 import { StaticRouter } from 'react-router-dom/server.js'
 import { AuthProvider } from '../../shared/AuthContext.jsx'
 import { ThemeProvider } from '../../shared/theme-context.jsx'
-import DatasetsPage, { DatasetComparePage, DatasetDetailPage } from './index.jsx'
+import DatasetsPage, { DatasetDetailPage } from './index.jsx'
 
 function render(path) {
   return renderToStaticMarkup(<StaticRouter location={path}><AuthProvider><ThemeProvider><Routes>
-    <Route path="/datasets" element={<DatasetsPage />} />
-    <Route path="/datasets/compare" element={<DatasetComparePage />} />
-    <Route path="/datasets/:id" element={<DatasetDetailPage />} />
+    <Route path="/forecasts/data" element={<DatasetsPage />} />
+    <Route path="/forecasts/data/:id" element={<DatasetDetailPage />} />
   </Routes></ThemeProvider></AuthProvider></StaticRouter>)
 }
 
-test('dataset directory and deep-link pages provide their workbench headings', () => {
-  assert.match(render('/datasets'), /Dataset workspaces/)
-  assert.match(render('/datasets/demo-6'), /Dataset details/)
-  assert.match(render('/datasets/compare?left=demo-6&right=synth-enterprise-30'), /Compare dataset workspaces/)
+test('the data page and one data pack open from their addresses', () => {
+  assert.match(render('/forecasts/data'), /The networks and recorded data this simulation can use/)
+  assert.match(render('/forecasts/data/demo-6'), /href="\/forecasts\/data"/)
 })
