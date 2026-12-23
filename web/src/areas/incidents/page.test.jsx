@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { StaticRouter } from 'react-router-dom/server.js'
+import { StaticRouter } from 'react-router-dom'
 import { Route, Routes } from 'react-router-dom'
 import IncidentsPage, { IncidentPage } from './index.jsx'
 import { AuthProvider } from '../../shared/AuthContext.jsx'

@@ -46,7 +46,8 @@ async function main() {
     const entry = (readFileSync(join(bundle, 'index.html'), 'utf8').match(/src="([^"]+index-[^"]+\.js)"/) || [])[1]
     check('/app/ serves the committed bundle (same entry script)', entry && served.includes(entry), entry)
     const assets = readdirSync(join(bundle, 'assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(bundle, 'assets', f), 'utf8')).join('\n')
-    for (const text of ['Expiry not reported by the server', 'Live channel frame', 'not recorded on this event', 'Exit focus view', 'Always show controls']) {
+    for (const text of ['Expiry not reported by the server', 'Live channel frame', 'not recorded on this event', 'Exit focus view', 'Always show controls',
+      'What we measured', 'Does it survive?', 'No attack to answer yet', 'Best possible']) {
       check(`the bundle carries this release's text "${text}"`, assets.includes(text))
     }
     const errors = []

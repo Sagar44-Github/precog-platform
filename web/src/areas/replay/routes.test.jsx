@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { StaticRouter } from 'react-router-dom/server.js'
+import { StaticRouter } from 'react-router-dom'
 import { Route, Routes } from 'react-router-dom'
 import { RunComparePage, RunDetailPage, RunListPage, ScenarioBuilderPage, ScenarioLibraryPage } from './index.jsx'
 import AppShell from '../../shared/AppShell.jsx'

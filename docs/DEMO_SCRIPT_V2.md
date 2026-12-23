@@ -1,5 +1,8 @@
 # Precog SOC Demo Script V2 — B3 cases, reports, and replay
 
+> **Older version.** It describes the pages as they were before the page cleanup of December 2026. Use
+> [DEMO_SCRIPT.md](DEMO_SCRIPT.md) for the current project.
+
 **Length:** about 10–12 minutes
 
 **Mode:** local replay simulation

@@ -8,7 +8,8 @@ import './shared/theme.css'
 // Owner: LEAD-CORE. Written once. Nobody else edits this file.
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter basename="/app">
+    {/* No transitions: a click marks the new page at once instead of waiting until it is loaded. */}
+    <BrowserRouter basename="/app" useTransitions={false}>
       <AuthProvider>
         <App />
       </AuthProvider>

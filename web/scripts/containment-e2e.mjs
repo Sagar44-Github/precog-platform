@@ -45,6 +45,15 @@ async function api(page, path, payload) {
 const actionById = async (page, id) => (await api(page, '/api/x/containment/actions')).body.find((a) => a.action_id === id)
 const pendingActions = async (page) => (await api(page, '/api/x/containment/actions')).body.filter((a) => a.status === 'pending_confirmation')
 
+// Asks from here until it is true: Playwright's waitForFunction does not wait for an async condition.
+async function until(what, condition, ms = 60000) {
+  const end = Date.now() + ms
+  while (!(await condition())) {
+    if (Date.now() > end) throw new Error(`waited ${ms / 1000} s for: ${what}`)
+    await new Promise((r) => setTimeout(r, 250))
+  }
+}
+
 async function openReplay(page) {
   await page.goto(`${base}/app/scenarios/replay`, { waitUntil: 'domcontentloaded' })
   await page.locator('.c-app').waitFor({ timeout: 15000 })
@@ -55,10 +64,10 @@ async function openReplay(page) {
 async function freshForecast(page, targetName) {
   const restarted = await api(page, '/api/x/replay/restart', {})
   if (restarted.status !== 200) throw new Error(`replay restart returned ${restarted.status}`)
-  await page.waitForFunction(async () => {
-    const state = await (await fetch('/api/x/state')).json()
+  await until('a new forecast', async () => {
+    const state = (await api(page, '/api/x/state')).body
     return state.forecast?.status === 'pending' && !(state.actions || []).some((a) => a.status === 'pending_confirmation')
-  }, null, { timeout: 60000 })
+  })
   await openReplay(page)
   await page.waitForFunction((name) => {
     const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === `Shadow ${name}`)
@@ -82,10 +91,7 @@ async function main() {
     await openReplay(page)
     const started = await api(page, '/api/x/replay/start', { scenario_id: 'golden-path-shadow', speed: 8 })
     check('golden-path-shadow starts in live mode', started.status === 200, `status ${started.status}`)
-    await page.waitForFunction(async () => {
-      const state = await (await fetch('/api/x/state')).json()
-      return state.forecast?.status === 'pending'
-    }, null, { timeout: 60000 })
+    await until('the first forecast', async () => (await api(page, '/api/x/state')).body.forecast?.status === 'pending')
     const state = (await api(page, '/api/x/state')).body
     const target = state.forecast.targets[0].host_id
     const targetName = state.graph.hosts.find((h) => h.host_id === target)?.name
@@ -166,10 +172,7 @@ async function main() {
     await dialog.waitFor({ timeout: 10000 })
     const [orphan] = await pendingActions(page)
     await page.evaluate(() => { window.history.pushState({}, '', '/app/incidents/alerts'); window.dispatchEvent(new PopStateEvent('popstate')) })
-    await page.waitForFunction(async (id) => {
-      const actions = await (await fetch('/api/x/containment/actions')).json()
-      return actions.find((a) => a.action_id === id)?.status === 'cancelled'
-    }, orphan.action_id, { timeout: 10000 }).then(() => true).catch(() => false)
+    await until('the cancelled request', async () => (await actionById(page, orphan.action_id))?.status === 'cancelled', 10000).catch(() => {})
     const orphanStatus = (await actionById(page, orphan.action_id))?.status
     check('leaving the panel with the dialog open cancels the request on the backend', orphanStatus === 'cancelled', `${orphan.action_id}: ${orphanStatus}`)
 
@@ -177,10 +180,7 @@ async function main() {
     await freshForecast(page, targetName)
     await shadowButton.click()
     await dialog.getByRole('button', { name: 'Confirm shadow' }).click()
-    await page.waitForFunction(async (id) => {
-      const graph = await (await fetch('/api/x/graph')).json()
-      return graph.hosts.find((h) => h.host_id === id)?.state === 'shadowed'
-    }, target, { timeout: 20000 })
+    await until('the shadowed host', async () => (await api(page, '/api/x/graph')).body.hosts.find((h) => h.host_id === target)?.state === 'shadowed', 20000)
     check('Shadow confirmed: the host is shadowed', true)
     const cutButton = page.getByRole('button', { name: `Cut channel on ${targetName}` })
     await cutButton.waitFor({ timeout: 15000 })

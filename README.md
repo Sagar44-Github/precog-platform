@@ -34,7 +34,7 @@ A closed-loop security console that predicts where an attacker will move next an
 
 > **Pages today:** the app has eight pages (Live console with the Crypto Lab and Stego Lab, Scenarios, Incidents, Hosts, Forecast model, Reports, Audit log, Phone app) plus Settings and Help. The phase notes below are history and name the older addresses; every one of them still opens the page that replaced it (`web/src/shared/pages.js`).
 
-> **Phase B1 shell:** the desktop console now has a shared workspace rail, a Ctrl/Cmd+K command palette, dark/light theme support, and a mobile SOC handoff below 1024 px. The desktop and PWA remain one Flask-served web bundle. See [the B1 browser captures](docs/phase-b1/screenshots/) and [Demo Script V2](docs/DEMO_SCRIPT_V2.md). B1 adds no API routes or data contracts.
+> **Show it in ten minutes:** [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) walks an examiner through the front page, the live console, the phone, both labs and the measured results. What changed in the December 2026 rebuild is in the [changelog](docs/CHANGELOG.md).
 
 > **Phase B2 workspaces:** authenticated routes now include `/app/alerts`, `/app/hosts`, `/app/audit`, `/app/system`, and `/app/settings`, with deep-linkable alert and host details. Alerts support filtering, sorting, paging, CSV/JSON export; asset records include explicitly simulated `DEMO-` weaknesses and replay state history. The contract set now has 16 checked schemas. See [B2 browser evidence](docs/phase-b2/) and [B2 requirements/technical addenda](docs/PRD_ADDENDUM_B1.md#phase-b2-product-requirements), [TRD addendum](docs/TRD_ADDENDUM_B1.md#phase-b2-route-and-api-additions).
 
@@ -656,7 +656,7 @@ Run the full product on one Windows laptop, on **localhost**, with no Docker, no
 |---|---|---|
 | **Windows** 10 or 11 | | Primary supported platform (macOS and Linux work too; see the note below) |
 | **Python** | **3.11** (3.11.9 recommended) | Backend; NIDS's pinned libraries are tested on 3.11 |
-| **Node.js** | Current LTS | Builds the React + Vite web app |
+| **Node.js** | Current LTS, at least 22.12 | Builds the React + Vite web app |
 | **Git** | any recent | Clones the repo and installs `attackgraph` from GitHub |
 | Not needed | | Docker, PostgreSQL, a GPU, live packet capture |
 
@@ -747,16 +747,17 @@ The launcher starts the backend in live replay mode, waits for its health check,
 
 | What | URL |
 |---|---|
-| Main entry (redirects into Precog) | <http://localhost:5000/> |
+| Front page | <http://localhost:5000/app/> |
 | Sign in | <http://localhost:5000/app/login> |
-| 3D console (desktop) | <http://localhost:5000/app/console/> |
+| 3D live console (desktop) | <http://localhost:5000/app/console> |
+| The scripted golden path | <http://localhost:5000/app/scenarios/replay> |
 | Mobile app (resize the window to phone width) | <http://localhost:5000/app/mobile/> |
 
 1. **Sign in** as `admin` with the `ADMIN_PASSWORD` you set.
    Optional `analyst` and `viewer` accounts are created only when their password variables are set. Role permissions are resolved from the authenticated account on the server.
-2. Press **Start Golden Path** on the welcome card, or use **Start** in the replay controls.
-3. Watch Workstation A turn red and the violet cones appear. The replay stops at **Waiting for your decision**.
-4. Press **Contain Web Server B** on the console (or on the phone view) and confirm.
+2. Open **Scenarios → Replay** and press **Start** in the replay controls.
+3. Watch Workstation A turn red and the violet forecast appear. The replay stops at **Waiting for your decision**.
+4. Press **Contain Web Server B** there (or on the phone view) and confirm.
 5. The replay resumes, the next move is **blocked**, and the accuracy counter updates.
 
 ### 7. Check it is healthy

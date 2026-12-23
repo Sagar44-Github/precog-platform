@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { StaticRouter } from 'react-router-dom/server.js'
+import { StaticRouter } from 'react-router-dom'
 import { AlertsPanel, AuditVerifyStatus, ChannelFeed, ConsoleContain, ConsoleOutcomeCard, containmentClient, ContainmentConfirmDialog, EngagementTimer, ForecastPanel, LeftRail, NodeDetailPanel, ReportsPanel, ReplayControls, SceneSummary, TimelineStrip, TopBar } from './panels.jsx'
 import { api } from '../../shared/api.js'
 import { AlertVolumeChart, ForecastAccuracyChart } from '../charts/index.jsx'

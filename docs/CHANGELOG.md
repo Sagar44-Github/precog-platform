@@ -1,5 +1,18 @@
 # Changelog
 
+## Rebuild (2026-12-21 to 2026-12-23)
+
+Branch `lead-core-polish`. Commits and test results per step are in `docs/INTEGRATION_LOG.md`, "Rebuild checkpoints".
+
+- **Live console:** every host type is its own animated 3D model in a real room; firewalls are gates, cables carry packets, and the camera follows a break-in.
+- **Crypto Lab and Stego Lab** are full pages: a guided tour, comparisons, real attacks, files up to 256 MB, any picture up to 16 megapixels, sound, six detectors and a survival test.
+- **Pages:** 18 sidebar entries became eight, plus Settings and Help. Old addresses still work.
+- **Front page and sign-in:** one attack told while scrolling, two demos that run in the browser, and the measured results.
+- **Phone:** an Android app (built by GitHub Actions) with notifications and fingerprint confirmation, and a Defend tab: the laptop attacks, the phone defends.
+- **Forecast:** a stronger model in the live console and a test with 2,500 new simulated attacks on each of eight networks. The automatic attacker no longer reads the forecast.
+- **Detection:** an offline anomaly detector that learns normal traffic only, tested on attack types it never saw.
+- **Packages:** Vite 8, React Router 7, Firebase 13.5 and esbuild 0.28 fix ten known vulnerabilities (two critical). Building needs Node.js 22.12 or newer.
+
 ## Phase D5 — real-source builders (2026-11-06)
 
 - Added checksum-staged local builders for LANL Cyber1, CSE-CIC-IDS2018, CIC-IDS2017, CTU-13 text exports, CIC-IoT-2023, ToN_IoT network CSV, UNSW-NB15, and CIDDS-001.

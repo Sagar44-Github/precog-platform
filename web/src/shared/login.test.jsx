@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { StaticRouter } from 'react-router-dom/server.js'
+import { StaticRouter } from 'react-router-dom'
 import { AuthProvider } from './AuthContext.jsx'
 import LoginPage from './LoginPage.jsx'
 import { ThemeProvider } from './theme-context.jsx'
