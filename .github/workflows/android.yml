@@ -17,9 +17,9 @@ jobs:
       run:
         working-directory: android
     steps:
+      # Not with persist-credentials: false. Clearing them early stops at nids-temp, a link to another repository without
+      # a .gitmodules entry. The token can only read (see permissions above) and is removed at the end.
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
