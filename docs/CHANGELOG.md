@@ -1,5 +1,15 @@
 # Changelog
 
+## Phone app, class game and reasons (2026-12-23)
+
+Branch `lead-core-polish`. Commits and test results per step are in `docs/INTEGRATION_LOG.md`, "Rebuild checkpoints", rows 8 to 12.
+
+- **Phone app (PWA):** the project's mobile app now installs from the browser, opens without a connection with the last saved data, asks for the fingerprint (a passkey) before a defence, and gets notifications while it is closed. The Android wrapper stays as an extra.
+- **No Firebase any more in the web app:** notifications use standard web push with the server's own key, so nothing has to be configured.
+- **Class game** (`/app/class`): the class joins with a QR code and votes where the attacker goes next. Precog answers the same question.
+- **Secret photo:** take a photo on the phone, hide a message in it and send it; the Stego Lab on the laptop has to find out.
+- **"Why this computer?"**: the live forecast shows its three reasons, on the laptop and on the phone.
+
 ## Rebuild (2026-12-21 to 2026-12-23)
 
 Branch `lead-core-polish`. Commits and test results per step are in `docs/INTEGRATION_LOG.md`, "Rebuild checkpoints".

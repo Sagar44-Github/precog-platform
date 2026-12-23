@@ -127,7 +127,7 @@ export default function LandingPage() {
         <section id="phone" className="ld-part ld-phone" aria-labelledby="phone-title">
           <div>
             <h2 id="phone-title">The same alarm, in your pocket</h2>
-            <p className="ld-lead">The Android app follows the same attack live. The laptop attacks, the phone defends.</p>
+            <p className="ld-lead">The phone app follows the same attack live. It installs from the browser, on Android and iPhone. The laptop attacks, the phone defends.</p>
             <ul>
               <li><b>Hear of it.</b> A notification when a computer is taken over, even while the app is closed.</li>
               <li><b>Know what comes next.</b> The three most likely targets, with their odds.</li>

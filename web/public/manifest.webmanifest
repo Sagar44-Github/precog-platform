@@ -17,6 +17,11 @@
     { "src": "/app/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "/app/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    { "src": "/app/landing/phone-home-dark.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "The home screen during a simulated attack" },
+    { "src": "/app/landing/phone-forecast-dark.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "The three most likely targets, with their odds" },
+    { "src": "/app/landing/phone-confirm-dark.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Slide to confirm a response" }
+  ],
   "shortcuts": [
     { "name": "Defend", "url": "/app/mobile/defend", "icons": [{ "src": "/app/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Secret photo", "url": "/app/mobile/secret", "icons": [{ "src": "/app/icons/icon-192.png", "sizes": "192x192" }] },

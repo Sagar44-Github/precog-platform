@@ -197,6 +197,21 @@ The routes are generated, the sample counts are modest, and there are no route t
 **What would you do next?**  
 Obtain a legally usable, time-stamped dataset with defensible host-to-host route labels; evaluate chronologically on held-out environments; expand and validate detector modes separately; then study richer graph-conditioned models and calibration. Keep the simulation boundary until any production integration has its own security and operational review.
 
+**Is a PWA really a mobile app?**
+It installs from the browser, has its own icon and window, opens without a connection, uses the camera and the fingerprint reader, and receives notifications while it is closed. One code base runs on Android, iPhone and the desktop, and an update needs no store. What it cannot do: run code in the background for long, or appear in the Play Store without a wrapper.
+
+**How does the fingerprint work without the server seeing it?**
+The phone holds a private key (a passkey) and unlocks it with the fingerprint. The server sends a one-time challenge, the phone signs it, and the server checks the signature with the public key. For a defence, the challenge belongs to that one action, so an old signature is useless. Code: `lead-core/backend/addons/phone/passkeys.py`.
+
+**How do notifications work without Firebase?**
+Browsers have a standard for it. The phone's browser gives the server an address at its own push service; the server encrypts each message for that one phone (RFC 8291) and proves who it is with a signature (RFC 8292). The push service cannot read the message. Code: `lead-core/backend/addons/phone/web_push.py`.
+
+**Why does Precog name a certain computer?**
+The model multiplies three factors: how easy the move is, how valuable the target is, and what earlier attackers did. The panel shows each factor against the average computer in reach. Multiplied and scaled to 100% they are the forecast itself, so the explanation is not made up afterwards.
+
+**Is the class game fair?**
+The attacker's move is drawn before the vote opens, from the same rule as the simulated attacks Precog learned from: ease and value, with luck. It sees neither votes nor the forecast, and nothing about the answer is sent to a phone before the vote closes. In 240 simulated rounds blind guessing was right 26% of the time, Precog 43%, and always taking the best mix of ease and value also 43%. A class can win.
+
 ## Plain-language project questions
 
 These are the broader questions a guide may ask to understand the purpose and judgment behind the project. Keep answers conversational and connect each choice to the project’s scope.
@@ -317,6 +332,7 @@ The demo replay calls the vendored NIDS Isolation Forest detector. The project d
 - Precog algorithm and runtime: `lead-core/precog/precog_engine/model.py`, `lead-core/precog/precog_engine/engine.py`, `lead-core/precog/precog_engine/technique_layer.py`
 - Live console forecast: `lead-core/precog/precog_engine/choice.py`, `train_forecast` in `lead-core/backend/addons/lab/netgen.py`
 - Larger tests: `lead-core/precog/tools/evaluate_fresh.py`, `detect/offline_model/run_anomaly.py`
+- Phone app: `lead-core/backend/addons/phone/`, `web/src/areas/pwa/`, `web/public/sw.js`; class game: `lead-core/backend/addons/classgame/`, `web/src/areas/classgame/`
 - Evaluation: `lead-core/precog/precog_engine/evaluation.py`, `lead-core/precog/precog_engine/metrics.py`, `lead-core/precog/tools/evaluate_precog.py`
 - Workspace isolation: `lead-core/backend/addons/workspaces.py`, `docs/WORKSPACES.md`
 - Current prediction analysis and caveats: `docs/PRECOG_PREDICTION_AUDIT.md`

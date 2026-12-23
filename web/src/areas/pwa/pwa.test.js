@@ -53,6 +53,11 @@ test('the manifest is complete and its files exist', () => {
     const png = readFileSync(publicFile(src.replace('/app/', '')))
     assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src)
   }
+  for (const { src, sizes } of manifest.screenshots) {
+    const webp = readFileSync(publicFile(src.replace('/app/', ''))) // an extended (VP8X) WebP keeps its size, minus one, at byte 24
+    assert.equal(webp.toString('latin1', 12, 16), 'VP8X', src)
+    assert.equal(`${webp.readUIntLE(24, 3) + 1}x${webp.readUIntLE(27, 3) + 1}`, sizes, src)
+  }
 })
 
 test('the offline list holds the phone app and what it imports, not the console', () => {

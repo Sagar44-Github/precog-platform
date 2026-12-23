@@ -101,6 +101,16 @@ Passwords become keys with Argon2id. Detectors: pairs of values (`detect_events.
 traces of an earlier JPEG, reading the last bits, and the repeating pattern of `robust`. RS and sample pairs are
 calibrated against a copy of the same picture saved once more as JPEG.
 
+#### Photos from the phone app (`/app/console/stego/phone`, code `addons/phone/secret_photo.py`)
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/phone/photos` | multipart: `photo`; `way` (`none`, `easy`, `disguised`, `tough`); `text` (1 to 200 bytes) | The photo's id. The newest four of each user are kept, in memory |
+| GET | `/phone/photos` | - | For the phone: each photo and whether it was `caught`, `fooled` the tests, ... |
+| GET | `/phone/photos/arrived` | - | For the laptop: the same photos, without a word about what is inside |
+| POST | `/phone/photos/<id>/check` | - | The six detectors' report, as in `/lab/stego/inspect` |
+| POST | `/phone/photos/<id>/truth` | - | Only after the check: what was hidden, read out of the picture itself |
+
 ## Cyber range
 
 | Method | Path | Body / query | Returns |

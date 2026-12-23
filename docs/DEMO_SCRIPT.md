@@ -5,29 +5,39 @@ is [crypto_stego_demo_script.md](crypto_stego_demo_script.md); the version-2 scr
 
 ## Before they arrive
 
-```powershell
-.venv\Scripts\python.exe lead-core\backend\run_app.py --phone
-```
+Use the hosted site for a demo with phones, because a phone installs the app, uses the fingerprint and gets notifications
+only from an `https` address: `https://precog-soc.onrender.com/app/`. **Open it ten minutes early**: the free host sleeps
+and needs about a minute to wake up. It also forgets everything when it sleeps, so set up the phone after that.
 
-1. Open `http://127.0.0.1:5000/app/` on the laptop and sign in once, so the pages are loaded.
-2. Phone: same Wi-Fi, open the **Precog SOC** app, type the address the server printed, sign in with the **same account**.
-   No phone at hand? Open `http://127.0.0.1:5000/app/mobile/defend` in a second, narrow window.
-3. Windows may ask whether Python may use the network. The phone can only connect if you allow private networks.
+1. Laptop: open the hosted site and sign in.
+2. Phone: on the laptop choose **Phone app** and scan the code beside it. Sign in with the **same account**.
+3. Phone, card **Set up this phone**: **Install**, then open the app from the home screen, then turn on the fingerprint
+   and the notifications.
+
+No internet? Start the server on the laptop. Everything works in its browser, and a narrow second window with
+`http://127.0.0.1:5000/app/mobile/defend` plays the phone:
+
+```powershell
+.venv\Scripts\python.exe lead-core\backend\run_app.py
+```
 
 ## The ten minutes
 
 | Time | Where | Do | Say |
 |---|---|---|---|
 | 0:00 | Front page `/app/` | Scroll slowly through **How it works** | "One attack from break-in to response. Precog names the next target before the attacker moves." |
-| 1:00 | Front page, **Try it yourself** | Lock a message, then change one bit on the way. Hide a message in the picture, then send it as a JPEG | "Both really run in this browser. One changed bit and the message is refused; one JPEG and the hidden text is gone." |
-| 2:00 | **Live console**, network `demo-6`, mode **Sandbox**, **Start** | **Initial access** on the suggested laptop. Repeat it if the attempt fails, because attempts are partly luck | "Red is what happened. Violet is what Precog expects next, with its confidence." |
-| 3:00 | Phone, **Defend** | Read the forecast, tap **Shadow** or **Contain**, confirm with the fingerprint | "The laptop attacks, the phone defends. Look at the laptop: the shield closes there too." |
-| 4:30 | Live console | Attack the shadowed or contained host | "A shadowed host leads the attacker into a decoy; a contained one blocks the move." |
-| 5:00 | **Crypto Lab** | Press **Play** on the tour, then open **Ciphers** (the picture under ECB) and **Attacks** | "The same picture under four ciphers: under ECB you can still see it." |
-| 6:30 | **Stego Lab** | Drag the before/after line, then **Detect** and **Does it survive?** | "You cannot see the difference, but these tests can." |
-| 8:00 | **Forecast model → How good is it?** | Point at the chart | "2,500 new attacks on each of eight networks. Precog beats simple rules on all of them, and the line shows the best anyone could reach." |
-| 9:00 | Same page, right chart | Point at **Bot** | "This detector learns only normal traffic, so new attack types are not new to it. It still misses bots, and it costs 5% false alarms." |
-| 9:40 | **Audit log** | Show the verified chain | "Every step was recorded, and the record cannot be changed unnoticed." |
+| 0:45 | **Live console**, network `demo-6`, mode **Sandbox**, **Start** | **Initial access** on the suggested laptop. Repeat it if the attempt fails, because attempts are partly luck | "Red is what happened. Violet is what Precog expects next." |
+| 1:30 | Side panel, **Forecast** | Point at **Why ...?** | "Not only a percentage: it is easier to reach, more valuable, or attacked more often before. These three numbers are the calculation itself." |
+| 2:15 | Phone | Show the notification, open it, tap **Contain**, confirm with the fingerprint | "The laptop attacks, the phone defends. Without my fingerprint the server refuses. Look at the laptop: the shield closes there too." |
+| 3:15 | Phone, airplane mode on | Open the app again, then airplane mode off | "It still opens and shows the last data. It does not offer to defend, because nothing could arrive." |
+| 3:45 | Phone, Home, **Secret photo**; laptop, **Stego Lab**, **From a phone** | Take a photo, **Hide it simply**, send it. Let them guess, then **Show the truth**. Send one more **in disguise** | "The first one is caught. The second one usually gets past all six tests." |
+| 5:15 | **Crypto Lab** | **Ciphers** (the picture under ECB), then one attack | "The same picture under four ciphers: under ECB you can still see it." |
+| 6:00 | **Class game**, **Open a room** (3 rounds, 25 s), **Full screen** | Everybody scans the code and joins. **Start the game** | "Where does the attacker go next? Vote. Precog answers the same question." |
+| 9:00 | Game over | Read the result: class against Precog | "Guessing blindly is right one time in four. Precog is right a bit more than four times in ten, and so is a careful player." |
+| 9:30 | **Forecast model**, **How good is it?** | Point at the chart | "2,500 new attacks on each of eight networks, next to simple rules and the best anyone could reach." |
+
+Longer version: the front page's **Try it yourself**, **Stego Lab**, **Does it survive?**, the anomaly detector on
+**How good is it?** and the **Audit log**.
 
 ## Say these limits yourself
 
@@ -37,7 +47,9 @@ is [crypto_stego_demo_script.md](crypto_stego_demo_script.md); the version-2 scr
 
 ## If something goes wrong
 
-- **The phone does not connect:** both devices must be on the same Wi-Fi, and Windows must allow Python on private networks.
-  The narrow browser window does the same job.
+- **The class cannot open the code:** the address must be the hosted one. A code from `127.0.0.1` works only on the laptop,
+  and the page says so.
+- **Notifications do not come:** open the phone app once. After the server slept, it registers again by itself.
+- **A phone lost its place in the game:** opening the code again brings the same player back while the room is open.
 - **"No attack to answer yet" on the phone:** the laptop must be signed in with the same account and have pressed **Start**.
 - **The 3D view is slow on a projector:** press **Lite 2D**, or **Shift+F** for the console alone.

@@ -32,7 +32,7 @@ A closed-loop security console that predicts where an attacker will move next an
 > [!IMPORTANT]
 > **This is a simulation.** The platform runs in **Replay Mode**: pre-recorded and scripted attack events are replayed through the same live pipeline that real traffic would use. No scan, exploit or attack tool is ever run against a real network, device or infrastructure, and **Contain** only changes an in-memory status and writes a log line.
 
-> **Pages today:** the app has eight pages (Live console with the Crypto Lab and Stego Lab, Scenarios, Incidents, Hosts, Forecast model, Reports, Audit log, Phone app) plus Settings and Help. The phase notes below are history and name the older addresses; every one of them still opens the page that replaced it (`web/src/shared/pages.js`).
+> **Pages today:** the app has eight pages (Live console with the Crypto Lab and Stego Lab, Scenarios, Incidents, Hosts, Forecast model, Reports, Audit log, Phone app) plus the Class game, Settings and Help. The phase notes below are history and name the older addresses; every one of them still opens the page that replaced it (`web/src/shared/pages.js`).
 
 > **Show it in ten minutes:** [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) walks an examiner through the front page, the live console, the phone, both labs and the measured results. What changed in the December 2026 rebuild is in the [changelog](docs/CHANGELOG.md).
 
@@ -149,9 +149,10 @@ Every tool in this category answers **"what happened?"** Precog SOC targets the 
 | 🕸️ | **Live attack graph** | A `networkx` graph of hosts and observed connections; hosts are `normal`, `compromised` or `contained` |
 | 🔮 | **Precog forecast** | Top-3 likely next hosts with confidence, a likely-next-technique hint, and self-scoring (hit, miss or blocked hit) |
 | 🧊 | **3D SOC console** | Three.js scene with shape-coded hosts, forecast cones, replay controls, an alert timeline and a live accuracy counter |
-| 📱 | **Android app** ([`android/`](android/README.md)) | Home, Alerts, Forecast, Defend and History; notifications while it is closed, a fingerprint before a response, no Firebase or internet needed; the same screens also run in a browser (PWA) |
+| 📱 | **Phone app (PWA)** | The project's mobile app: installs from the browser, opens without a connection, confirms a defence with the fingerprint and sends notifications. Home, Alerts, Forecast, Defend, History and Secret photo. A small [Android wrapper](android/README.md) exists as an extra |
+| 🎓 | **Class game** | The class scans a QR code and votes on their phones where the attacker goes next; Precog plays along |
 | 🛡️ | **Contain, safely** | Two-step propose and confirm, a 60-second expiry, a clear **SIMULATION** label and a re-evaluation of the outcome |
-| 🔔 | **Push alerts** | Firebase web push for `HIGH` severity; the in-app feed still shows every alert if push is unavailable |
+| 🔔 | **Notifications** | Standard web push: a computer was taken over, and what is probably next. No Firebase account or key needed; the app shows everything without them, too |
 | 📊 | **Charts** | Chart.js calibration chart (stated confidence vs observed hit rate) and alert volume by severity |
 | ▶️ | **Replay controls** | Start, pause, resume, restart and 1x, 2x, 4x speed; the same file and speed always give the same result |
 
@@ -428,7 +429,7 @@ flowchart TB
         CON["3D console"]:::reused
         MOB["Mobile PWA"]:::reused
         CH["Charts"]:::neutral
-        PUSH["Push (FCM)"]:::neutral
+        PUSH["Web push"]:::neutral
     end
 
     S1 --> RC --> DB
@@ -485,8 +486,8 @@ flowchart TB
 | **Precog Engine** | Top-3 next-host forecast, technique hint, forecast resolution and metrics | LEAD-CORE |
 | **World state and API** | One in-memory state with a **version counter**; REST routes under `/api/x`; serves the web app at `/app/` | LEAD-CORE |
 | **Containment and re-evaluation** | Propose, confirm, simulated isolation, then check whether the chain ended | VIZ |
-| **3D console, charts, push** | Three.js scene, Chart.js components, Firebase notifications | VIZ |
-| **Mobile web app (PWA)** | Installable app: alerts, forecast, one-tap Contain, history | GRAPH (LEAD-CORE assisting) |
+| **3D console, charts, push** | Three.js scene, Chart.js components, notifications | VIZ |
+| **Mobile web app (PWA)** | Installable app: alerts, forecast, defending with the fingerprint, offline view, secret photo | GRAPH (LEAD-CORE assisting) |
 
 ### How the clients stay live: polling with a version number
 
@@ -520,11 +521,11 @@ flowchart LR
         HB["One free backend host<br/>same Flask app, HTTPS"]
         PH["Phone<br/>installed PWA"] --> HB
     end
-    FCM["Firebase Cloud Messaging"] -.push.-> PH
-    HB -.send.-> FCM
+    PS["Push service of the phone browser"] -.encrypted message.-> PH
+    HB -.send.-> PS
 
     classDef box fill:#1a2230,stroke:#66758f,color:#e6edf3
-    class LB,LBR,HB,PH,FCM box
+    class LB,LBR,HB,PH,PS box
     style L fill:#0b0f14,stroke:#14b8a6,color:#9aa7b8
     style H fill:#0b0f14,stroke:#38bdf8,color:#9aa7b8
 ```
@@ -582,7 +583,8 @@ flowchart LR
 | 3D | **Three.js** | Own scene: every host type is its own animated model, in rooms with cables and gates |
 | Charts | **Chart.js** | Calibration and alert-volume charts |
 | Mobile | Web app manifest + service worker (PWA) | Scope `/app/`; HTTPS when hosted |
-| Push | **Firebase Cloud Messaging** web push | Needs HTTPS when hosted |
+| Push | Standard **web push** (RFC 8291, RFC 8292), own code on `cryptography` | Needs HTTPS when hosted |
+| Fingerprint | **Passkeys** (WebAuthn), checked by own code on `cryptography` | Needs HTTPS when hosted; the fingerprint itself never leaves the phone |
 | Validation / tests | `jsonschema`, `pytest` | Contract and unit tests |
 | Build tools | Antigravity and other AI coding tools | AI-assisted development throughout |
 
@@ -770,20 +772,20 @@ A small JSON status object means the backend is up. If the page loads but shows 
 
 ### Put it on a phone
 
-**The Android app** needs only the laptop and a shared Wi-Fi. Get the APK from **GitHub → Actions → Android app → Artifacts**, start the server with `run_app.py --phone`, and type the address it prints into the app. To play laptop against phone, sign in with the same account on both, attack in the **Live console** and answer in the phone's **Defend** tab. Details: [`android/README.md`](android/README.md).
+The phone app is a **PWA**: a web app that installs from the browser. A phone installs only from an **HTTPS** address, so it uses the hosted version. The included Render Blueprint runs the whole app (server plus built web app) on one free host.
 
-**In a phone's browser**, the web version can only be installed from a **hosted HTTPS address**, so for that the whole app (backend plus built web app) runs on one free backend host. The included Render Blueprint provides that service.
-
-1. Push the repository to GitHub and create a Render Blueprint deployment from `render.yaml`.
-2. Set `ADMIN_PASSWORD` in Render's dashboard. Firebase settings are optional; leave them empty if push alerts are not needed. `SECRET_KEY` is generated by the Blueprint.
-3. The Blueprint deploys the committed web bundle and starts the Flask service with **one worker only** because state is in memory:
+1. Create a Render Blueprint deployment from `render.yaml` and set `ADMIN_PASSWORD` in Render's dashboard. `SECRET_KEY` is generated; keep it, because passkeys and notifications depend on it.
+2. The Blueprint starts the server with **one worker only**, because state is in memory:
 
    ```bash
    cd lead-core/backend && gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT wsgi:application
    ```
 
-4. Confirm the deployment at `/api/x/health`, then open the HTTPS address in **Chrome on Android**, sign in, and use **Add to Home screen** / **Install app**.
-5. Start the Golden Path on the laptop; the phone's live console follows the same replay. Push alerts are optional and need Firebase credentials plus notification permission.
+3. On the laptop, open the hosted address and choose **Phone app**. Scan the code beside it with the phone and sign in with the same account.
+4. The card **Set up this phone** does the rest: **Install**, **Use my fingerprint**, **Notifications**. On an iPhone, install first (Share, then Add to Home Screen); notifications need iOS 16.4 or newer.
+5. Play laptop against phone: attack in the **Live console**, answer in the phone's **Defend** tab.
+
+Without internet, the [Android wrapper](android/README.md) shows the same screens over a shared Wi-Fi: start the server with `run_app.py --phone` and type the address it prints.
 
 > [!WARNING]
 > Free hosts may sleep or lose their disk. **Wake and test the hosted app before a demo.** Localhost is the primary demo, and a recorded video of a perfect run is the backup. `gunicorn` is for the Linux host; on Windows use `python run_app.py`. NIDS's own `run.py` is never used because it starts Flask in debug mode.
@@ -813,7 +815,7 @@ A small JSON status object means the backend is up. If the page loads but shows 
 | `DETECTOR_MODE` | `nids` or `scripted` | `scripted` takes labels from the scenario file if NIDS's detector cannot run |
 | `FORECAST_SOURCE` | `repo` or `lookup` | `lookup` uses the rule-based ATT&CK table instead of the exported Markov table |
 | `REPLAY_SPEED` | number | Replay speed factor |
-| `FCM_PROJECT_ID` + Firebase private credentials | | Push notifications (values are never committed) |
+| `PUSH_CONTACT` | `mailto:` address | Optional: whom a push service may contact about this server. Notifications work without it |
 
 <a id="troubleshooting"></a>
 
@@ -833,7 +835,7 @@ A small JSON status object means the backend is up. If the page loads but shows 
 | A **401** from an `/api/x` route | You are signed out; the web app returns you to the login screen |
 | "This request expired. Try again." | A containment confirmation expires after 60 seconds; propose it again |
 | "No forecast available" | A forecast could not be produced; the loop continues |
-| Push notifications do not arrive | Push needs HTTPS and notification permission; alerts still appear in the in-app feed |
+| Push notifications do not arrive | They need HTTPS and the permission. After the server restarted, open the app once: it registers again by itself |
 | The hosted app is asleep or down | Demo on localhost, or play the recorded backup video |
 | A scenario file is rejected | It was invalid; the previous state is kept and the error says why |
 
@@ -872,6 +874,7 @@ pytest
 | **Forecast** | The full forecast, the Contain button, a 2D attack path and the outcome of the last resolved forecast |
 | **Defend** | The Live console's session on the phone: the plan, the forecast and up to four answers (shadow, contain, cut); the laptop attacks, the phone defends |
 | **History** | Accuracy and calibration chart, past sessions, the offline detection report and an "all data is simulated" note |
+| **Secret photo** (from Home) | Take a photo, hide a message in it and send it; the laptop's Stego Lab has to find out |
 
 ### 3D console
 
@@ -960,7 +963,11 @@ The product's own screens use the add-on endpoints under **`/api/x`**, so they n
 | `POST` | `/api/x/replay/step` | Advance one event from paused state |
 | `POST` | `/api/x/replay/restart` | Restart |
 | `GET` | `/api/x/mobile/news` | What the Android app announces while it is closed: break-ins, forecasts, high-risk alerts |
-| `POST` | `/api/x/push/register` | Register a phone's push token |
+| `POST` | `/api/x/phone/passkey/options`, `register`, `login`, `off` | The fingerprint (passkey) of the phone app |
+| `GET`, `POST` | `/api/x/phone/push`, `push/subscribe`, `push/unsubscribe` | Notifications through standard web push |
+| `GET`, `POST` | `/api/x/phone/photos`, `photos/arrived`, `photos/<id>/check`, `photos/<id>/truth` | Secret photos: sent by the phone, judged by the Stego Lab |
+| `GET`, `POST` | `/api/x/class/room`, `room/network`, `room/next`, `room/close`, `room/again`, `room/remove`, `room/end` | The class game: the host's room |
+| `GET`, `POST` | `/api/x/class/join`, `class/play/<code>`, `class/vote` | The class game: players, without an account |
 
 </details>
 
@@ -1078,7 +1085,9 @@ repository-root/
 │           ├── mobile/             all phone screens                        (GRAPH)
 │           ├── console/            3D console                               (VIZ)
 │           ├── charts/             Chart.js components                      (VIZ)
-│           └── push/               Firebase + notifications                 (VIZ)
+│           ├── push/               notifications                            (VIZ)
+│           ├── pwa/                install, offline, fingerprint            (LEAD-CORE)
+│           └── classgame/          the class game: big screen and phones     (LEAD-CORE)
 │
 └── docs/                           project documents + assets/
 ```
@@ -1286,7 +1295,8 @@ The repository, folders and branches use the **aliases**; the table above maps t
 |---|---|
 | 3D visualization and SOC console | Three.js (first version on `vasturiano/3d-force-graph`) |
 | Charts | `chartjs/Chart.js` |
-| Push notifications | Firebase Cloud Messaging (web push) |
+| Push notifications | Standard web push, own code (first version on Firebase) |
+| QR codes | `kazuhikoarase/qrcode-generator` |
 | Containment and re-evaluation | Wazuh Active Response as a pattern (simulated) |
 
 </details>
