@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppShell from './shared/AppShell.jsx'
 import { LoginPage, RequireAuth } from './shared/AuthContext.jsx'
 import { LoadingState } from './shared/components.jsx'
+import ErrorBoundary from './shared/ErrorBoundary.jsx'
 import { ThemeProvider } from './shared/theme-context.jsx'
 
 const ConsoleApp = lazy(() => import('./areas/console/index.jsx'))
@@ -31,11 +32,13 @@ const DatasetDetailPage = lazy(() => import('./areas/datasets/index.jsx').then((
 const DatasetComparePage = lazy(() => import('./areas/datasets/index.jsx').then((module) => ({ default: module.DatasetComparePage })))
 const DatasetUploadPage = lazy(() => import('./areas/datasets/upload.jsx'))
 const CryptoLabPage = lazy(() => import('./areas/labs/crypto/CryptoPage.jsx'))
+const StegoLabPage = lazy(() => import('./areas/labs/stego/StegoPage.jsx'))
 const MobileApp = lazy(() => import('./areas/mobile/index.jsx'))
 import { UiPreferencesProvider } from './shared/ui-preferences.jsx'
 
 function WorkspacePage({ children }) {
-  return <RequireAuth><AppShell><Suspense fallback={<LoadingState />}>{children}</Suspense></AppShell></RequireAuth>
+  const { pathname } = useLocation()
+  return <RequireAuth><AppShell><ErrorBoundary at={pathname}><Suspense fallback={<LoadingState />}>{children}</Suspense></ErrorBoundary></AppShell></RequireAuth>
 }
 
 // Owner: LEAD-CORE. Written once. Nobody else edits this file.
@@ -78,6 +81,7 @@ export default function App() {
         <Route path="/console-classic/*" element={<WorkspacePage><ConsoleApp /></WorkspacePage>} />
         <Route path="/console" element={<WorkspacePage><RangeApp /></WorkspacePage>} />
         <Route path="/console/crypto/:section?" element={<WorkspacePage><CryptoLabPage /></WorkspacePage>} />
+        <Route path="/console/stego/:section?" element={<WorkspacePage><StegoLabPage /></WorkspacePage>} />
         <Route path="/console/*" element={<Navigate to="/console" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

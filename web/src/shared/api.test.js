@@ -158,7 +158,7 @@ test('API errors keep structured details such as an over-capacity trace', async 
   const original = globalThis.fetch
   globalThis.fetch = async () => ({ ok: false, status: 422, json: async () => ({ error: { code: 'over_capacity', message: 'too big', details: { capacity_bytes: 10 } } }) })
   t.after(() => { globalThis.fetch = original })
-  await assert.rejects(api.stegoEmbed({ message: 'x' }), (error) => error.status === 422 && error.code === 'over_capacity' && error.details.capacity_bytes === 10)
+  await assert.rejects(api.stegoHide({ text: 'x' }), (error) => error.status === 422 && error.code === 'over_capacity' && error.details.capacity_bytes === 10)
 })
 
 test('containment, channel, audit and security helpers send the right requests', async (t) => {

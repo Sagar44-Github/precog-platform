@@ -21,10 +21,3 @@ export function benchmarkCsv(bench) {
     (bench?.rows || []).map((r) => [r.bytes, r.runs, r.encrypt_ms.mean, r.encrypt_ms.std, r.decrypt_ms.mean, r.throughput_mb_s, r.ciphertext_entropy]),
   )
 }
-
-export function sweepCsv(sweep) {
-  return toCsv(
-    ['payload_bytes', 'utilisation', 'mse', 'psnr_db', 'ssim', 'chi_p', 'suspicious', 'changed_pixels_pct'],
-    (sweep?.rows || []).map((r) => [r.payload_bytes, r.utilisation, r.mse, r.psnr_db, r.ssim, r.chi_p, r.suspicious, r.changed_pixels_pct]),
-  )
-}

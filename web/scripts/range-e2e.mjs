@@ -3,7 +3,7 @@
 // password (never printed), its own SQLite file and data folder, so the developer's .env is never read.
 //
 //   node scripts/range-e2e.mjs                 full run, screenshots + video + report in web/e2e-artifacts/
-//   RANGE_E2E_ONLY=boot,crypto node scripts/range-e2e.mjs    run selected steps
+//   RANGE_E2E_ONLY=boot,labs-and-back node scripts/range-e2e.mjs    run selected steps
 //   RANGE_E2E_PERF=1 node scripts/range-e2e.mjs               also measure office-40 / enterprise-120 / datacenter-150
 //   RANGE_E2E_VIDEO=1 node scripts/range-e2e.mjs              also record a video (slow under software WebGL)
 //   RANGE_E2E_GPU=1 node scripts/range-e2e.mjs                render on the GPU (headless) instead of SwiftShader
@@ -143,11 +143,9 @@ async function lastEvent(page) {
   })
 }
 
-let currentStep = null
 
 async function step(name, fn, page) {
   if (only && !only.has(name)) return null
-  currentStep = name
   const started = Date.now()
   const entry = { name, ok: false, ms: 0, notes: [] }
   report.steps.push(entry)
@@ -183,15 +181,12 @@ async function main() {
     // This suite covers the full console: run it in the Advanced interface, with first-visit notes and tours already seen.
     await context.addInitScript(() => { try { localStorage.setItem('precog.range.ui', 'advanced'); localStorage.setItem('precog.range.hint-camera', 'done'); localStorage.setItem('precog.range.tours', JSON.stringify({ done: ['welcome'] })) } catch { /* ignore */ } })
     const page = await context.newPage()
-    // The over-capacity check asks the server for a 422 on purpose; that one response is expected.
-    const expected422 = (text) => /status of 422/.test(text) && currentStep === 'stego-lab'
-    page.on('console', (msg) => { if (msg.type() === 'error' && !expected422(msg.text())) report.consoleErrors.push(msg.text().slice(0, 400)) })
+    page.on('console', (msg) => { if (msg.type() === 'error') report.consoleErrors.push(msg.text().slice(0, 400)) })
     page.on('pageerror', (err) => { report.pageErrors.push(String(err.message || err).slice(0, 400)); if (process.env.RANGE_E2E_VERBOSE) console.log('PAGEERROR', err.stack || err) })
     page.on('console', (msg) => { if (process.env.RANGE_E2E_VERBOSE && msg.type() !== 'debug') console.log('CONSOLE', msg.type(), msg.text().slice(0, 600)) })
     page.on('response', (res) => {
       const url = res.url()
-      const expected = res.status() === 422 && currentStep === 'stego-lab' && /\/api\/x\/lab\/stego\/embed$/.test(url)
-      if (!expected && (res.status() >= 500 || (res.status() >= 400 && !/\/api\/x\/range\/session\?since=0&network=1$|\/api\/session$|\/api\/me$/.test(url)))) report.httpErrors.push(`${res.status()} ${url.replace(base, '')}`)
+      if (res.status() >= 500 || (res.status() >= 400 && !/\/api\/x\/range\/session\?since=0&network=1$|\/api\/session$|\/api\/me$/.test(url))) report.httpErrors.push(`${res.status()} ${url.replace(base, '')}`)
     })
 
     await step('login', async () => {
@@ -349,54 +344,23 @@ async function main() {
       return { views, phong, hasPipeline: /clip = P·eye/.test(text) }
     }, page)
 
-    await step('crypto-lab', async () => {
-      await page.getByRole('button', { name: 'Crypto Lab' }).click()
-      await page.locator('[data-panel="crypto"] textarea').waitFor()
-      await page.getByRole('button', { name: /Encrypt & trace/ }).click()
-      await page.locator('[data-panel="crypto"] .rng-badge.ok').waitFor({ timeout: 15000 })
-      await page.waitForTimeout(3500)
-      const st = await page.evaluate(() => window.__precogRange.stage())
-      const engine = await shot(page, '14-crypto-engine')
-      await assertFits(page, 'crypto lab')
-      // Decrypt: the server checks the GCM tag first, then runs the traced inverse cipher.
-      await page.locator('[data-panel="crypto"]').getByRole('button', { name: 'Decrypt', exact: true }).click()
-      const decrypted = page.locator('[data-panel="crypto"] p.rng-good', { hasText: 'Tag verified, then decrypted' })
-      await decrypted.waitFor({ timeout: 10000 })
-      const plain = await decrypted.locator('code').innerText()
-      if (plain !== 'exfil: payroll.csv — beacon 7') throw new Error(`decrypt returned "${plain}"`)
-      const matches = await page.locator('[data-panel="crypto"] .rng-kv dd').filter({ hasText: 'traced inverse cipher' }).innerText()
-      if (!/^yes .*matches the library/.test(matches)) throw new Error(`decrypt check: ${matches}`)
-      await page.getByRole('button', { name: 'Flip & send' }).click()
-      await page.locator('[data-panel="crypto"] .rng-result').waitFor({ timeout: 10000 })
-      await page.waitForTimeout(1600)
-      const tamper = await shot(page, '15-crypto-tamper-avalanche')
-      const katex = await page.locator('[data-panel="crypto"] .katex').count()
-      if (katex < 2) throw new Error('KaTeX equations missing')
-      return { stage: st, katex, engine, tamper }
-    }, page)
-
-    await step('stego-lab', async () => {
-      await page.getByRole('button', { name: 'Stego Lab' }).click()
-      await page.locator('[data-panel="stego"] textarea').waitFor()
-      await page.locator('[data-panel="stego"]').getByRole('button', { name: 'Embed', exact: true }).click()
-      await page.locator('[data-panel="stego"] .rng-metrics').waitFor({ timeout: 15000 })
-      await page.waitForTimeout(3000)
-      const embed = await shot(page, '16-stego-height-fields')
-      await assertFits(page, 'stego lab')
-      await page.locator('[data-panel="stego"]').getByRole('button', { name: 'Extract', exact: true }).click()
-      await page.locator('[data-panel="stego"] h3.rng-good', { hasText: 'Extracted' }).waitFor({ timeout: 10000 })
-      const extracted = await page.locator('[data-panel="stego"] p', { hasText: 'Message:' }).innerText()
-      if (!extracted.includes('matches the original')) throw new Error(`extract: ${extracted}`)
-      await page.locator('[data-panel="stego"] input[type="range"]').fill('7')
-      await page.waitForTimeout(500)
-      const planes = await shot(page, '17-stego-bit-plane-7')
-      await page.locator('[data-panel="stego"]').getByRole('button', { name: 'Wrong key' }).click()
-      await page.locator('[data-panel="stego"] h3.rng-bad').waitFor({ timeout: 10000 })
-      await page.waitForTimeout(1200)
-      const wrong = await shot(page, '18-stego-wrong-key')
-      await page.locator('[data-panel="stego"]').getByRole('button', { name: 'Over capacity' }).click()
-      await page.locator('[data-panel="stego"] h3', { hasText: 'over capacity' }).waitFor({ timeout: 10000 })
-      return { embed, planes, wrong }
+    await step('labs-and-back', async () => {
+      // The view bar opens the lab pages (labs-e2e.mjs tests them); the session waits on the server meanwhile.
+      const before = await lastEvent(page)
+      const opened = {}
+      for (const [name, path] of [['Crypto Lab', '/console/crypto'], ['Stego Lab', '/console/stego']]) {
+        await page.locator('.rng-rail').getByRole('link', { name, exact: true }).click()
+        await page.locator('.lab-page h2', { hasText: name }).waitFor({ timeout: 15000 })
+        opened[name] = new URL(page.url()).pathname
+        if (!opened[name].endsWith(path)) throw new Error(`${name} opened ${opened[name]}`)
+        await page.goBack()
+        await page.locator('.rng-canvas').waitFor({ timeout: 30000 })
+        await page.waitForFunction(() => window.__precogRange?.hosts().length > 0, null, { timeout: 30000 })
+      }
+      const after = await lastEvent(page)
+      if (after.events !== before.events) throw new Error(`the session changed: ${before.events} events before, ${after.events} after`)
+      await page.waitForTimeout(1500)
+      return { opened, events: after.events }
     }, page)
 
     await step('results-export', async () => {
@@ -410,8 +374,6 @@ async function main() {
     }, page)
 
     await step('audit-verify-and-timeline', async () => {
-      await page.getByRole('button', { name: 'Network', exact: true }).click()
-      await page.waitForTimeout(1800)
       await page.getByRole('button', { name: /Verify chain/ }).click()
       await page.locator('.rng-clock .rng-good').waitFor({ timeout: 8000 })
       await page.locator('.rng-event').last().click()

@@ -47,12 +47,20 @@ export const apiGet = (path) => request('GET', path)
 export const apiPost = (path, body = {}) => request('POST', path, body)
 export const apiDelete = (path) => request('DELETE', path)
 
-export async function apiUpload(path, file, fields = {}, fileField = 'file') {
+/** Text, numbers and files as form data; empty fields are left out. */
+function formOf(fields) {
   const form = new FormData()
-  form.append(fileField, file)
   for (const [key, value] of Object.entries(fields)) {
-    if (value !== undefined && value !== null) form.append(key, String(value))
+    if (value !== undefined && value !== null) form.append(key, value instanceof Blob ? value : String(value))
   }
+  return form
+}
+
+export const apiUpload = (path, file, fields = {}, fileField = 'file') => apiForm(path, { [fileField]: file, ...fields })
+
+/** Sends a form that may carry files, and gets JSON back. */
+export async function apiForm(path, fields) {
+  const form = formOf(fields)
   let response
   try {
     response = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'X-Precog-Request': '1' }, body: form })
@@ -69,14 +77,12 @@ export async function apiUpload(path, file, fields = {}, fileField = 'file') {
 }
 
 /**
- * Sends a file and gets a file back: resolves { blob, info } (info comes from the X-Lab-Info header). Large files are
- * never read into the page; onProgress gets 0 to 1 while the file is being sent.
+ * Sends a file (or only fields) and gets a file back: resolves { blob, info } (info comes from the X-Lab-Info header).
+ * Large files are never read into the page; onProgress gets 0 to 1 while the file is being sent.
  */
 export function apiFile(path, file, fields = {}, { field = 'file', onProgress } = {}) {
   return new Promise((resolve, reject) => {
-    const form = new FormData()
-    form.append(field, file, file.name || 'file')
-    for (const [key, value] of Object.entries(fields)) if (value !== undefined && value !== null) form.append(key, String(value))
+    const form = formOf({ [field]: file, ...fields })
     const xhr = new XMLHttpRequest()
     xhr.open('POST', path)
     xhr.responseType = 'blob'
@@ -222,13 +228,18 @@ export const api = {
   cryptoVerify: (message, signature, publicKey) => apiPost('/api/x/lab/crypto/verify', { message, signature, public_key: publicKey }),
   cryptoSignatures: () => apiGet('/api/x/lab/crypto/signatures'),
   cryptoSpeed: () => apiGet('/api/x/lab/crypto/speed'),
-  // Stego Lab (real graph_channel.lsb + detect_events.stego)
-  stegoCovers: (size = 128) => apiGet(`/api/x/lab/stego/covers?size=${size}`),
-  stegoEmbed: (input) => apiPost('/api/x/lab/stego/embed', input),
-  stegoEmbedUpload: (file, fields) => apiUpload('/api/x/lab/stego/embed-upload', file, fields, 'cover'),
-  stegoExtract: (input) => apiPost('/api/x/lab/stego/extract', input),
-  stegoExtractUpload: (file, fields) => apiUpload('/api/x/lab/stego/extract-upload', file, fields, 'image'),
-  stegoSweep: (input) => apiPost('/api/x/lab/stego/sweep', input),
+  // Stego Lab (addons/lab/stego_workshop.py; row by row is graph_channel.lsb, "pairs" is detect_events.stego)
+  stegoMethods: () => apiGet('/api/x/lab/stego/methods'),
+  stegoHide: (fields) => apiForm('/api/x/lab/stego/hide', fields),
+  stegoViewUrl: (id, view, side = 1024) => `/api/x/lab/stego/results/${encodeURIComponent(id)}/view/${view}?side=${side}`,
+  stegoPixels: (id, x, y, size = 16) => apiGet(`/api/x/lab/stego/results/${encodeURIComponent(id)}/pixels?x=${x}&y=${y}&size=${size}`),
+  stegoFileUrl: (id, name = 'after') => `/api/x/lab/stego/results/${encodeURIComponent(id)}/file?name=${name}`,
+  stegoReveal: ({ carrier, ...fields }, onProgress) => apiFile('/api/x/lab/stego/reveal', carrier, fields, { field: 'carrier', onProgress }),
+  stegoInspect: (fields) => apiForm('/api/x/lab/stego/inspect', fields),
+  stegoTrial: (fields) => apiForm('/api/x/lab/stego/survival', fields),
+  stegoSurvive: (id, test) => apiGet(`/api/x/lab/stego/survival/${encodeURIComponent(id)}/${encodeURIComponent(test)}`),
+  stegoScoreboard: (part) => apiGet(`/api/x/lab/stego/scoreboard/${encodeURIComponent(part)}`),
+  stegoMeasure: (fields) => apiForm('/api/x/lab/stego/measure', fields),
   // cyber range
   rangePresets: () => apiGet('/api/x/range/presets'),
   rangeGenerate: (preset, seed) => apiGet(`/api/x/range/generate?preset=${encodeURIComponent(preset)}&seed=${Number(seed) || 0}`),

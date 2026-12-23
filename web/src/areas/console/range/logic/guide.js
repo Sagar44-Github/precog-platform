@@ -38,16 +38,6 @@ export const GUIDE_STEPS = [
     done: ({ events }) => (events || []).some((e) => e.action === 'send_encrypted' && e.detail?.packet?.tampered),
   },
   {
-    id: 'crypto', title: 'Open the Crypto Lab',
-    text: 'Fly up to the cipher engine and step through the 14 AES rounds of a real trace.',
-    done: ({ stage, trace }) => stage === 'crypto' && Boolean(trace),
-  },
-  {
-    id: 'stego', title: 'Hide data in an image',
-    text: 'Embed a message, compare the height fields, scrub the bit-planes, then try the wrong passphrase.',
-    done: ({ stage, embed }) => stage === 'stego' && Boolean(embed),
-  },
-  {
     id: 'results', title: 'Collect the results',
     text: 'Every number you produced, exportable as CSV, JSON or LaTeX.',
     done: ({ tab }) => tab === 'results',

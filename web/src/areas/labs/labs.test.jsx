@@ -7,6 +7,12 @@ import { CRYPTO_BASE, CRYPTO_SECTIONS } from './crypto/CryptoPage.jsx'
 import Attacks, { ATTACKS } from './crypto/Attacks.jsx'
 import Tour from './crypto/Tour.jsx'
 import { Choice, Facts, LabShell, Verdict } from './parts.jsx'
+import { BenchProvider, STEGO_BASE } from './stego/bench.jsx'
+import Hide from './stego/Hide.jsx'
+import How from './stego/How.jsx'
+import { WAYS } from './stego/howSteps.js'
+import { METHOD_NAMES } from './stego/logic.js'
+import { STEGO_SECTIONS } from './stego/StegoPage.jsx'
 
 test('the page frame names its sections and links to each', () => {
   const html = renderToStaticMarkup(<MemoryRouter initialEntries={[`${CRYPTO_BASE}/attacks`]}><LabShell title="Crypto Lab" lead="Lead" base={CRYPTO_BASE} sections={CRYPTO_SECTIONS}><p>x</p></LabShell></MemoryRouter>)
@@ -41,4 +47,15 @@ test('the tour and the attacks render before any answer has arrived', () => {
   assert.equal((tour.match(/aria-current="step"/g) || []).length, 1)
   const attacks = renderToStaticMarkup(<Attacks />)
   for (const a of ATTACKS) assert.ok(attacks.includes(a.name), a.name)
+})
+
+test('the stego page has seven sections, and its first two render before any answer has arrived', () => {
+  const bench = (node) => renderToStaticMarkup(<MemoryRouter initialEntries={[STEGO_BASE]}><BenchProvider>{node}</BenchProvider></MemoryRouter>)
+  assert.deepEqual(STEGO_SECTIONS.map((s) => s.id), ['hide', 'how', 'reveal', 'detect', 'survive', 'sound', 'numbers'])
+  const hide = bench(<Hide />)
+  assert.match(hide, /Meet me at the old lighthouse/)
+  for (const name of Object.values(METHOD_NAMES)) assert.ok(hide.includes(name), name)
+  const how = bench(<How />)
+  assert.match(how, /A picture is a grid of pixels/)
+  for (const w of WAYS) assert.ok(how.includes(METHOD_NAMES[w.id]), w.id)
 })

@@ -1,5 +1,5 @@
 // Unit tests for the 3D range's pure logic: curves, quality scaling, city layout, actions, effects,
-// picking, the AES trace flattening, bit-planes, exporters and the guided demo checks.
+// picking, exporters and the guided demo checks.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -11,9 +11,7 @@ import { computeLayout, zoneGroups } from './world/layout.js'
 import { ACTIONS_BY_ID, actionsFor, checkAction, sidesFor } from './logic/actions.js'
 import { effectsFor, newEvents, tone } from './logic/effects.js'
 import { guideProgress, GUIDE_STEPS } from './logic/guide.js'
-import { benchmarkCsv, equationsLatex, sweepCsv, toCsv } from './logic/exporters.js'
-import { traceSteps } from './labs/CryptoStage.js'
-import { bitPlane, planeDiff } from './labs/StegoStage.js'
+import { benchmarkCsv, equationsLatex, toCsv } from './logic/exporters.js'
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))
 const demo = fixture('demo-6')
@@ -233,31 +231,7 @@ test('box select keeps visible points inside the rectangle', () => {
   assert.deepEqual(insideBox(pts, { x0: 200, y0: 200, x1: 300, y1: 300 }), [])
 })
 
-// ---------- crypto / stego ----------
-test('AES trace steps flatten rounds in order', () => {
-  const trace = { aes: { blocks: [{ rounds: [
-    { round: 0, stages: [{ op: 'AddRoundKey', matrix: [[1]], state: '01', round_key_fingerprint: 'aa' }] },
-    { round: 1, stages: [{ op: 'SubBytes', matrix: [[3]], state: '03' }, { op: 'ShiftRows', matrix: [[4]], state: '04' }] },
-  ] }] } }
-  const steps = traceSteps(trace)
-  assert.deepEqual(steps.map((s) => `${s.round}:${s.op}`), ['0:AddRoundKey', '1:SubBytes', '1:ShiftRows'])
-  assert.equal(steps[0].roundKey, 'aa')
-  assert.equal(steps[1].roundKey, null)
-  assert.deepEqual(traceSteps(null), [])
-  assert.deepEqual(traceSteps({ aes: { blocks: [{}] } }), [])
-})
-
-test('bit-planes and LSB differences are computed per pixel', () => {
-  // Two pixels: (1, 2, 4, 255) and (128, 0, 0, 255)
-  const a = new Uint8Array([1, 2, 4, 255, 128, 0, 0, 255])
-  assert.deepEqual([...bitPlane(a, 2, 1, 0)], [1, 0])
-  assert.deepEqual([...bitPlane(a, 2, 1, 1)], [1, 0])
-  assert.deepEqual([...bitPlane(a, 2, 1, 7)], [0, 1])
-  const b = new Uint8Array([0, 2, 4, 255, 128, 0, 0, 255])
-  assert.deepEqual([...planeDiff(a, b, 2, 1, 0)], [1, 0])
-  assert.deepEqual([...planeDiff(a, a, 2, 1, 0)], [0, 0])
-})
-
+// ---------- exports ----------
 test('exports: LaTeX blocks and CSV with quoting', () => {
   const tex = equationsLatex([{ title: 'Tag', symbolic: 'T = E_K(J_0)', numeric: 'T = 8c' }])
   assert.match(tex, /\\begin\{align\}/)
@@ -265,7 +239,6 @@ test('exports: LaTeX blocks and CSV with quoting', () => {
   assert.equal(toCsv(['a', 'b'], [['x,y', 'he said "hi"'], [null, 2]]), 'a,b\n"x,y","he said ""hi"""\n,2')
   const bench = benchmarkCsv({ rows: [{ bytes: 16, runs: 5, encrypt_ms: { mean: 0.1, std: 0.01 }, decrypt_ms: { mean: 0.2 }, throughput_mb_s: 1.5, ciphertext_entropy: 3.9 }] })
   assert.equal(bench.split('\n')[1], '16,5,0.1,0.01,0.2,1.5,3.9')
-  assert.equal(sweepCsv({ rows: [{ payload_bytes: 10, utilisation: 0.1, mse: 0.5, psnr_db: null, ssim: 1, chi_p: 0.2, suspicious: false, changed_pixels_pct: 3 }] }).split('\n')[1], '10,0.1,0.5,,1,0.2,false,3')
 })
 
 // ---------- guided demo ----------
@@ -276,8 +249,8 @@ test('guided demo progress follows the real session state', () => {
   const p = guideProgress({ session: started, events: [{ result: 'redirected' }], tab: 'forecast' })
   assert.deepEqual(p.states.slice(0, 5).map((s) => s.complete), [true, true, true, true, true])
   assert.equal(GUIDE_STEPS[p.current].id, 'c2')
-  const all = guideProgress({ session: started, events: [{ result: 'redirected' }, { action: 'send_encrypted', detail: { packet: { tampered: true } } }], tab: 'results', stage: 'stego', trace: {}, embed: {} })
-  assert.ok(all.states.filter((s) => !s.complete).every((s) => ['forecast', 'crypto'].includes(s.id)))
+  const all = guideProgress({ session: started, events: [{ result: 'redirected' }, { action: 'send_encrypted', detail: { packet: { tampered: true } } }], tab: 'results' })
+  assert.deepEqual(all.states.filter((s) => !s.complete).map((s) => s.id), ['forecast'])
 })
 
 test('near-host picking returns the closest visible host inside the radius only', () => {

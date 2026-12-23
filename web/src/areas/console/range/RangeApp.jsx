@@ -2,6 +2,7 @@
 // defender (or one side against the automated adversary). All state lives on the server
 // (/api/x/range/*); this view plays the returned events as 3D effects. Everything is a labelled SIMULATION.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, ApiError, NetworkError } from '../../../shared/api.js'
 import { useAuth } from '../../../shared/AuthContext.jsx'
 import { useTheme } from '../../../shared/theme-context.jsx'
@@ -14,10 +15,6 @@ import { World } from './world/World.js'
 import { AuditRibbon } from './world/auditRibbon.js'
 import { Arranger } from './world/arranger.js'
 import { autoTidy, createHistory, emptyArrangement, isEmptyArrangement, layoutKey, moveNode, moveZone, normalizeArrangement } from './world/arrange.js'
-import { CRYPTO_ORIGIN, CryptoStage } from './labs/CryptoStage.js'
-import { STEGO_ORIGIN, StegoStage } from './labs/StegoStage.js'
-import CryptoPanel from './labs/CryptoPanel.jsx'
-import StegoPanel from './labs/StegoPanel.jsx'
 import { ACTIONS_BY_ID, ATTACKER_ACTIONS, checkAction, DEFENDER_ACTIONS } from './logic/actions.js'
 import { GUIDE_STEPS, guideProgress } from './logic/guide.js'
 import { ConfirmDialog, EventDetail, HelpDialog, Minimap, RadialMenu, SessionDialog, Timeline, Toasts, ToolPalette, TopBar, ViewRail, CameraControls, CameraHint, ArrangeBar } from './hud/chrome.jsx'
@@ -36,8 +33,6 @@ import { FOCUS_IDLE_MS, focusReducer, initialFocus, readFocusPrefs, writeFocusPr
 const TABS = [
   { id: 'host', label: 'Host', glyph: 'target' },
   { id: 'forecast', label: 'Forecast', glyph: 'radar' },
-  { id: 'crypto', label: 'Crypto', glyph: 'lock' },
-  { id: 'stego', label: 'Stego', glyph: 'image' },
   { id: 'results', label: 'Results', glyph: 'layers' },
   { id: 'graphics', label: 'Graphics', glyph: 'chip' },
 ]
@@ -59,6 +54,12 @@ function keyboardFocus(el) {
 }
 function focusStorage() {
   try { return window.localStorage } catch { return null }
+}
+/** Takes ?preset (with its mode and seed) out of the address once its session runs, so coming back here continues it. */
+function forgetPreset() {
+  const url = new URL(window.location.href)
+  for (const key of ['preset', 'mode', 'seed']) url.searchParams.delete(key)
+  window.history.replaceState(window.history.state, '', url)
 }
 function isTyping(event) {
   const t = event.target
@@ -115,7 +116,6 @@ export default function RangeApp() {
   const [tab, setTab] = useState('host')
   // The side panel is folded to a slim rail of tabs until something is selected or a tab is opened.
   const [inspector, setInspector] = useState(false)
-  const [stage, setStage] = useState('world')
   const [camera, setCamera] = useState('map')
   const [hintOpen, setHintOpen] = useState(() => readStored('hint-camera') !== 'done')
   // Arrange mode: the arrangement lives in a ref (read by the build effect); arrVersion triggers a rebuild,
@@ -142,9 +142,6 @@ export default function RangeApp() {
   const [picked, setPicked] = useState(null)
   const [scrubbed, setScrubbed] = useState(null)
   const [stale, setStale] = useState(null)
-  const [trace, setTrace] = useState(null)
-  const [embed, setEmbed] = useState(null)
-  const [command, setCommand] = useState(null)
   const [announce, setAnnounce] = useState('')
   // The camera flies to a host that is breached and back; the More menu turns it off. ?fly=0 is for the test scripts.
   const [flights, setFlights] = useState(() => query.get('fly') !== '0' && readStored('flights') !== 'off')
@@ -159,7 +156,7 @@ export default function RangeApp() {
   const queue = useRef([])
   const live = useRef({})
   const demoCancel = useRef(false)
-  live.current = { ...live.current, session, network, selection, menu, pending, dialog, stage, tab, events, trace, embed, arrange, lite, loading, focusOn: focusView.on, toursAt, flights }
+  live.current = { ...live.current, session, network, selection, menu, pending, dialog, tab, events, arrange, lite, loading, focusOn: focusView.on, toursAt, flights }
 
   const toast = useCallback((text, kind = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -229,6 +226,7 @@ export default function RangeApp() {
       if (state && state.active === false) { setDialog('session'); return }
       resetLocal()
       ingest(state, [], { play: false })
+      if (preset) forgetPreset()
       if (query.get('guide') === '1') setGuideOpen(true)
     }).catch((err) => {
       if (cancelled) return
@@ -254,10 +252,8 @@ export default function RangeApp() {
     }
     const world = new World(engine, colors, { onLabelClick: (pick) => handlers.current.pick?.(pick) })
     const rig = new CameraRig(engine, { reducedMotion })
-    const crypto = new CryptoStage(world)
-    const stego = new StegoStage(world)
     const ribbon = new AuditRibbon(world)
-    const g = { engine, world, rig, crypto, stego, ribbon, colors, framedKey: null, stageShown: 'world' }
+    const g = { engine, world, rig, ribbon, colors, framedKey: null }
     engine.addSystem({ update: (dt) => rig.update(dt) })
     // Fit view frames the city below the Simple-mode goal banner, not under it.
     rig.insetProvider = () => {
@@ -267,8 +263,6 @@ export default function RangeApp() {
       return Math.max(0, (banner.getBoundingClientRect().bottom + 12 - stage.top) / stage.height)
     }
     engine.addSystem(world)
-    engine.addSystem(crypto)
-    engine.addSystem(stego)
     engine.addSystem(ribbon)
     g.picker = new Picker(engine, {
       resolve: (hit) => (hit.object === ribbon.beads ? ribbon.resolve(hit) : world.resolveHit(hit)),
@@ -278,7 +272,7 @@ export default function RangeApp() {
       onContext: (item, event) => handlers.current.context?.(item, event),
       onDouble: (item) => handlers.current.double?.(item),
       setNavigation: (on) => { rig.controls.enabled = on && CONTROL_MODES.has(rig.mode) },
-      near: () => (live.current.stage === 'world' ? world.screenPoints() : []),
+      near: () => world.screenPoints(),
     })
     g.refreshTargets = () => g.picker.setTargets([...world.pickTargets(), ribbon.beads])
     g.arranger = new Arranger({ engine, world, rig, picker: g.picker, controlModes: CONTROL_MODES, onCommit: (move) => handlers.current.arrangeCommit?.(move) })
@@ -301,7 +295,7 @@ export default function RangeApp() {
       engine.on('cameramode', (mode) => setCamera(mode)),
       engine.on('focus', (id) => handlers.current.breach?.(id)),
       // A panel opened or the window changed: fit the overview to the new free area.
-      engine.on('resize', () => { clearTimeout(g.refit); g.refit = setTimeout(() => { if (gfx.current === g && g.stageShown === 'world') { g.applyInsets(); rig.reframe() } }, 80) }),
+      engine.on('resize', () => { clearTimeout(g.refit); g.refit = setTimeout(() => { if (gfx.current === g) { g.applyInsets(); rig.reframe() } }, 80) }),
       engine.on('rebuilt', () => { g.refreshTargets(); if (world.layout) ribbon.layout(world.layout.bounds) }),
     ]
     const timer = setInterval(() => {
@@ -322,7 +316,6 @@ export default function RangeApp() {
         return { ...q, x: q.x + r.left, y: q.y + r.top }
       },
       hosts: () => Object.keys(world.layout?.nodes || {}),
-      stage: () => ({ crypto: crypto.group.visible, stego: stego.group.visible, cryptoStep: crypto.index }),
       // Headless diagnostics only (docs/ux/ROOT_CAUSES.md experiments): the live engine and world objects.
       internals: () => ({ engine, world, rig, picker: g.picker, arranger: g.arranger }),
     }
@@ -336,8 +329,6 @@ export default function RangeApp() {
       g.picker.dispose()
       g.arranger.dispose()
       rig.dispose()
-      crypto.dispose()
-      stego.dispose()
       ribbon.dispose()
       world.dispose()
       engine.dispose()
@@ -380,7 +371,7 @@ export default function RangeApp() {
         g.rig.flyTo([c[0] - r, r * 2.4, c[2] + r * 4.2], [c[0], 0, c[2]], { instant: true })
         g.rig.fit({ reset: true, duration: 2.2 })
         g.introDone = true
-      } else if (g.stageShown === 'world') {
+      } else {
         g.rig.fit({ reset: true, instant: first })
       }
     }
@@ -417,15 +408,15 @@ export default function RangeApp() {
     apply()
     window.addEventListener('resize', apply)
     return () => window.removeEventListener('resize', apply)
-  }, [three, inspector, stage, session?.mode, focusView.on, focusView.inspector, dockCollapsed])
+  }, [three, inspector, session?.mode, focusView.on, focusView.inspector, dockCollapsed])
   useEffect(() => { three?.world.setSelection(selection) }, [three, selection, network])
   useEffect(() => {
     live.current.arrange = arrange
     if (!three?.arranger) return
-    three.arranger.enabled = arrange.on && stage === 'world'
+    three.arranger.enabled = arrange.on
     three.arranger.snap = arrange.snap
     three.arranger.locked = arrUi.locked
-  }, [three, arrange, arrUi.locked, stage])
+  }, [three, arrange, arrUi.locked])
   // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y undo and redo layout moves while Arrange is on.
   useEffect(() => {
     const onKey = (e) => {
@@ -456,29 +447,6 @@ export default function RangeApp() {
     g.ribbon.group.visible = settings.ribbon
     if (g.world.labelMode !== settings.labels) g.world.setLabelMode(settings.labels)
   }, [three, settings])
-
-  // Lab stages float above the city; the camera flies up to them.
-  useEffect(() => {
-    const g = three
-    if (!g) return
-    g.crypto.show(stage === 'crypto')
-    g.stego.show(stage === 'stego')
-    if (g.stageShown === stage) return
-    g.stageShown = stage
-    g.engine.staticShadows = stage === 'world' // the lab stages move their blocks all the time
-    g.engine.touchShadows()
-    // The network opens in the Map camera; the labs orbit their bench.
-    g.rig.setMode(stage === 'world' ? 'map' : 'orbit', { keepView: true })
-    if (stage === 'crypto') {
-      const o = CRYPTO_ORIGIN
-      g.rig.flyTo([o[0] + 1.4, o[1] + 21.8, o[2] + 57], [o[0], o[1] + 2.5, o[2]], { duration: 1.8 })
-    } else if (stage === 'stego') {
-      const o = STEGO_ORIGIN
-      g.rig.flyTo([o[0] + 1.4, o[1] + 26.3, o[2] + 53], [o[0], o[1] + 2, o[2]], { duration: 1.8 })
-    } else if (g.world.layout) {
-      g.rig.fit({ reset: true, duration: 1.6 })
-    }
-  }, [three, stage])
 
   // ---------- clock ----------
   useEffect(() => {
@@ -592,7 +560,6 @@ export default function RangeApp() {
       resetLocal()
       ingest(s, [], { play: true })
       setDialog(null)
-      setStage('world')
       toast(`New ${preset} city (seed ${seed}) in ${mode} mode.`, 'ok')
       return s
     } catch (err) {
@@ -720,7 +687,7 @@ export default function RangeApp() {
       const g = gfx.current
       const L = live.current
       const now = performance.now()
-      if (!g || !L.flights || L.stage !== 'world' || L.arrange?.on || document.documentElement.getAttribute('data-tour') === 'on') return
+      if (!g || !L.flights || L.arrange?.on || document.documentElement.getAttribute('data-tour') === 'on') return
       if (now - (g.lastFlight || -1e9) < 8000) return
       const p = g.world.nodePosition(id, 0.5)
       if (p && g.rig.visit(p, { distance: 17 })) g.lastFlight = now
@@ -755,20 +722,13 @@ export default function RangeApp() {
     setTab(id)
     setInspector(true)
     dispatchFocus({ type: 'inspector', value: true })
-    if (id === 'crypto' || id === 'stego') setStage(id)
-    else if (id === 'host' || id === 'forecast') setStage('world')
-  }, [])
-
-  const chooseStage = useCallback((id) => {
-    setStage(id)
-    if (id === 'crypto' || id === 'stego') { setTab(id); setInspector(true); dispatchFocus({ type: 'inspector', value: true }) } else if (live.current.tab === 'crypto' || live.current.tab === 'stego') { setTab('host'); setInspector(Boolean(live.current.selection)) }
   }, [])
 
   const chooseUi = useCallback((value) => {
     writeStored('ui', value)
     setUi(value)
     const t = live.current.tab
-    if (value === 'simple' && !SIMPLE_TABS.includes(t) && t !== live.current.stage) setTab('host')
+    if (value === 'simple' && !SIMPLE_TABS.includes(t)) setTab('host')
   }, [])
   const recommendation = useMemo(() => recommendAction(session, network), [session, network])
   const simpleActions = useMemo(() => (ui === 'simple' ? contextActions({ session, network, selection, readOnly }) : []), [ui, session, network, selection, readOnly])
@@ -782,10 +742,7 @@ export default function RangeApp() {
   }, [select, runAction])
 
   const setCameraMode = useCallback((mode) => {
-    const g = gfx.current
-    if (!g) return
-    if (mode !== 'orbit' && live.current.stage !== 'world') setStage('world')
-    g.rig.setMode(mode)
+    gfx.current?.rig.setMode(mode)
   }, [])
 
   const onMenu = useCallback((what) => {
@@ -853,7 +810,7 @@ export default function RangeApp() {
   }, [focusView.on, focusView.alwaysShow])
 
   // ---------- tours: the hooks the tour overlay drives the console with ----------
-  tourFns.current = { runAction, startSession, chooseUi, chooseTab, chooseStage, focusOn, confirmPending, setCommand }
+  tourFns.current = { runAction, startSession, chooseUi, chooseTab, focusOn, confirmPending }
   useEffect(() => {
     const fx = tourFx.current
     const world = () => gfx.current?.world
@@ -878,9 +835,7 @@ export default function RangeApp() {
       },
       ui: (mode) => tourFns.current.chooseUi(mode),
       tab: (id) => tourFns.current.chooseTab(id),
-      stage: (id) => tourFns.current.chooseStage(id),
       select: (id) => setSelection(id ? { kind: 'host', id } : null),
-      command: (id) => tourFns.current.setCommand({ id, n: Date.now() }),
       focus: (id) => tourFns.current.focusOn(id),
       pulse: (id) => repeat(() => { const w = world(); const p = w?.nodePosition(id, 0.3); if (p) w.effects.rings(p, { color: 'predicted', count: 2 }) }, 1600),
       arrow: (a, b) => repeat(() => {
@@ -945,7 +900,7 @@ export default function RangeApp() {
   }, [runAction, setCameraMode, focusOn, screenshot, toggleLite, tickOnce, toggleFocus, exitFocus])
 
   // ---------- guided demo ----------
-  const progress = guideProgress({ session, events, tab, stage, trace, embed })
+  const progress = guideProgress({ session, events, tab })
   const guideDo = useCallback(async (id) => {
     const L = live.current
     const s = L.session
@@ -989,12 +944,10 @@ export default function RangeApp() {
         await runAction('send_encrypted', { kind: 'host', id: from })
         break
       }
-      case 'crypto': chooseStage('crypto'); setCommand({ id: 'encrypt', n: Date.now() }); break
-      case 'stego': chooseStage('stego'); setCommand({ id: 'embed', n: Date.now() }); break
       case 'results': chooseTab('results'); break
       default: break
     }
-  }, [startSession, runAction, chooseTab, chooseStage, toast])
+  }, [startSession, runAction, chooseTab, toast])
 
   const playDemo = useCallback(async () => {
     demoCancel.current = false
@@ -1003,7 +956,7 @@ export default function RangeApp() {
       for (const step of GUIDE_STEPS) {
         if (demoCancel.current) break
         const L = live.current
-        if (step.done({ session: L.session, events: L.events, tab: L.tab, stage: L.stage, trace: L.trace, embed: L.embed })) continue
+        if (step.done({ session: L.session, events: L.events, tab: L.tab })) continue
         await guideDo(step.id)
         await sleep(reducedMotion ? 600 : 2600)
       }
@@ -1019,7 +972,7 @@ export default function RangeApp() {
   const topTarget = session?.forecast?.status === 'pending' ? session.forecast.targets?.[0] : null
 
   return (
-    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-stage={stage} data-ui={ui} data-inspector={folded ? 'folded' : 'open'} data-arrange={arrange.on ? 'on' : 'off'} data-dock={dockCollapsed && ui === 'advanced' ? 'collapsed' : 'open'} data-focus-view={focusView.on ? 'on' : 'off'} data-focus-controls={focusView.on && !focusView.controls ? 'hidden' : 'shown'} data-focus-inspector={focusView.inspector ? 'open' : 'closed'} data-focus-timeline={focusView.timeline ? 'open' : 'closed'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
+    <div ref={appRef} className={`c-app rng-app ${lite ? 'is-lite' : ''}`} data-ui={ui} data-inspector={folded ? 'folded' : 'open'} data-arrange={arrange.on ? 'on' : 'off'} data-dock={dockCollapsed && ui === 'advanced' ? 'collapsed' : 'open'} data-focus-view={focusView.on ? 'on' : 'off'} data-focus-controls={focusView.on && !focusView.controls ? 'hidden' : 'shown'} data-focus-inspector={focusView.inspector ? 'open' : 'closed'} data-focus-timeline={focusView.timeline ? 'open' : 'closed'} data-theme-mode={theme} data-waiting={session?.status === 'active' && !running ? 'true' : 'false'}>
       <TopBar session={session} network={network} presets={presets} busy={busy} running={running} onRun={() => setRunning((v) => !v)} onStep={tickOnce}
         onStart={startSession} onReset={resetSession} speed={speed} onSpeed={setSpeed} stale={stale} readOnly={readOnly} ui={ui} />
       {stale || readOnly ? (
@@ -1028,7 +981,7 @@ export default function RangeApp() {
           {readOnly ? <div className="rng-stale is-info" role="status">Viewer account: you can watch and inspect, but not act.</div> : null}
         </div>
       ) : null}
-      <ViewRail stage={stage} onStage={chooseStage} camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))} labels={settings.labels} onLabels={(m) => { writeStored('labels', m); setSettings((s) => ({ ...s, labels: m })) }}
+      <ViewRail camera={camera} onCamera={setCameraMode} quality={settings.quality} onQuality={(q) => setSettings((s) => ({ ...s, quality: q }))} labels={settings.labels} onLabels={(m) => { writeStored('labels', m); setSettings((s) => ({ ...s, labels: m })) }}
         fps={hud.fps} lite={lite} onLite={toggleLite} onMenu={onMenu} ui={ui} onUi={chooseUi} flights={flights} onFlights={toggleFlights}
         focus={(
           <>
@@ -1045,11 +998,11 @@ export default function RangeApp() {
         )} />
       <main className="c-centre rng-centre">
         {!lite ? <div className="rng-stage" ref={hostRef} /> : <LiteMap network={network} session={session} selection={selection} onSelect={select} arrangement={arrRef.current.value} />}
-        {ui === 'simple' && stage === 'world' ? <GoalBanner session={session} network={network} recommendation={recommendation} /> : (
+        {ui === 'simple' ? <GoalBanner session={session} network={network} recommendation={recommendation} /> : (
         <div className="c-map-heading rng-map-heading">
           <div>
-            <span className="c-eyebrow">{stage === 'crypto' ? 'Crypto Lab · AES-256-GCM' : stage === 'stego' ? 'Stego Lab · LSB-1' : `Network view · ${lite ? '2D' : '3D'}`}</span>
-            <h1>{stage === 'crypto' ? 'Cipher engine' : stage === 'stego' ? 'Image volume' : 'Attack surface'}</h1>
+            <span className="c-eyebrow">Network view · {lite ? '2D' : '3D'}</span>
+            <h1>Attack surface</h1>
           </div>
           {network && session ? (
             <div className="c-map-totals">
@@ -1060,23 +1013,23 @@ export default function RangeApp() {
           ) : null}
         </div>
         )}
-        {stage === 'world' && ui === 'simple' && session ? (
+        {ui === 'simple' && session ? (
           <ActionBar actions={simpleActions} busy={busy} onRun={runSuggested} onAdvanced={() => chooseUi('advanced')}><Legend /></ActionBar>
         ) : null}
-        {stage === 'world' && ui === 'advanced' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} recommended={recommendation?.id} collapsed={dockCollapsed} onCollapse={toggleDock}><Legend /></ToolPalette> : null}
-        {session && network && stage === 'world' ? <p className="c-summary rng-summary">{sceneSummary(session, network)}</p> : null}
-        {!lite && g?.world?.layout && stage === 'world' ? (
+        {ui === 'advanced' ? <ToolPalette session={session} network={network} selection={selection} readOnly={readOnly} onAction={(id) => runAction(id)} recommended={recommendation?.id} collapsed={dockCollapsed} onCollapse={toggleDock}><Legend /></ToolPalette> : null}
+        {session && network ? <p className="c-summary rng-summary">{sceneSummary(session, network)}</p> : null}
+        {!lite && g?.world?.layout ? (
           <div className="rng-corner">
             <CameraControls onZoom={(f) => g.rig.zoom(f)} onFit={() => g.rig.fit()} onTop={() => setCameraMode(camera === 'tactical' ? 'map' : 'tactical')} onReset={() => g.rig.reset()} top={camera === 'tactical'} arrange={arrange.on} locked={arrUi.locked} onArrange={() => setArrange((a) => ({ ...a, on: !a.on }))} />
             <Minimap layout={g.world.layout} session={session} camera={hud.cam} tickKey={hud.fps} onJump={(p) => g.rig.focus(p, 26)} open={mapOpen} onToggle={() => setMapOpen((v) => { writeStored('minimap', v ? 'closed' : 'open'); return !v })} />
           </div>
         ) : null}
-        {!lite && stage === 'world' && arrange.on ? (
+        {!lite && arrange.on ? (
           <ArrangeBar snap={arrange.snap} locked={arrUi.locked} canUndo={arrUi.canUndo} canRedo={arrUi.canRedo} custom={arrUi.custom}
             onSnap={(v) => setArrange((a) => ({ ...a, snap: v }))} onUndo={arrangeActions.undo} onRedo={arrangeActions.redo} onTidy={arrangeActions.tidy}
             onLock={arrangeActions.lock} onReset={arrangeActions.reset} onDone={() => setArrange((a) => ({ ...a, on: false }))} />
         ) : null}
-        {!lite && stage === 'world' && camera === 'map' && hintOpen && !arrange.on ? <CameraHint onClose={() => { writeStored('hint-camera', 'done'); setHintOpen(false) }} /> : null}
+        {!lite && camera === 'map' && hintOpen && !arrange.on ? <CameraHint onClose={() => { writeStored('hint-camera', 'done'); setHintOpen(false) }} /> : null}
         <EventDetail event={pickedEvent} network={network} onClose={() => setPicked(null)} />
         {guideOpen ? (
           <section className="rng-guide" aria-label="Guided demo">
@@ -1102,6 +1055,7 @@ export default function RangeApp() {
               </button>
             </div>
             <p className="rng-muted">The demo sends the same requests the buttons do. The dice are real, so a step can fail; press Do it again.</p>
+            <p className="rng-muted">Then look inside the encryption in the <Link to="/console/crypto">Crypto Lab</Link>, or hide a message in the <Link to="/console/stego">Stego Lab</Link>. This session waits here.</p>
           </section>
         ) : null}
         {over ? (
@@ -1123,7 +1077,7 @@ export default function RangeApp() {
       <aside className={`c-right rng-inspector ${folded ? 'is-folded' : ''}`} aria-label="Inspector" data-focus={tab === 'forecast' && session?.forecast?.status === 'pending' ? 'true' : 'false'}>
         <div className="rng-tabbar">
           <div className="rng-tabs" role="tablist" aria-label="Inspector tabs" aria-orientation={folded ? 'vertical' : 'horizontal'}>
-            {TABS.filter((t) => ui === 'advanced' || SIMPLE_TABS.includes(t.id) || t.id === stage).map((t) => (
+            {TABS.filter((t) => ui === 'advanced' || SIMPLE_TABS.includes(t.id)).map((t) => (
               <button key={t.id} type="button" role="tab" id={`rng-tab-${t.id}`} aria-selected={!folded && tab === t.id} aria-controls={`rng-tabpanel-${t.id}`} className={!folded && tab === t.id ? 'is-on' : ''} onClick={() => chooseTab(t.id)}>
                 <Glyph name={t.glyph} size={folded ? 20 : 16} /><span>{t.label}</span>
                 {folded && t.id === 'forecast' && topTarget ? <em className="rng-tab-note" title={`Precog predicts ${network?.hosts.find((h) => h.id === topTarget.host_id)?.name || topTarget.host_id} next`}>{Math.round(topTarget.confidence * 100)}%</em> : null}
@@ -1138,12 +1092,6 @@ export default function RangeApp() {
           </div>
           <div role="tabpanel" id="rng-tabpanel-forecast" aria-labelledby="rng-tab-forecast" hidden={tab !== 'forecast'}>
             <ForecastPanel active={tab === 'forecast'} session={session} network={network} scrubbed={scrubbed} onScrub={setScrubbed} />
-          </div>
-          <div role="tabpanel" id="rng-tabpanel-crypto" aria-labelledby="rng-tab-crypto" hidden={tab !== 'crypto'}>
-            <CryptoPanel active={tab === 'crypto'} stage={g?.crypto || null} onToast={toast} onTrace={setTrace} command={command} />
-          </div>
-          <div role="tabpanel" id="rng-tabpanel-stego" aria-labelledby="rng-tab-stego" hidden={tab !== 'stego'}>
-            <StegoPanel active={tab === 'stego'} stage={g?.stego || null} onToast={toast} onEmbed={setEmbed} command={command} />
           </div>
           <div role="tabpanel" id="rng-tabpanel-results" aria-labelledby="rng-tab-results" hidden={tab !== 'results'}>
             <ResultsPanel active={tab === 'results'} session={session} />

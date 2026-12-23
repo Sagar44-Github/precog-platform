@@ -14,7 +14,7 @@ The numbers come from real code paths:
 | Lab | Real code it runs |
 |---|---|
 | Crypto | `graph/graph_channel/crypto.py`: X25519, HKDF-SHA256 (`salt = session id`, `info = "precog-channel-v1"`), AES-256-GCM with nonce = direction id ‖ sequence number. The step-by-step AES/GHASH trace in `addons/lab/aes_trace.py` is checked byte-for-byte against the `cryptography` library on every request. If they differ, the server returns `500 trace_mismatch` and shows nothing. |
-| Stego | `graph/graph_channel/lsb.py` (LSB-1, header `PCL1` + 4-byte length) and `detect/detect_events/stego.py` (Pairs-of-Values chi-square, Shannon entropy). Sealed mode adds AES-256-GCM under a key HKDF-derived from the passphrase. |
+| Stego | `graph/graph_channel/lsb.py` (LSB-1, header `PCL1` + 4-byte length) and `detect/detect_events/stego.py` (Pairs-of-Values chi-square, Shannon entropy). Sealed mode adds AES-256-GCM under a key HKDF-derived from the passphrase. The Stego Lab page adds three hiding methods and five detectors of its own (below). |
 | Range | `addons/lab/netgen.py` (seeded network generator), `addons/lab/range_engine.py` (turn-based engine), Precog `NodeModel` and `session_metrics` from `precog/`. Real `ChannelCrypto` seals C2 packets, and real `lsb.embed` handles image exfiltration. |
 
 ## Crypto lab
@@ -67,6 +67,39 @@ changed, missing and swapped blocks are all refused.
 | POST | `/lab/stego/extract` | `stego_id`, `passphrase?` | Extraction steps (header bits, magic, length, payload, unseal). A wrong passphrase returns `ok: false` at the `authenticate` stage |
 | POST | `/lab/stego/extract-upload` | multipart `image` + `mode`, `passphrase` | Same as extract |
 | POST | `/lab/stego/sweep` | `cover`, `size`, `seed?`, `steps` (3–24) | One row per payload size: utilisation, MSE, PSNR, SSIM, chi-square p, suspicious flag |
+
+The web app no longer calls these; they stay for scripts and tests.
+
+### Stego Lab page (`/app/console/stego`)
+
+Code: `addons/lab/stego_codec.py` (hiding and reading), `stego_robust.py` (the JPEG-safe method), `stego_detect.py`
+(detectors), `stego_workshop.py` (results, damage tests, measurements), `workshop_routes.py` (routes). Nothing is
+written to disk: results stay in memory, the newest 12 of each user, and only that user can open them.
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/lab/stego/methods` | – | The four methods and the limits (16 megapixels and 60 MB per picture, 30 million sound samples; less where `RENDER` is set) |
+| POST | `/lab/stego/hide` | multipart: `sample` (a sample picture or `tune`) or `carrier` (any picture, or a 16-bit WAV); `text` or `secret` (any file); `method`; `password?` | `id`, sizes, room per method, share used, MSE/PSNR/SSIM, how many values changed, example pixels |
+| GET | `/lab/stego/results/<id>/view/<name>` | `?side=32..2048` | PNG: `before`, `after`, `changes`, or one bit of every value (`plane-0-before` … `plane-7-after`) |
+| GET | `/lab/stego/results/<id>/pixels` | `?x&y&size=4..64` | Exact values of a square, before and after |
+| GET | `/lab/stego/results/<id>/file` | `?name=after|before|changes` | The full PNG or WAV as a download |
+| POST | `/lab/stego/reveal` | multipart: `result` + `side`, or `carrier`; `password?` | The hidden bytes; facts as JSON in the `X-Lab-Info` header. `422 nothing_found`, `locked` or `wrong_password` |
+| POST | `/lab/stego/inspect` | multipart: `result` + `side`, or `carrier` | Six detectors, an overall verdict, the size (exact when the message could be read) and a map of where it sits |
+| POST | `/lab/stego/survival` | multipart: `sample` or `carrier`, `text` (≤ 300 bytes) | Hides the text in all four ways; the list of 17 kinds of damage |
+| GET | `/lab/stego/survival/<id>/<test>` | – | One kind of damage: a preview, and per method whether the message could still be read |
+| GET | `/lab/stego/scoreboard/<part>` | – | How often each detector is right on 12 pictures (`clean`, `text`, `row`, `scatter`, `gentle`, `robust`); computed once |
+| POST | `/lab/stego/measure` | multipart: `sample` or `carrier`, `method`, `content` (`text`/`random`) | Quality and detector answers for ten fill levels |
+
+| Method | How it hides | Reads back after |
+|---|---|---|
+| `row` | the last bit of every value, from the top left (`graph_channel.lsb`, the simulated attacker's own code) | lossless copies |
+| `scatter` | the same bits in a secret order made from the password; AES-256-GCM first | lossless copies |
+| `gentle` | the same order, but a wrong value goes up or down by 1 at random (LSB matching) | lossless copies |
+| `robust` | brightness waves of 8×8 blocks (DCT), repeated tiles, a convolutional repair code | JPEG down to quality 30–40, cropping, resizing, brightness changes (15 of 17 tests on the sample photo) |
+
+Passwords become keys with Argon2id. Detectors: pairs of values (`detect_events.stego`), RS analysis, sample pairs,
+traces of an earlier JPEG, reading the last bits, and the repeating pattern of `robust`. RS and sample pairs are
+calibrated against a copy of the same picture saved once more as JPEG.
 
 ## Cyber range
 

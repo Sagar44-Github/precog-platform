@@ -78,10 +78,11 @@ def fit(array, side):
 
 
 def to_png(array, fast=False):
+    """PNG bytes of a grey (h, w), grey with transparency (h, w, 2) or colour (h, w, 3) picture."""
     from PIL import Image
 
     buffer = io.BytesIO()
-    Image.fromarray(array, "RGB" if array.ndim == 3 else "L").save(buffer, format="PNG", compress_level=1 if fast else 6)
+    Image.fromarray(array, "L" if array.ndim == 2 else {2: "LA", 3: "RGB"}[array.shape[2]]).save(buffer, format="PNG", compress_level=1 if fast else 6)
     return buffer.getvalue()
 
 

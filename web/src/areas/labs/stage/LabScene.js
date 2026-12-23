@@ -199,7 +199,10 @@ export class LabScene {
     }
   }
 
+  /** The engine disposes its systems, and this scene is one of them: the second call must do nothing. */
   dispose() {
+    if (this.disposed) return
+    this.disposed = true
     this._unlisten()
     this.labels.forEach((l) => l.element.remove())
     const seen = new Set()

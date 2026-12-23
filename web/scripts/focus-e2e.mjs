@@ -2,7 +2,7 @@
 //   the button and Shift+F enter it; the app shell's sidebar, header and strips are hidden; the SIMULATION badge
 //   stays; the canvas fills the window and is not blank (nodes at 3:1 or better); the control bar works (Start,
 //   Run/Pause, step, Reset, camera modes, Exit); Esc and Shift+F leave; the bar fades when idle and returns on mouse
-//   move; "Always show controls" keeps it; the inspector opens for a tab or a lab; Crypto Lab and Stego Lab work;
+//   move; "Always show controls" keeps it; the inspector and its tabs work; the Crypto Lab and Stego Lab pages open;
 //   a tour runs to the end in Focus view; the preference persists and Focus view never turns itself on at load;
 //   1024 px has no overlap between the floating panels; no console errors.
 //
@@ -116,7 +116,7 @@ async function themeRun(browser, theme, errors) {
     await page.waitForTimeout(1500)
     assert(await focusOn(page), 'Start left Focus view')
     await wake(page)
-    const tick0 = await page.evaluate(() => window.__precogRange.stage()?.session?.tick ?? null)
+    const tick0 = await page.locator('.rng-status .c-replay-word').first().innerText()
     await page.getByRole('button', { name: 'Advance one tick' }).click()
     await page.waitForTimeout(1200)
     await wake(page)
@@ -126,7 +126,7 @@ async function themeRun(browser, theme, errors) {
     await page.getByRole('button', { name: 'Pause', exact: true }).click()
     await page.getByRole('button', { name: 'Run', exact: true }).waitFor({ timeout: 5000 })
     const word = await page.locator('.rng-status .c-replay-word').first().innerText()
-    assert(/tick [1-9]/.test(word), `clock did not move: "${word}" (tick before ${tick0})`)
+    assert(/tick [1-9]/.test(word), `clock did not move: "${word}" (before: "${tick0}")`)
     const camera = page.getByRole('combobox', { name: 'Camera mode' })
     for (const mode of ['orbit', 'tactical', 'map']) {
       await wake(page)
@@ -173,7 +173,7 @@ async function themeRun(browser, theme, errors) {
     return state
   })
 
-  await check(`${theme}: inspector and timeline fold; a tab, Crypto Lab and Stego Lab open the inspector`, async () => {
+  await check(`${theme}: inspector and timeline fold and come back; the tabs work`, async () => {
     await wake(page)
     if ((await app(page).getAttribute('data-focus-inspector')) === 'open') await page.getByRole('button', { name: 'Inspector panel' }).click()
     assert(!(await shown(page, '.rng-inspector')), 'inspector not folded')
@@ -183,20 +183,11 @@ async function themeRun(browser, theme, errors) {
     await page.getByRole('button', { name: 'Timeline panel' }).click()
     assert(await shown(page, '.rng-timeline'), 'timeline did not come back')
     await wake(page)
-    await page.getByRole('button', { name: 'Crypto Lab' }).click()
-    await page.locator('#rng-tabpanel-crypto').waitFor({ timeout: 8000 })
-    assert(await shown(page, '.rng-inspector'), 'Crypto Lab did not open the inspector')
-    await page.waitForTimeout(1500)
-    await page.screenshot({ path: join(shots, `${theme}-focus-crypto.png`) })
-    await wake(page)
-    await page.getByRole('button', { name: 'Stego Lab' }).click()
-    await page.locator('#rng-tabpanel-stego').waitFor({ timeout: 8000 })
-    await page.waitForTimeout(1500)
-    await page.screenshot({ path: join(shots, `${theme}-focus-stego.png`) })
-    await wake(page)
-    await page.getByRole('button', { name: 'Network' }).click()
-    await page.waitForTimeout(1500)
-    assert(await focusOn(page), 'the labs left Focus view')
+    await page.getByRole('button', { name: 'Inspector panel' }).click()
+    assert(await shown(page, '.rng-inspector'), 'inspector did not come back')
+    await page.locator('#rng-tab-forecast').click()
+    assert(await shown(page, '#rng-tabpanel-forecast'), 'the Forecast tab did not open')
+    assert(await focusOn(page), 'the tab left Focus view')
     return 'ok'
   })
 
@@ -315,6 +306,25 @@ async function themeRun(browser, theme, errors) {
     await exitAll(page)
     assert(!o.bad.length && !o.off.length, [...o.bad, ...o.off].join(', '))
     return 'ok'
+  })
+
+  await check(`${theme}: from Focus view the Crypto Lab and Stego Lab pages open with the normal shell, and the session waits`, async () => {
+    const events = () => page.locator('.rng-timeline .rng-event').count()
+    const before = await events()
+    for (const lab of ['Crypto Lab', 'Stego Lab']) {
+      await enterByButton(page)
+      await wake(page)
+      await page.locator('.rng-rail').getByRole('link', { name: lab, exact: true }).click()
+      await page.locator('.lab-page h2', { hasText: lab }).waitFor({ timeout: 15000 })
+      assert(await shown(page, '.app-sidebar') && await shown(page, '.app-topbar'), `${lab}: the shell is still hidden`)
+      assert(await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 3000 }).then(() => true, () => false), `${lab}: still in browser fullscreen`)
+      await page.goBack()
+      await page.locator('.rng-canvas').waitFor({ timeout: 30000 })
+      await page.waitForTimeout(2000)
+      assert(!(await focusOn(page)), 'Focus view turned itself on')
+    }
+    assert(await events() === before, `the session changed: ${before} events before, ${await events()} after`)
+    return `${before} events before and after`
   })
   await context.close()
 }

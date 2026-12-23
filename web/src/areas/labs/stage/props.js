@@ -80,11 +80,11 @@ export function sealGeometry() {
 }
 
 /** A metal frame that holds a parcel of tiles, centred, facing +z. */
-export function frameGeometry(w, h, thickness = 0.2) {
+export function frameGeometry(w, h, thickness = 0.2, tone = 1) {
   const outer = roundedRect(w + thickness * 2, h + thickness * 2, 0.24)
   outer.holes.push(roundedRect(w, h, 0.1))
   const bolts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => part(at(drum(0.075, 0.07, 0, 0, 0, { seg: 12, bevel: 0.015 }), x * (w / 2 + thickness / 2), y * (h / 2 + thickness / 2), 0.2, { rx: Math.PI / 2 }), 'dark', { tone: 1.5 }))
-  return assemble([part(plate(outer, 0.42, { bevel: 0.04 }), 'metal', { tone: 1 }), part(at(plate(roundedRect(w + 0.1, h + 0.1, 0.1), 0.06), 0, 0, -0.16), 'dark', { tone: 0.8 }), ...bolts])
+  return assemble([part(plate(outer, 0.42, { bevel: 0.04 }), 'metal', { tone }), part(at(plate(roundedRect(w + 0.1, h + 0.1, 0.1), 0.06), 0, 0, -0.16), 'dark', { tone: 0.8 }), ...bolts])
 }
 
 /** The listener on the network: a dish on a mast. Its eye is a separate sign. */

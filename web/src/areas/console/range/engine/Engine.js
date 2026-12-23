@@ -478,6 +478,7 @@ export class Engine {
   }
 
   dispose() {
+    if (this.disposed) return
     this.disposed = true
     cancelAnimationFrame(this.raf)
     this._resize.disconnect()

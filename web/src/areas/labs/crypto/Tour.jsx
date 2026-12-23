@@ -1,13 +1,12 @@
 // The guided tour: one message, six steps, in 3D, with the real values of that message next to it.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../../../shared/api.js'
 import { LiveChannelCard } from './LiveChannel.jsx'
-import { Glyph } from '../../console/range/hud/bits.jsx'
-import { Choice, Facts, Field, Problem, reducedMotion, ScrollBox, Switch, useLabStage, useTask, Verdict } from '../parts.jsx'
+import { Choice, Facts, Field, Problem, ScrollBox, Switch, useTask, Verdict } from '../parts.jsx'
+import { StoryPlayer, StoryStage, useStory } from '../player.jsx'
 import { alteredByte, openFacts, TOUR_STEPS } from './steps.js'
 
 const loadStage = () => import('./JourneyStage.js').then((m) => m.JourneyStage)
-const READING_TIME = 2600 // after a step's animation ends, before the tour moves on by itself
 const DEFAULT_MESSAGE = 'Meet me at the north gate at 9.'
 
 /** The first bytes as plain tiles: the picture for browsers without 3D, and the detail behind the 3D one. */
@@ -37,19 +36,12 @@ export default function Tour() {
   const [trace, setTrace] = useState(null)
   const [answer, setAnswer] = useState({ decrypted: null, tampered: null })
   const [tamper, setTamper] = useState(false)
-  const [step, setStep] = useState(0)
-  const [playing, setPlaying] = useState(() => !reducedMotion()) // with reduced motion nothing moves on by itself
   const task = useTask()
-  const { ref, stage, failed } = useLabStage(loadStage, { label: 'One message being encrypted, sent and opened, in 3D' })
-  const frame = useRef(null)
-  const now = useRef({})
-  now.current = { step, playing, tamper }
-
-  const show = useCallback((next, { play } = {}) => {
-    setStep(next)
-    if (play !== undefined) setPlaying(play)
-    stage?.goto(next)
-  }, [stage])
+  const story = useStory({
+    load: loadStage, label: 'One message being encrypted, sent and opened, in 3D', count: TOUR_STEPS.length, data: trace,
+    prepare: (stage) => { stage.setTrace(trace); stage.setTampered(tamper) },
+  })
+  const { step, show, stage } = story
 
   const start = useCallback((text, mode) => task.run('encrypt', async () => {
     const made = await api.cryptoEncrypt(text, mode === 'same' ? { seed: 'demo' } : {})
@@ -61,40 +53,10 @@ export default function Tour() {
 
   useEffect(() => { start(DEFAULT_MESSAGE, 'fresh') }, [start])
 
-  // The 3D stage follows the page: a new stage (after a theme change) picks up where the page is.
-  useEffect(() => {
-    if (!stage || !trace) return undefined
-    stage.setTrace(trace)
-    stage.setTampered(now.current.tamper)
-    stage.goto(now.current.step)
-    let timer = null
-    const off = stage.engine.on('step-end', (ended) => {
-      if (!now.current.playing || ended !== now.current.step) return
-      timer = window.setTimeout(() => {
-        if (!now.current.playing || ended !== now.current.step) return
-        if (ended >= TOUR_STEPS.length - 1) { setPlaying(false); return }
-        setStep(ended + 1)
-        stage.goto(ended + 1)
-      }, READING_TIME)
-    })
-    return () => { off(); window.clearTimeout(timer) }
-  }, [stage, trace])
-
-  function togglePlay() {
-    if (playing) { setPlaying(false); return }
-    show(step >= TOUR_STEPS.length - 1 ? 0 : step, { play: true })
-  }
-
   function setChanged(on) {
     setTamper(on)
     stage?.setTampered(on)
     show(4, { play: true })
-  }
-
-  function onKeyDown(event) {
-    if (event.target.closest('input, textarea, select')) return
-    if (event.key === 'ArrowRight' && step < TOUR_STEPS.length - 1) { event.preventDefault(); show(step + 1, { play: false }) }
-    if (event.key === 'ArrowLeft' && step > 0) { event.preventDefault(); show(step - 1, { play: false }) }
   }
 
   async function submit(event) {
@@ -104,28 +66,11 @@ export default function Tour() {
 
   const current = TOUR_STEPS[step]
   const facts = trace ? (current.id === 'open' ? openFacts({ decrypted: answer.decrypted, tampered: tamper ? answer.tampered : null }) : current.facts(trace)) : []
-  const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen?.())
 
   return (
-    <div className="lab-tour" ref={frame} onKeyDown={onKeyDown}>
-      <div className="lab-stage" data-state={failed ? 'flat' : stage ? 'ready' : 'loading'}>
-        <div className="lab-stage-3d" ref={ref} />
-        {failed ? <div className="lab-stage-flat"><p>This browser cannot show the 3D view, so here are the same bytes as a table.</p><ByteRows trace={trace} altered={tamper && step >= 4 ? alteredByte(trace).index : -1} /></div> : null}
-        {!failed && typeof document !== 'undefined' && document.fullscreenEnabled ? <button type="button" className="lab-btn is-floating" onClick={fullscreen}><Glyph name="expand" />Full screen</button> : null}
-      </div>
-
-      <div className="lab-player">
-        <button type="button" className="lab-btn is-primary" onClick={togglePlay} disabled={!trace || !stage}><Glyph name={playing ? 'pause' : 'play'} />{playing ? 'Pause' : step >= TOUR_STEPS.length - 1 ? 'Play again' : 'Play'}</button>
-        <ol className="lab-steps">
-          {TOUR_STEPS.map((s, i) => (
-            <li key={s.id} className={i < step ? 'is-done' : i === step ? 'is-now' : ''}>
-              <button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => show(i, { play: false })}><b>{i + 1}</b><span>{s.name}</span></button>
-            </li>
-          ))}
-        </ol>
-        <button type="button" className="lab-btn" onClick={() => show(step - 1, { play: false })} disabled={step === 0}>Back</button>
-        <button type="button" className="lab-btn" onClick={() => show(step + 1, { play: false })} disabled={step === TOUR_STEPS.length - 1}>Next</button>
-      </div>
+    <div className="lab-tour" ref={story.frame} onKeyDown={story.onKeyDown}>
+      <StoryStage story={story} flat={<><p>This browser cannot show the 3D view, so here are the same bytes as a table.</p><ByteRows trace={trace} altered={tamper && step >= 4 ? alteredByte(trace).index : -1} /></>} />
+      <StoryPlayer story={story} steps={TOUR_STEPS} />
 
       <div className="lab-tour-body">
         <section className="lab-explain" aria-live="polite">

@@ -47,6 +47,12 @@ LAB_UPLOAD_LIMITS = {
     "precog_addons.lab_crypto_compare_upload": 13 * 1024 * 1024,
     "precog_addons.lab_crypto_file_lock": 257 * 1024 * 1024,
     "precog_addons.lab_crypto_file_unlock": 258 * 1024 * 1024,
+    # The Stego Lab page: a picture or sound (60 MB, 12 MB when hosted) and perhaps a second file to hide in it.
+    "precog_addons.lab_stego_hide": 122 * 1024 * 1024,
+    "precog_addons.lab_stego_reveal": 61 * 1024 * 1024,
+    "precog_addons.lab_stego_inspect": 61 * 1024 * 1024,
+    "precog_addons.lab_stego_trial": 61 * 1024 * 1024,
+    "precog_addons.lab_stego_measure": 61 * 1024 * 1024,
 }
 
 

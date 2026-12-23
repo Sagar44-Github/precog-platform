@@ -173,6 +173,8 @@
 .theme-toggle span { white-space: nowrap; }
 .app-topbar .sim-badge { border-radius: 4px; color: var(--text-muted); }
 .app-shell-content { min-width: 0; min-height: calc(100dvh - 60px); overflow: visible; }
+.page-failed { display: grid; justify-items: start; gap: 12px; max-width: 520px; margin: 48px auto; padding: 0 24px; }
+.page-failed h2, .page-failed p { margin: 0; }
 .app-shell-content > .c-app { width: 100%; min-height: calc(100dvh - 60px); }
 .mobile-menu-trigger, .mobile-brand, .mobile-bottom-nav, .mobile-nav-scrim { display: none; }
 

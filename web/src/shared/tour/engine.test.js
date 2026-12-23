@@ -70,6 +70,7 @@ test('every tour is complete, calm and says it is a simulation', () => {
   const redText = TOURS_BY_ID.red.steps.map((s) => s.title).join(' ')
   assert.match(redText, /Crypto Lab/)
   assert.match(redText, /Stego Lab/)
+  assert.deepEqual(TOURS_BY_ID.red.steps.filter((s) => s.route).map((s) => s.route), ['/console/crypto', '/console/stego'])
   const blue = TOURS_BY_ID.blue.steps.map((s) => s.title.toLowerCase()).join(' | ')
   for (const word of ['alerts', 'forecast', 'shadow', 'contain', 'cut channel', 'decoy', 'channel feed', 'packet inspector', 'honeytoken', 'audit', 'security checks', 'governance', 'outcomes']) assert.ok(blue.includes(word), `blue tour misses ${word}`)
   const routes = new Set(TOURS_BY_ID.pages.steps.map((s) => s.route))

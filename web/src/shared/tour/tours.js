@@ -5,7 +5,7 @@
 //   waitFor  do steps: true once the real action happened (polled). doIt: what "Do it for me" runs.
 //   missing  shown when the target is not on screen (for example a panel that needs replay data).
 // Hooks (h) come from the live console: session(), network(), events(), lastSeq(), act(id, target, opts), sandbox(),
-// ui(mode), tab(id), stage(id), select(id), command(id), verify(). They are null on other pages.
+// ui(mode), tab(id), select(id), focus(id). They are null on other pages.
 
 const CONSOLE = '/console'
 const held = (h) => h.session()?.attacker?.foothold || []
@@ -47,7 +47,7 @@ export const TOURS = [
     title: 'Welcome',
     summary: 'Thirty seconds: what this console is and where things are.',
     route: CONSOLE,
-    prepare: async (h) => { if (!h.session()) await h.sandbox(); h.ui('simple'); h.stage('world') },
+    prepare: async (h) => { if (!h.session()) await h.sandbox(); h.ui('simple') },
     steps: [
       { title: 'This is a simulation', target: '.rng-sim, .app-topbar .sim-badge', text: 'The live console runs a closed simulation of a small company network. Nothing here touches a real network: every attack is a labelled change of state in a model.' },
       { title: 'Your goal', target: '.rng-goal, .rng-map-heading', text: 'This banner says what to aim for in the current mode, and the next sensible move. It updates as you play.' },
@@ -62,7 +62,7 @@ export const TOURS = [
     title: 'Red team',
     summary: 'All nine attacker actions, then the Crypto Lab and the Stego Lab.',
     route: CONSOLE,
-    prepare: async (h) => { await h.sandbox(); h.ui('advanced'); h.stage('world'); h.select(null) },
+    prepare: async (h) => { await h.sandbox(); h.ui('advanced'); h.select(null) },
     steps: [
       { title: 'Red team, in a simulation', target: '.rng-tools .side-attacker', text: 'You play the attacker against a six-host model network. The seed is fixed, so this tour plays the same way every time. Each action changes labelled states inside the simulation only.' },
       {
@@ -97,9 +97,9 @@ export const TOURS = [
       { kind: 'do', title: 'Plant persistence', target: tool('7'), text: 'Persistence lets a foothold survive a reboot. Select a held host and press Plant persistence.', waitFor: did('persist'), doIt: (h) => h.act('persist', held(h).find((id) => !hostState(h, id).persistence) || held(h)[0]) },
       { kind: 'do', title: 'Encrypted C2', target: tool('8'), text: 'Encrypted C2 seals a command packet with AES-256-GCM under its channel\u2019s session key and sends it from a held host. The timeline shows its size and byte entropy, all inside the simulation.', waitFor: did('send_encrypted'), doIt: (h) => h.act('send_encrypted', h.session()?.attacker?.position || held(h)[0]) },
       { kind: 'do', title: 'Hide in image', target: tool('9'), text: 'Hide in image smuggles data out inside a PNG using least-significant-bit steganography.', waitFor: did('hide_in_image'), doIt: (h) => h.act('hide_in_image', jewelOrLast(h)) },
-      { title: 'Crypto Lab', target: '#rng-tabpanel-crypto', prepare: (h) => h.stage('crypto'), text: 'The Crypto Lab traces the same AES-256-GCM sealing step by step: the key fingerprint (first 8 bytes of its SHA-256; the key itself is never shown), the 12-byte nonce (direction and sequence number), the AAD, all 14 AES rounds, the ciphertext and the GHASH tag. Decrypt checks the tag before it decrypts; Flip & send changes one bit in transit and the tag no longer matches.' },
-      { title: 'Stego Lab', target: '#rng-tabpanel-stego', prepare: (h) => h.stage('stego'), text: 'The Stego Lab hides a message in the lowest bit of each pixel of a PNG and shows which bits changed, the PSNR, the bit planes and the chi-square detector. Extract with the right passphrase recovers the message; a wrong passphrase is rejected, and a payload larger than the image\u2019s capacity is refused.' },
-      { title: 'That was the red team', target: null, prepare: (h) => h.stage('world'), text: 'You used every attacker action, all inside the simulation. Replay this tour, or try the blue team, from the help and tours menu.' },
+      { title: 'Crypto Lab', route: '/console/crypto', target: '.lab-stage', text: 'The Crypto Lab takes one message through the same steps as that packet: both sides agree on a key without sending it, the key is derived, AES-256-GCM seals the message, and a changed bit is refused. Only the key\u2019s fingerprint is ever shown. The tabs above attack it with a reused nonce, a changed packet, a replay and a man in the middle.' },
+      { title: 'Stego Lab', route: '/console/stego', target: '.lab-compare', text: 'The Stego Lab hides a message, or any file, in a picture. Drag the slider to compare the picture before and after, and point at it to see single pixels. The tabs above read it back, run six detectors on it, and check what is left after cropping, resizing or saving it as JPEG.' },
+      { title: 'That was the red team', target: null, text: 'You used every attacker action, all inside the simulation. Replay this tour, or try the blue team, from the help and tours menu.' },
     ],
   },
   {
@@ -107,7 +107,7 @@ export const TOURS = [
     title: 'Blue team',
     summary: 'Alerts, forecast, Contain, Shadow, Cut, decoys, the channel feed, packets, honeytokens, audit, checks, governance, outcomes.',
     route: CONSOLE,
-    prepare: async (h) => { await h.sandbox(); h.ui('advanced'); h.stage('world'); await gainFoothold(h); await h.act('scan', null); h.select(null) },
+    prepare: async (h) => { await h.sandbox(); h.ui('advanced'); await gainFoothold(h); await h.act('scan', null); h.select(null) },
     steps: [
       { title: 'Blue team, in a simulation', target: { host: 'host-a' }, scene: { focus: 'host-a', pulse: 'host-a' }, text: 'In this simulation an attacker already holds Workstation A. Your job is to keep it away from the database server.' },
       { title: 'Alerts', target: '.rng-timeline', text: 'Detections raise the threat level at the top and appear in the timeline. Red entries happened; violet ones are predictions.' },
@@ -130,7 +130,7 @@ export const TOURS = [
     title: 'Both teams',
     summary: 'Attack, watch the forecast, shadow the target, and see the attacker land in the trap.',
     route: CONSOLE,
-    prepare: async (h) => { await h.sandbox(); h.ui('simple'); h.stage('world'); h.select(null) },
+    prepare: async (h) => { await h.sandbox(); h.ui('simple'); h.select(null) },
     steps: [
       { title: 'Both teams, in a simulation', target: '.rng-goal, .rng-map-heading', text: 'In sandbox mode you play both sides of the same simulation, one move at a time.' },
       { kind: 'do', title: 'Break in', target: '.rng-actionbar, .rng-tools', scene: { focus: 'host-a', pulse: 'host-a' }, text: 'As the attacker, press the suggested Initial access on Workstation A. Try again if it fails.', waitFor: (h) => held(h).length > 0, doIt: gainFoothold },

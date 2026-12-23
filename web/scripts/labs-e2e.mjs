@@ -1,13 +1,15 @@
 // The lab pages, end to end, in the dark and the light theme (headless; no mouse takeover):
 //   Crypto Lab: the six-step tour in 3D (steps, arrow keys, own message, one changed bit), the cipher comparison,
 //   all five attacks, locking a file and four ways to damage it, passwords, signatures, inside AES and the benchmark;
+//   Stego Lab: the slider and the magnifier, any file in an own picture and back again, how it works in 3D, the
+//   detectors, seventeen kinds of damage, a sound, the measurements;
 //   then once each: a phone-sized window, reduced motion, a browser without 3D. axe (WCAG 2.1 AA) on every section;
 //   no console errors.
 //
 //   node scripts/labs-e2e.mjs                (needs a fresh `npm run build`; writes web/e2e-artifacts/labs/)
-//   LABS_THEMES=dark LABS_ONLY=crypto node scripts/labs-e2e.mjs
+//   LABS_THEMES=dark LABS_ONLY=stego node scripts/labs-e2e.mjs
 import { chromium } from './browser.mjs'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,7 +20,7 @@ const { base, GL_ARGS, login, startBackend, waitForBackend } = await import('./u
 const webRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const shots = join(webRoot, 'e2e-artifacts', 'labs')
 const THEMES = (process.env.LABS_THEMES || 'dark,light').split(',')
-const ONLY = (process.env.LABS_ONLY || 'crypto,narrow,calm,flat').split(',')
+const ONLY = (process.env.LABS_ONLY || 'crypto,stego,narrow,calm,flat,walk').split(',')
 const SIZES = { dark: { width: 1366, height: 768 }, light: { width: 1600, height: 900 } }
 const results = []
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
@@ -207,7 +209,153 @@ async function cryptoRun(page, theme) {
   await check(T('no sideways scrolling'), () => noOverflow(page))
 }
 
-const SECTIONS = { crypto: ['', '/ciphers', '/attacks', '/files', '/passwords', '/signatures', '/aes'] }
+/** A 1200 by 900 picture with soft colours and a little noise, as a PNG file. */
+async function ownPicture() {
+  const { PNG } = await import('pngjs')
+  const png = new PNG({ width: 1200, height: 900 })
+  for (let y = 0; y < 900; y += 1) for (let x = 0; x < 1200; x += 1) {
+    const i = (y * 1200 + x) * 4
+    const noise = ((x * 7919 + y * 104729) % 13) - 6
+    png.data.set([90 + x / 10 + noise, 130 + 60 * Math.sin(y / 90) + noise, 200 - y / 8 + noise, 255], i)
+  }
+  return { name: 'holiday.png', mimeType: 'image/png', buffer: PNG.sync.write(png) }
+}
+
+async function stegoRun(page, theme) {
+  const T = (s) => `${theme} stego: ${s}`
+  const shot = (name, fullPage = false) => page.screenshot({ path: join(shots, `${theme}-stego-${name}.png`), fullPage })
+  const loaded = () => page.waitForFunction(() => { const all = [...document.querySelectorAll('.lab-compare img')]; return all.length > 1 && all.every((i) => i.complete && i.naturalWidth > 0) }, null, { timeout: 20000 })
+  const pick = (value) => page.locator(`.lab-panel input[type="radio"][value="${value}"]`).check()
+
+  await check(T('the sidebar opens the page with its seven sections, and an example is there at once'), async () => {
+    await page.locator('.app-sidebar a, .sidebar a, nav a').filter({ hasText: /^Stego Lab$/ }).first().click()
+    await page.waitForURL('**/app/console/stego')
+    await shows(page, 'Hide something in a picture')
+    assert(await page.locator('.lab-tabs a').count() === 7, 'not seven sections')
+    await shows(page, /The two pictures look the same\. [\d,]+ of 819,840 colour values changed, each by 1\./)
+    await loaded()
+  })
+  await check(T('the slider moves by mouse and by keyboard; the magnifier shows a changed last bit'), async () => {
+    const line = page.getByRole('slider', { name: 'Line between the two pictures' })
+    const at = async () => Number(await line.getAttribute('aria-valuenow'))
+    await line.press('ArrowRight')
+    assert(await at() === 52, `the arrow key moved it to ${await at()}`)
+    const box = await page.locator('.lab-compare').boundingBox()
+    await page.mouse.move(box.x + box.width * 0.52, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.up()
+    assert(Math.abs(await at() - 20) <= 1, `the mouse moved it to ${await at()}`)
+    await button(page, 'Next changed pixel').click()
+    await page.locator('.lab-bit-table .is-changed .is-last.is-new').first().waitFor({ timeout: 8000 })
+    await page.locator('.lab-compare').scrollIntoViewIfNeeded()
+    const now = await page.locator('.lab-compare').boundingBox()
+    await page.mouse.click(now.x + now.width * 0.7, now.y + now.height * 0.5)
+    const column = Number(await page.getByLabel('Column', { exact: true }).inputValue())
+    assert(Math.abs(column - 640 * 0.7) <= 2, `a press on the picture went to column ${column}`)
+    await shot('hide', true)
+    await axe(page)
+  })
+  await check(T('any file in a picture of your own, scattered by a password; read back from the saved PNG'), async () => {
+    await page.locator('.lab-panel input[type="file"]').first().setInputFiles(await ownPicture())
+    await shows(page, /of 3,240,000 colour values changed/, 30000)
+    await pick('file')
+    const secret = Buffer.from(Array.from({ length: 9000 }, (_, i) => (i * 31 + (i >> 5)) % 256))
+    await page.locator('.lab-panel input[type="file"]').nth(1).setInputFiles({ name: 'north gate.zip', mimeType: 'application/zip', buffer: secret })
+    await pick('scatter')
+    await page.waitForTimeout(300)
+    if (await button(page, 'Hide it').isEnabled()) await button(page, 'Hide it').click()
+    await shows(page, /^Scattered, /, 30000)
+    const [saved] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Save this picture' }).click()])
+    const path = await saved.path()
+    await open(page, '/console/stego/reveal', 'Read it back')
+    await page.locator('.lab-work input[type="file"]').first().setInputFiles({ name: saved.suggestedFilename(), mimeType: 'image/png', buffer: readFileSync(path) })
+    await page.getByLabel('Password').fill('not this one')
+    await button(page, 'Look for a message').click()
+    await page.locator('.lab-problem, [role="alert"]').first().waitFor({ timeout: 30000 })
+    assert(!(await page.locator('.lab-card.is-with').count()), 'a wrong password opened it')
+    await page.getByLabel('Password').fill('lighthouse')
+    await button(page, 'Look for a message').click()
+    await shows(page, 'Found a file: north gate.zip', 30000)
+    const [back] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save the file' }).or(page.getByRole('link', { name: 'Save the file' })).click()])
+    assert(readFileSync(await back.path()).equals(secret), 'the file came back changed')
+    await shot('reveal', true)
+    await axe(page)
+    return `${secret.length} bytes, identical`
+  })
+  await check(T('how it works: six steps in 3D with the real pixels, then the four methods'), async () => {
+    await open(page, '/console/stego/how', 'A picture is a grid of pixels')
+    await stageReady(page)
+    await page.locator('.lab-values .lab-facts').waitFor({ timeout: 15000 })
+    await page.waitForTimeout(1500)
+    const share = await drawn(page)
+    assert(share > 0.15, `the 3D view is nearly blank (${share.toFixed(2)})`)
+    await page.locator('.lab-steps button').first().click()
+    for (let i = 1; i <= 6; i += 1) {
+      assert(await step(page) === String(i), `step ${i} is not shown`)
+      assert(await page.locator('.lab-values dt').count() >= 2, `step ${i} shows no values`)
+      if (i === 5) { await page.waitForTimeout(6500); await shot('how-swap') }
+      if (i < 6) await (i % 2 ? button(page, 'Next').click() : page.locator('.lab-steps [aria-current="step"]').press('ArrowRight'))
+    }
+    await page.waitForFunction(() => { const all = [...document.querySelectorAll('.lab-way-picture img')]; return all.length === 4 && all.every((i) => i.complete && i.naturalWidth > 0) }, null, { timeout: 30000 })
+    await shot('how', true)
+    await axe(page)
+    return `${Math.round(share * 100)}% of the view is drawn`
+  })
+  await check(T('detect: the original is clean, the picture with the message is caught and read'), async () => {
+    await open(page, '/console/stego', 'Hide something in a picture')
+    await shows(page, /The two pictures look the same/)
+    await page.locator('.lab-tabs a', { hasText: 'Detect' }).click()
+    await shows(page, 'Something is hidden here', 30000)
+    await shows(page, 'Nothing suspicious')
+    await shows(page, /89 bytes, 0\.09% of the picture\. It could be read/)
+    await page.locator('.lab-chart canvas').waitFor({ timeout: 40000 })
+    if (theme === 'dark') {
+      await button(page, 'Run the comparison').click()
+      await page.locator('.lab-score tbody tr').first().waitFor({ timeout: 60000 })
+      await button(page, 'Run it again').waitFor({ timeout: 120000 })
+      assert(await page.locator('.lab-score tbody tr').count() >= 12, 'rows are missing')
+    }
+    await page.waitForTimeout(500)
+    await shot('detect', true)
+    await axe(page)
+  })
+  await check(T('survival: seventeen kinds of damage; only the JPEG-safe method lives through most of them'), async () => {
+    await open(page, '/console/stego/survive', 'Does it survive?')
+    await button(page, 'Run the test again').waitFor({ timeout: 90000 })
+    const [row, scatter, , robust] = (await page.locator('.lab-tally b').allInnerTexts()).map(Number)
+    const total = await page.locator('.lab-matrix tbody tr').count()
+    assert(total === 17, `${total} tests`)
+    assert(robust >= 14 && row <= 3 && scatter <= 3, `row by row ${row}, scattered ${scatter}, JPEG-safe ${robust}`)
+    await shot('survive', true)
+    await axe(page)
+    return `JPEG-safe ${robust}, row by row ${row} of ${total}`
+  })
+  await check(T('sound: a message goes in and comes back out'), async () => {
+    await open(page, '/console/stego/sound', 'Hide something in a sound')
+    await shows(page, /Nobody can hear the difference/, 20000)
+    await button(page, 'Read it back').click()
+    await shows(page, /Read back: .Meet me at the old lighthouse/, 20000)
+    const wave = await page.locator('.lab-track canvas').first().evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) ink += 1; return ink / (d.length / 4) })
+    assert(wave > 0.02, 'the waveform is empty')
+    await shot('sound', true)
+    await axe(page)
+  })
+  await check(T('measurements: quality, eight bit pictures, the curve, and a CSV file'), async () => {
+    await page.locator('.lab-tabs a', { hasText: 'Measurements' }).click()
+    await page.locator('.lab-chart canvas').waitFor({ timeout: 40000 })
+    assert(await page.locator('.lab-planes img').count() === 8, 'not eight bit pictures')
+    assert(await page.locator('.katex').count() >= 4, 'the equations are missing')
+    const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Save as CSV').click()])
+    const rows = readFileSync(await file.path(), 'utf8').trim().split('\n')
+    assert(/^Bytes,Filled,MSE/.test(rows[0]) && rows.length >= 6, `the CSV has ${rows.length} rows`)
+    await shot('numbers', true)
+    await axe(page)
+  })
+  await check(T('no sideways scrolling'), () => noOverflow(page))
+}
+
+const SECTIONS = { crypto: ['', '/ciphers', '/attacks', '/files', '/passwords', '/signatures', '/aes'], stego: ['', '/how', '/reveal', '/detect', '/survive', '/sound', '/numbers'] }
 
 async function main() {
   mkdirSync(shots, { recursive: true })
@@ -230,6 +378,7 @@ async function main() {
     const themeRun = async (theme) => {
       const { context, page, errors } = await start(theme)
       if (ONLY.includes('crypto')) await cryptoRun(page, theme)
+      if (ONLY.includes('stego')) await stegoRun(page, theme)
       await check(`${theme}: no console errors`, async () => assert(!errors.length, errors.slice(0, 3).join(' | ')))
       await context.close()
     }
@@ -275,9 +424,40 @@ async function main() {
         await shows(page, 'Opened. The message arrived exactly as it was sent.')
         await page.screenshot({ path: join(shots, 'flat-crypto.png') })
       })
+      await check('without 3D: how hiding works shows the same bits as a table', async () => {
+        await open(page, '/console/stego/how', 'A picture is a grid of pixels')
+        await page.locator('.lab-stage[data-state="flat"] .lab-letter').waitFor({ timeout: 20000 })
+        for (let i = 0; i < 5; i += 1) await button(page, 'Next').click()
+        await shows(page, 'The picture looks the same')
+        await page.screenshot({ path: join(shots, 'flat-stego.png') })
+      })
+      await context.close()
+    }
+    // Moving about by clicking, as a person does: every 3D view is taken down while the page stays open.
+    const walk = async () => {
+      const { context, page, errors } = await start('dark')
+      await check('walking: every section opens by its tab, then the console and back, and nothing breaks', async () => {
+        for (const [lab, first] of [['crypto', 'Agree on a secret'], ['stego', 'Hide something in a picture']]) {
+          await open(page, `/console/${lab}`, first)
+          for (const path of [...SECTIONS[lab].slice(1), '']) {
+            if (await page.locator('.lab-stage').count()) await stageReady(page)
+            await page.locator(`.lab-tabs a[href$="/console/${lab}${path}"]`).click()
+            await page.locator('.lab-page h3').first().waitFor({ timeout: 20000 })
+            await page.waitForTimeout(500)
+          }
+        }
+        await open(page, '/console/crypto', 'Agree on a secret')
+        await stageReady(page)
+        await page.locator('.app-sidebar').getByRole('link', { name: 'Live console', exact: true }).click()
+        await page.locator('.c-app').waitFor({ timeout: 30000 })
+        await page.goBack()
+        await stageReady(page)
+        assert(!errors.length, errors.slice(0, 2).join(' | '))
+      })
       await context.close()
     }
     await Promise.all([ONLY.includes('narrow') && small(), ONLY.includes('calm') && calm()].filter(Boolean))
+    if (ONLY.includes('walk')) await walk()
     if (ONLY.includes('flat')) await flat()
   } finally {
     await browser?.close()

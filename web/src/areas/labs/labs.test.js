@@ -19,7 +19,7 @@ test('lab files take every colour from the shared tokens', () => {
 })
 
 test('lab styles use the type scale, the two weights and no gradients or blur', () => {
-  const css = readFileSync(join(here, 'labs.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = ['labs.css', 'stego/stego.css'].map((f) => readFileSync(join(here, f), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
   for (const [, value] of css.matchAll(/font-size:\s*([^;}]+)/g)) assert.match(value.trim(), /^(var\(--fs-[1-5]\)|0\.94em)$/, `font-size ${value}`)
   for (const [, value] of css.matchAll(/font-weight:\s*([^;}]+)/g)) assert.match(value.trim(), /^var\(--fw-[12]\)$/, `font-weight ${value}`)
   assert.doesNotMatch(css, /gradient\(|backdrop-filter|text-transform:\s*uppercase/)

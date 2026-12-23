@@ -59,60 +59,46 @@ Spare time, or questions about the cryptography: the appendix below shows the Cr
   back; the decisions already confirmed are kept.
 - A second decision is refused with "one pending request at a time": confirm or cancel the open dialog first.
 
-## Appendix A: the Labs in depth (3D cyber range, optional)
+## Appendix A: the two lab pages in depth (optional)
 
-Open **Live console**, pick **Demo network (6 hosts)** in **Sandbox**, switch **Simple** → **Advanced**, then the
-**Crypto Lab** or **Stego Lab** in the view bar (the quality select sits at its right, next to the FPS counter). Use the
-**Medium** quality preset on integrated graphics and **High** on a discrete GPU (measured frame rates:
-`docs/graphics_techniques.md` §9). For a projector press **Shift+F** first: the labs work the same in Focus view, and
-their panel opens on the right when you pick a lab.
+Both labs are pages of their own: **Crypto Lab** and **Stego Lab** in the sidebar under Live console, or in the
+console's view bar. A running console session waits on the server while you are there. Each page starts with a finished
+example, so nothing has to be typed.
 
 ### A.1 Crypto Lab in depth
 
-Click **Crypto Lab** in the console view bar. The camera flies up to the cipher engine.
+1. **Tour.** One message in six steps, drawn in 3D: agree on a key, make the key, scramble, seal, send, check and open.
+   Press **Play** or the arrow keys. The values on the right belong to this very message; the key itself never appears,
+   only its fingerprint. Type a message of your own and press **Encrypt this message**.
+2. **Flip one bit on the way.** Turn the switch on and go to the last step: the message is refused.
 
-1. **Encrypt & trace.** The pipeline shows the timing of each stage: X25519 key pairs, the shared secret,
-   HKDF, then AES-GCM. The green badge **verified against library** means the traced ciphertext and tag are
-   byte-for-byte the same as the `cryptography` library's.
-2. **Play rounds.** The 4×4 cube grid is the AES state (column-major, as in FIPS-197). It starts from the GCM
-   counter block. Each of the 14 rounds runs SubBytes → ShiftRows → MixColumns → AddRoundKey. During
-   AddRoundKey the four round-key words light up on the key-schedule conveyor. Scrub with the slider, or step
-   with the arrows.
-3. **Equations.** KaTeX shows each formula twice: symbolic, then with the real numbers of this message.
-   **Copy as LaTeX** puts them on the clipboard for the report.
-4. **Tamper in transit.** Leave bit 0 of the ciphertext and press **Flip & send**. The packet from A to B
-   breaks and B's shield lights up. The panel shows the expected and received tags and how many of their
-   128 bits differ.
-5. **Avalanche.** The 128-tile wall lights the tag bits that changed.
+   > "One flipped ciphertext bit flips exactly one plaintext bit in counter mode. That is why GCM needs the tag. The tag
+   > changes in about half of its bits."
 
-   > "CTR mode is malleable: one flipped ciphertext bit flips exactly one plaintext bit. That is why GCM needs
-   > the tag. The tag changes in about half of its bits, and so does a full AES block when one plaintext or
-   > key bit changes."
-
-   The per-round chart shows diffusion for a 1-bit plaintext change. In a recorded run: 1 differing state
-   bit after round 0, 13 after round 1, 48 after round 2, and about 64 of 128 (half) from round 3 to round 14.
-6. **Rotate keys.** A new X25519 generation changes about half of the 256 key bits. The old ciphertext no
-   longer decrypts under the new key.
-7. **Benchmark.** 40 runs per size from 16 B to 64 KiB give the mean ± standard deviation and the
-   throughput, exportable as CSV or JSON. Ciphertext entropy approaches 8 bits/byte as messages grow.
+3. **Ciphers.** The same picture under AES-GCM, ChaCha20, CBC and ECB. Under ECB you can still see the picture.
+4. **Attacks.** Five of them, each without and with its protection: changing a message, sending it again, standing in
+   the middle, using a nonce twice, and asking a server that says too much.
+5. **Files, Passwords, Signatures.** Lock a file of up to 256 MB, see how long a password lasts under five ways to
+   store it, sign a text and change one letter.
+6. **Inside AES.** All 14 rounds of one block, step by step, with every equation in numbers, and the benchmark.
 
 ### A.2 Stego Lab in depth
 
-Click **Stego Lab**.
+1. **Hide.** An example is already hidden. Drag the line to compare before and after, press on the picture to look at
+   single pixels, and use **Next changed pixel** to see a last bit that changed. Any file and any photo up to 16
+   megapixels work.
+2. **How it works.** The first letter goes into the last bits of three real pixels, in 3D. Below it: the same message
+   hidden in four ways, with every changed pixel in red.
+3. **Read it back.** The reader gets only the picture and the password.
+4. **Detect.** Six tests look at the picture before and after.
 
-1. **Embed** (city cover, 128×128, sealed mode). The cover and stego images rise as height fields (height =
-   luma). The changed pixels pulse in red above the stego surface. The capacity column shows how much of
-   the 6,136-byte capacity is used.
-2. **Bit-planes.** Drag the slider from 7 down to 0. The high planes look like the picture. Plane 0 (the
-   LSBs) looks like noise, and its red marks are exactly the bits the embedding flipped.
-3. **Quality.** MSE, PSNR and SSIM are computed from the two images. KaTeX shows each formula with the
-   numbers filled in. Typical result: PSNR above 60 dB, SSIM ≈ 0.9999, so it is invisible to the eye.
-4. **Steganalysis.** The chi-square p-value on the stego image is higher than on the cover, because LSB
-   embedding equalises each pair of values (2k, 2k + 1). The **Capacity sweep** chart shows this: as more
-   capacity is used, PSNR falls and the chi-square p rises toward "suspicious".
-5. **Extract** recovers the message (the extraction stream rises from the surface). **Wrong key** finds the
-   header and the bytes, but AES-GCM authentication fails, and the particles shatter.
-6. **Over capacity.** The server refuses, and the panel shows the bits needed against the bits available.
+   > "The test our detector uses compares pairs of values. Plain text slips past it, even when it fills the whole
+   > picture, because its bits are not evenly mixed. RS analysis and sample pairs still see it."
+
+   **Run the comparison** shows how often each test is right on twelve pictures, false alarms included.
+5. **Does it survive?** Seventeen kinds of damage: JPEG, cropping, resizing, blur and more. The last-bit methods are gone
+   after almost all of them; the JPEG-safe method survives 15 of 17 with the sample photo.
+6. **Sound.** The same with a melody. Play the difference alone: it had to be made 8,192 times louder.
 
 ### A.3 Results
 
@@ -127,8 +113,9 @@ produced it. Export as **CSV**, **JSON** or **LaTeX** for the report.
   test `test_lab_crypto.py` fails the build.
 - **"Why does flipping one ciphertext bit only change one plaintext bit?"** GCM uses CTR mode for
   confidentiality. Integrity comes from the GHASH tag, which is why tampering is caught.
-- **"Can LSB stego be detected?"** At high capacity use, yes: the chi-square test flags it, and the sweep
-  shows where. At low use it is statistically close to the cover.
+- **"Can LSB stego be detected?"** Yes, from about 10% of the room used: RS analysis and sample pairs then find it in
+  most pictures. The project's first test (pairs of values) catches encrypted data but misses plain text. Below 3% it
+  is hard to tell from a clean picture, unless the message can simply be read.
 - **"Is this attacking anything?"** No. The network, hosts, weaknesses (`DEMO-xxxx` identifiers) and traffic
   are generated. The SIMULATION badge stays on screen the whole time.
 - **"Can the tap decrypt any traffic?"** Only this channel's, and only because the simulation hands it the session

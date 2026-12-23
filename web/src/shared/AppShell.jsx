@@ -23,6 +23,7 @@ export function CommandPalette({ open, onClose }) {
   const commands = useMemo(() => [
     { label: 'Open live console', detail: 'The 3D console: attack, defend, forecast, crypto and stego labs', icon: 'activity', keywords: 'workspace desktop console range 3d attack defend crypto stego', run: () => navigate('/console') },
     { label: 'Open Crypto Lab', detail: 'One message encrypted step by step, five attacks, file lock, passwords, signatures', icon: 'lock', keywords: 'encryption aes key exchange cipher ecb gcm hash signature attack', run: () => navigate('/console/crypto') },
+    { label: 'Open Stego Lab', detail: 'Hide a message or file in a picture or sound, detect it, and see what destroys it', icon: 'image', keywords: 'steganography hide picture photo sound lsb detect jpeg watermark', run: () => navigate('/console/stego') },
     { label: 'Open replay console', detail: 'The scripted dataset replay console', icon: 'play', keywords: 'classic console replay golden path', run: () => navigate('/console-classic') },
     { label: 'Open incident investigations', detail: 'Review correlated alerts and analyst notes', icon: 'shield', keywords: 'cases incident investigation', run: () => navigate('/incidents') },
     { label: 'Open Precog forecasts', detail: 'Review ranked estimates and their observed outcomes', icon: 'activity', keywords: 'forecast prediction explainability', run: () => navigate('/forecasts') },
@@ -269,7 +270,7 @@ export default function AppShell({ children }) {
   const [activeWorkspace, setActiveWorkspace] = useState('')
   const [workspaceMessage, setWorkspaceMessage] = useState('')
   const [switchingWorkspace, setSwitchingWorkspace] = useState(false)
-  const pageTitle = location.pathname.startsWith('/console/crypto') ? 'Crypto Lab' : location.pathname.startsWith('/alerts') ? 'Alert explorer'
+  const pageTitle = location.pathname.startsWith('/console/crypto') ? 'Crypto Lab' : location.pathname.startsWith('/console/stego') ? 'Stego Lab' : location.pathname.startsWith('/alerts') ? 'Alert explorer'
     : location.pathname.startsWith('/reports') ? 'Session reports'
       : location.pathname.startsWith('/incidents') ? 'Incident investigations'
         : location.pathname.startsWith('/audit') ? 'Audit log'
@@ -335,7 +336,7 @@ export default function AppShell({ children }) {
   }
 
   const mobileLinks = [
-    ['/console', 'Live console', 'activity'], ['/console/crypto', 'Crypto Lab', 'lock'], ['/incidents', 'Incidents', 'shield'],
+    ['/console', 'Live console', 'activity'], ['/console/crypto', 'Crypto Lab', 'lock'], ['/console/stego', 'Stego Lab', 'image'], ['/incidents', 'Incidents', 'shield'],
     ['/datasets', 'Datasets', 'layers'],
     ['/twin', 'Network twin', 'network'], ['/hosts', 'Hosts & assets', 'server'],
     ['/replay', 'Replay studio', 'play'], ['/scenarios', 'Scenarios', 'layers'],
@@ -406,6 +407,7 @@ export default function AppShell({ children }) {
             <Icon name="activity" /><span>Live console</span>
           </NavLink>
           <NavLink to="/console/crypto" title="Crypto Lab" className={({ isActive }) => `app-nav-link is-sub${isActive ? ' is-active' : ''}`}><Icon name="lock" size={16} /><span>Crypto Lab</span></NavLink>
+          <NavLink to="/console/stego" title="Stego Lab" className={({ isActive }) => `app-nav-link is-sub${isActive ? ' is-active' : ''}`}><Icon name="image" size={16} /><span>Stego Lab</span></NavLink>
           <NavLink to="/console-classic" title="Replay console" className={({ isActive }) => `app-nav-link${isActive ? ' is-active' : ''}`}>
             <Icon name="play" /><span>Replay console</span>
           </NavLink>

@@ -78,6 +78,8 @@
 .lab-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--ui-text-2); transition: transform var(--ui-dur) ease; }
 .lab-switch input:checked + i { border-color: var(--ui-red); background: color-mix(in srgb, var(--ui-red) 26%, transparent); }
 .lab-switch input:checked + i::after { transform: translateX(14px); background: var(--ui-red); }
+.lab-switch.is-calm input:checked + i { border-color: var(--ui-accent); background: var(--ui-accent-wash); }
+.lab-switch.is-calm input:checked + i::after { background: var(--ui-accent); }
 .lab-switch input:focus-visible + i { outline: var(--ui-focus); outline-offset: 2px; }
 .lab-drop { position: relative; display: flex; align-items: center; gap: var(--sp-3); min-height: 84px; padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--ui-border-strong); border-radius: var(--r-md); background: var(--ui-sunken); cursor: pointer; }
 .lab-drop:hover, .lab-drop.is-over { border-color: var(--ui-accent); background: var(--ui-accent-wash); }

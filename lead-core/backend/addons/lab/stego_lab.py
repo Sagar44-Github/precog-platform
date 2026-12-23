@@ -225,6 +225,16 @@ class StegoLab:
             bucket["embeds"].append(row)
             del bucket["embeds"][:-100]
 
+    def note(self, user, embed=None, sweep=None):
+        """Keeps numbers measured by the Stego Lab page, so that /results lists them with the ones measured here."""
+        if embed:
+            self._record(user, embed)
+        if sweep:
+            with self._lock:
+                bucket = self.results.setdefault(user, {"embeds": [], "sweeps": []})
+                bucket["sweeps"].append(sweep)
+                del bucket["sweeps"][:-5]
+
     # ---------- covers ----------
     def cover(self, kind, size, seed=7):
         array = generate_cover(kind, size, seed)

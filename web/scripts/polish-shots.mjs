@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 process.env.UX_PORT ||= '55300'
-const { act, GL_ARGS, login, openConsole, session, startBackend, waitForBackend } = await import('./ux-audit.mjs')
+const { act, base, GL_ARGS, login, openConsole, session, startBackend, waitForBackend } = await import('./ux-audit.mjs')
 
 const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const tag = process.env.POLISH_TAG || 'before'
@@ -134,7 +134,6 @@ async function run() {
           report.runs.push(m)
           console.log(`${theme} ${size} ${state}: ${m.dom.colours} colours (${m.dom.hues} hues), ${m.dom.fontSizes} sizes, ${m.dom.borders} bordered, ${m.dom.controls} controls, ${m.dom.sceneLabels} labels, ${m.scene?.fps} FPS, ${m.scene?.calls} calls`)
         }
-        const view = async (name) => { await page.getByRole('button', { name, exact: true }).first().click(); await page.waitForTimeout(2500) }
         await openConsole(page, `?preset=demo-6&mode=sandbox&seed=1337&${Q}&ui=simple`)
         await record('simple-idle')
         await openConsole(page, `?${Q}&ui=advanced`)
@@ -151,11 +150,12 @@ async function run() {
         if (target) await act(page, 'defender', 'shadow', target)
         await openConsole(page, `?${Q}&ui=advanced`)
         await record('shadowed')
-        await view('Crypto Lab')
-        await record('crypto-lab')
-        await view('Stego Lab')
-        await record('stego-lab')
-        await view('Network')
+        for (const lab of ['crypto', 'stego']) {
+          await page.goto(`${base}/app/console/${lab}`, { waitUntil: 'domcontentloaded' })
+          await page.waitForTimeout(6000)
+          await record(`${lab}-lab`)
+        }
+        await openConsole(page, `?${Q}&ui=advanced`)
         await page.locator('#rng-tab-results').click()
         await record('results')
         await page.locator('#rng-tab-graphics').click()

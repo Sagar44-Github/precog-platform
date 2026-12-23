@@ -92,7 +92,8 @@ export function TopBar({ session, network, presets, busy, running, onRun, onStep
   )
 }
 
-const VIEWS = [['world', 'Network', 'map'], ['crypto', 'Crypto Lab', 'lock'], ['stego', 'Stego Lab', 'image']]
+// The console and the two lab pages beside it. The session waits on the server while a lab is open.
+const VIEWS = [['/console', 'Network', 'map'], ['/console/crypto', 'Crypto Lab', 'lock'], ['/console/stego', 'Stego Lab', 'image']]
 
 /** A small popover for the rarely used controls. Esc or a click outside closes it. */
 export function MoreMenu({ label = 'More options', title, children }) {
@@ -121,19 +122,19 @@ export function MoreMenu({ label = 'More options', title, children }) {
 }
 
 /**
- * The view bar, two zones: the view (Network, Crypto Lab, Stego Lab and the camera mode) and the tools (quality,
+ * The view bar, two zones: where you are (Network, links to the Crypto Lab and Stego Lab, the camera mode) and the tools (quality,
  * Lite 2D, session, screenshot, Focus view, help). Labels, the guided demo and the Replay console sit under More.
  */
-export function ViewRail({ stage, onStage, camera, onCamera, quality, onQuality, labels = 'smart', onLabels, fps, lite, onLite, onMenu, ui = 'advanced', onUi, focus = null, flights = true, onFlights = null }) {
+export function ViewRail({ camera, onCamera, quality, onQuality, labels = 'smart', onLabels, fps, lite, onLite, onMenu, ui = 'advanced', onUi, focus = null, flights = true, onFlights = null }) {
   const advanced = ui !== 'simple'
   return (
     <nav className="c-rail rng-rail" aria-label="Console views">
       {onUi ? <UiToggle ui={ui} onUi={onUi} /> : null}
       <div className="rng-rail-zone" role="group" aria-label="View">
-        {VIEWS.map(([id, label, glyph]) => (
-          <button key={id} type="button" className="c-rail-btn" aria-pressed={stage === id} aria-label={label} title={label} onClick={() => onStage(id)}>
+        {VIEWS.map(([to, label, glyph], i) => (
+          <Link key={to} to={to} className="c-rail-btn" aria-current={i ? undefined : 'page'} aria-label={label} title={label}>
             <span className="c-rail-icon" aria-hidden="true"><Glyph name={glyph} size={16} /></span><span className="c-rail-label">{label}</span>
-          </button>
+          </Link>
         ))}
         {!lite && advanced ? (
           <select className="rng-select" aria-label="Camera mode" title={`Camera: ${CAMERA_MODES.find((m) => m.id === camera)?.text || ''}`} value={camera} onChange={(e) => onCamera(e.target.value)}>{CAMERA_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>

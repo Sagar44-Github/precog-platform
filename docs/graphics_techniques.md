@@ -28,8 +28,9 @@ Code root: `web/src/areas/console/range/`.
 | Scene graph, state sync, labels | `world/World.js` |
 | Trails, shockwaves, packets, bursts | `world/effects.js` |
 | Audit chain (linked blocks) | `world/auditRibbon.js` |
-| Crypto Lab stage (AES rounds in 3D) | `labs/CryptoStage.js` |
-| Stego Lab stage (height fields, bit-planes) | `labs/StegoStage.js` |
+| Lab pages: shared scene, tiles with numbers, props | `areas/labs/stage/*` |
+| Crypto Lab stages (one message in six steps, AES rounds) | `areas/labs/crypto/JourneyStage.js`, `AesStage.js` |
+| Stego Lab stage (a letter going into three pixels) | `areas/labs/stego/BitStage.js` |
 
 ## 1. Engine core
 
@@ -74,8 +75,8 @@ Code root: `web/src/areas/console/range/`.
   corners (`world/cables.js`, pure and unit tested). Each vertex carries its link index, and what a link is doing
   (load, encrypted, tampered, cut, blocked, part of the attack) is one texel in a data texture that both the cable
   and the packet shader read, so a state change is a texel update, not a rebuild.
-- **Height fields.** The Stego Lab turns the cover and stego PNGs into displaced plane meshes with one
-  vertex per pixel. Height is the pixel's luma, and normals are recomputed from the displaced surface.
+- **Tiles with numbers.** The lab stages draw hundreds of numbered blocks in one call: instanced boxes whose digits come
+  from one glyph atlas, picked per instance (`areas/labs/stage/tiles.js`).
 
 ## 3. Transformations and the MVP pipeline
 
@@ -227,7 +228,7 @@ The label mode is under **More** (⋯) in the view bar.
 **Focus view** (the ⤢ button in the view bar, or **Shift+F**): the 3D console alone, full screen, for a projector.
 The app's sidebar, header and strips are hidden; the scene fills the screen with the SIMULATION badge top-left.
 A slim floating bar holds the scenario controls (network, mode, Start, step, run/pause, reset, speed) and the view
-controls (Network, Crypto Lab, Stego Lab, camera mode, screenshot, inspector and timeline switches, **Always show
+controls (links to the two labs, camera mode, screenshot, inspector and timeline switches, **Always show
 controls**, help, More, **Exit focus view**). The bar fades after 3 s without mouse or key activity and comes back
 on any; it stays while a tour runs, a menu is open or the keyboard focus is in it. The action dock, the inspector
 (folded until a tab, a lab or a tour step needs it), the timeline and the status strip float over the scene.

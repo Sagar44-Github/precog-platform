@@ -53,6 +53,9 @@ const PATHS = {
   panelBottom: 'M3 4h18v16H3zM3 15h18',
   panelLeft: 'M3 4h18v16H3zM9 4v16',
   pin: 'M12 17v5M8 3h8l-1 6 3 4H6l3-4z',
+  arrowRight: 'M5 12h14M13 6l6 6-6 6',
+  sides: 'M9 7l-5 5 5 5M15 7l5 5-5 5',
+  sound: 'M4 10v4h4l5 4V6l-5 4zM16.5 9.5a4 4 0 0 1 0 5M19 7a8 8 0 0 1 0 10',
   chain: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 }
 

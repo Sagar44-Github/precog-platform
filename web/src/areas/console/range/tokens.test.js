@@ -58,7 +58,7 @@ test('range.css: sentence case, two radii, one shadow, no gradients, blur or loo
 })
 
 test('console icons are 16 or 20 px', () => {
-  const files = ['', 'hud', 'labs'].flatMap((sub) => readdirSync(join(here, sub)).filter((f) => f.endsWith('.jsx') && !f.includes('.test.')).map((f) => join(here, sub, f)))
+  const files = ['', 'hud'].flatMap((sub) => readdirSync(join(here, sub)).filter((f) => f.endsWith('.jsx') && !f.includes('.test.')).map((f) => join(here, sub, f)))
   for (const file of files) {
     for (const m of readFileSync(file, 'utf8').matchAll(/<Glyph [^>]*size=\{(\d+)\}/g)) assert.ok(['16', '20'].includes(m[1]), `${file}: Glyph size ${m[1]}`)
   }

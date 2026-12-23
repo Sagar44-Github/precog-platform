@@ -154,9 +154,10 @@ export function Field({ label, note, children, className = '' }) {
   return <label className={`lab-field ${className}`}><span>{label}</span>{children}{note ? <small>{note}</small> : null}</label>
 }
 
-export function Switch({ checked, onChange, children, disabled = false }) {
+/** A switch. It turns red when on, because most switches here do harm; `calm` ones use the accent colour. */
+export function Switch({ checked, onChange, children, disabled = false, calm = false }) {
   return (
-    <label className="lab-switch">
+    <label className={`lab-switch${calm ? ' is-calm' : ''}`}>
       <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <i aria-hidden="true" /><span>{children}</span>
     </label>
