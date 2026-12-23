@@ -5,6 +5,7 @@ import { EmptyState, LoadingState, useToast } from '../../shared/components.jsx'
 import { AlertVolumeChart, ForecastAccuracyChart } from '../charts/index.jsx'
 import PhoneSetup from '../pwa/PhoneSetup.jsx'
 import DemoStart from '../../shared/DemoStart.jsx'
+import { Icon } from '../../shared/icons.jsx'
 import {
   AccuracyCounter, AlertCard, AttackPath2D, AuditVerifyCard, ContainFlow, EngagementCard,
   ForecastBars, OutcomeCard, SeverityBadge, StateChip, ThreatLevelCard, mitreUrl, mobileClient,
@@ -37,6 +38,11 @@ export function HomeScreen({ state, stale, canOperate = true }) {
         {latest ? <AlertCard alert={latest} onOpen={(a) => navigate(`/mobile/alerts/${encodeURIComponent(a.event_id)}`)} /> : <EmptyState>No alerts yet. Start the replay to see activity.</EmptyState>}
       </section>
       <section className="m-card"><AccuracyCounter metrics={state.metrics} /></section>
+      <section className="m-card m-secret-link">
+        <h2>Secret photo</h2>
+        <p className="m-caption">Take a photo, hide a message in it, and see whether the laptop finds out.</p>
+        <Link className="m-btn" to="/mobile/secret"><Icon name="camera" size={19} />Take a secret photo</Link>
+      </section>
     </div>
   )
 }

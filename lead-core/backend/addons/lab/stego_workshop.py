@@ -337,6 +337,17 @@ class Bench:
             raise ApiError("not_found", "This result is no longer in memory. Hide the message again.", 404)
         return item
 
+    def holds(self, user, item_id):
+        with self._lock:
+            return (user, item_id) in self._items
+
+    def receive(self, user, upload, upload_name):
+        """Keeps a picture as it is, with nothing hidden in it."""
+        picture, _ = read_picture(upload, upload_name)
+        item = self._keep(user, {"kind": "picture", "before": picture, "after": picture, "rate": None, "method": None, "bytes": picture.nbytes,
+                                 "name": upload_name, "quality": quality(picture, picture)})
+        return {"id": item["id"], "width": int(picture.shape[1]), "height": int(picture.shape[0])}
+
     # ---------- hide ----------
     def hide(self, user, sample, upload, upload_name, text, secret, secret_name, method, password):
         started = time.perf_counter()

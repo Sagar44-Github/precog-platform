@@ -136,3 +136,11 @@
   .lab-track { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
   .lab-track .lab-btn { justify-self: start; }
 }
+
+/* Photos from the phone app (FromPhone.jsx) */
+.lab-phone-empty { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--sp-5); align-items: center; padding: var(--sp-5); border: 1px solid var(--ui-border); border-radius: var(--r-md); }
+.lab-phone-empty p { margin: 0; }
+.lab-phone-code { display: grid; gap: var(--sp-2); color: var(--ui-text-2); }
+.lab-phone-code .pwa-address { font-family: var(--ui-mono); font-size: var(--fs-1); overflow-wrap: anywhere; }
+.lab-phone .lab-heat img { max-height: 460px; object-fit: cover; }
+@media (max-width: 760px) { .lab-phone-empty { grid-template-columns: minmax(0, 1fr); } }

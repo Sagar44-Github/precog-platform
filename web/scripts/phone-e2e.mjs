@@ -17,7 +17,7 @@ process.env.UX_DATA_MODE ||= 'live'
 const { act, base, GL_ARGS, login, openConsole, startBackend, waitForBackend } = await import('./ux-audit.mjs')
 const webRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const shots = join(webRoot, 'e2e-artifacts', 'phone')
-const ONLY = (process.env.PHONE_ONLY || 'defend,replay,look').split(',')
+const ONLY = (process.env.PHONE_ONLY || 'defend,replay,secret,look').split(',')
 const results = []
 const errors = []
 const assert = (cond, msg) => { if (!cond) throw new Error(msg) }
@@ -29,7 +29,7 @@ async function check(name, fn) {
     console.log(`ok   ${name}${detail ? ` - ${detail}` : ''}`)
   } catch (err) {
     results.push({ name, ok: false, error: err.message })
-    console.log(`FAIL ${name}: ${err.message.split('\n').slice(0, 2).join(' ')}`)
+    console.log(`FAIL ${name}: ${err.message.split('\n').slice(0, 4).join(' ')}`)
   }
 }
 
@@ -148,13 +148,51 @@ async function replay(browser) {
   await phone.context().close()
 }
 
+async function secret(browser) {
+  const phone = await open(browser)
+  const laptop = await open(browser, { width: 1366, height: 768, app: false })
+  await check('secret photo: sent from the phone, caught by the laptop, then the truth', async () => {
+    const sample = await laptop.request.get(`${base}/api/x/lab/pictures/tower?side=1024`)
+    assert(sample.ok(), `no sample picture: ${sample.status()}`)
+    const photo = await sample.body()
+    await laptop.goto(`${base}/app/console/stego/phone`)
+    await laptop.getByText('No photo yet').waitFor({ timeout: 10000 })
+    await phone.goto(`${base}/app/mobile`)
+    await phone.getByRole('link', { name: 'Take a secret photo' }).click()
+    const send = async (way, text) => {
+      await phone.locator('input[type=file]').first().setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: photo })
+      await phone.locator('.m-secret-photo').waitFor()
+      await phone.getByRole('radio', { name: way }).check()
+      if (text) await phone.getByLabel('Secret message').fill(text)
+      if (way === 'Hide it simply') await phone.screenshot({ path: join(shots, 'secret-1-phone.png'), fullPage: true })
+      await phone.getByRole('button', { name: 'Send to the laptop' }).click()
+      await phone.getByText('Sent to the laptop').waitFor({ timeout: 20000 })
+    }
+    await send('Hide it simply', 'Nine at the lighthouse')
+    await laptop.getByText('Something is hidden here').waitFor({ timeout: 20000 })
+    assert(!(await laptop.getByText('Nine at the lighthouse').count()), 'the laptop shows the message before the truth')
+    await laptop.getByRole('button', { name: 'Show the truth' }).click()
+    await laptop.getByText('Nine at the lighthouse').waitFor()
+    await laptop.screenshot({ path: join(shots, 'secret-2-laptop.png'), fullPage: true })
+    await phone.getByText('The laptop caught you').waitFor({ timeout: 8000 })
+    await send('Hide it in disguise', 'Nobody finds this')
+    await phone.getByText('You fooled the laptop').waitFor({ timeout: 20000 })
+    await phone.screenshot({ path: join(shots, 'secret-3-fooled.png'), fullPage: true })
+    await laptop.getByRole('button', { name: 'Show the truth' }).click()
+    await laptop.getByText('they missed it').waitFor()
+  })
+  await phone.context().close()
+  await laptop.context().close()
+}
+
 async function look(browser) {
   for (const [theme, width] of [['dark', 390], ['light', 390], ['light', 360]]) {
     const page = await open(browser, { theme, width, height: 800 })
-    for (const path of ['', '/alerts', '/forecast', '/defend', '/history']) {
+    for (const path of ['', '/alerts', '/forecast', '/defend', '/secret', '/history']) {
       await check(`${theme} ${width}: /mobile${path}`, async () => {
         await page.goto(`${base}/app/mobile${path}`)
         await page.locator('.m-screen').waitFor()
+        if (path === '/secret') { await page.locator('input[type=file]').first().setInputFiles(join(webRoot, 'public', 'icons', 'icon-512.png')); await page.locator('.m-secret-photo').waitFor() }
         await page.waitForTimeout(700)
         await page.addScriptTag({ path: join(webRoot, 'node_modules', 'axe-core', 'axe.min.js') })
         const seen = await page.evaluate(async () => {
@@ -186,6 +224,7 @@ try {
   browser = await chromium.launch({ headless: true, args: GL_ARGS })
   if (ONLY.includes('defend')) await defend(browser)
   if (ONLY.includes('replay')) await replay(browser)
+  if (ONLY.includes('secret')) await secret(browser)
   if (ONLY.includes('look')) await look(browser)
   await check('no page errors and no console errors', async () => assert(!errors.length, [...new Set(errors)].slice(0, 5).join(' | ')))
 } finally {

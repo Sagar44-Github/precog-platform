@@ -1,13 +1,15 @@
-"""Routes of the installed phone app (all under /api/x/phone): the fingerprint and the notifications."""
+"""Routes of the installed phone app (all under /api/x/phone): the fingerprint, the notifications and the secret photo."""
 import hashlib
 
-from flask import current_app, jsonify, session as flask_session
+from flask import current_app, jsonify, request, session as flask_session
 from flask_login import current_user
 
 from .. import auth
 from ..errors import ApiError
+from ..lab.stego_workshop import MAX_UPLOAD_BYTES
 from ..routes import FINGERPRINT, _body, _ctx, _out, bp, site
 from . import passkeys
+from .secret_photo import PhotoBox
 from .web_push import WebPush
 
 
@@ -108,3 +110,48 @@ def push_subscribe():
 @auth.json_login_required
 def push_unsubscribe():
     return jsonify({"status": "ok", "removed": _push().unsubscribe(current_user.username, _body().get("endpoint"))})
+
+
+# ---------- the secret photo ----------
+def _photos():
+    found = current_app.extensions.get("precog_phone_photos")
+    if found is None:
+        from ..lab.workshop_routes import _bench
+
+        found = current_app.extensions["precog_phone_photos"] = PhotoBox(_bench())
+    return found
+
+
+@bp.post("/phone/photos")
+@auth.json_login_required
+@auth.rate_limit(max_requests=20, window_seconds=60)
+def phone_photo_send():
+    file = request.files.get("photo")
+    data = file.read(MAX_UPLOAD_BYTES + 1) if file else None
+    return jsonify(_photos().send(current_user.username, data, request.form.get("way", "none"), request.form.get("text", "")))
+
+
+@bp.get("/phone/photos")
+@auth.json_login_required
+def phone_photos_sent():
+    return jsonify({"photos": _photos().sent(current_user.username)})
+
+
+@bp.get("/phone/photos/arrived")
+@auth.json_login_required
+def phone_photos_arrived():
+    return jsonify({"photos": _photos().arrived(current_user.username)})
+
+
+@bp.post("/phone/photos/<photo_id>/check")
+@auth.json_login_required
+@auth.rate_limit(max_requests=30, window_seconds=60)
+def phone_photo_check(photo_id):
+    return jsonify(_photos().check(current_user.username, photo_id))
+
+
+@bp.post("/phone/photos/<photo_id>/truth")
+@auth.json_login_required
+@auth.rate_limit(max_requests=30, window_seconds=60)
+def phone_photo_truth(photo_id):
+    return jsonify(_photos().truth(current_user.username, photo_id))

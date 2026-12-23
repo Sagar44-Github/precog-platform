@@ -55,6 +55,7 @@ LAB_UPLOAD_LIMITS = {
     "precog_addons.lab_stego_inspect": 61 * 1024 * 1024,
     "precog_addons.lab_stego_trial": 61 * 1024 * 1024,
     "precog_addons.lab_stego_measure": 61 * 1024 * 1024,
+    "precog_addons.phone_photo_send": 61 * 1024 * 1024,
 }
 
 
@@ -2144,7 +2145,7 @@ def replay_scenario_save():
 from .lab import routes as _lab_routes  # noqa: E402,F401  (registers the lab, range and results routes on bp)
 from .lab import workshop_routes as _workshop_routes  # noqa: E402,F401  (the full-page Crypto Lab and Stego Lab)
 from .lab import lab_status as _lab_status  # noqa: E402
-from .phone import routes as _phone_routes  # noqa: E402,F401  (the installed phone app: fingerprint and notifications)
+from .phone import routes as _phone_routes  # noqa: E402,F401  (the installed phone app: fingerprint, notifications, secret photo)
 
 
 @bp.route("/<path:rest>", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

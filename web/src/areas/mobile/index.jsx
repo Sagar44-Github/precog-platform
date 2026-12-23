@@ -5,6 +5,7 @@ import { Icon } from '../../shared/icons.jsx'
 import { ThemeToggle } from '../../shared/theme-context.jsx'
 import { useWorldState } from '../../shared/usePolling.js'
 import DefendScreen from './DefendScreen.jsx'
+import SecretPhoto from './SecretPhoto.jsx'
 import { AlertDetailScreen, AlertsScreen, ForecastScreen, HistoryScreen, HomeScreen } from './screens.jsx'
 import { highAlertCount } from './logic.js'
 import { useAuth } from '../../shared/AuthContext.jsx'
@@ -67,6 +68,7 @@ export default function MobileApp() {
           <Route path="alerts/:id" element={<AlertDetailScreen state={state} />} />
           <Route path="forecast" element={<ForecastScreen state={state} canOperate={canOperate} />} />
           <Route path="defend" element={<DefendScreen canOperate={canOperate} offline={offline} />} />
+          <Route path="secret" element={<SecretPhoto offline={offline} />} />
           <Route path="history" element={<HistoryScreen state={state} />} />
           <Route path="*" element={<Navigate to="/mobile" replace />} />
         </Routes>

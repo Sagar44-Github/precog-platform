@@ -49,9 +49,9 @@ test('the tour and the attacks render before any answer has arrived', () => {
   for (const a of ATTACKS) assert.ok(attacks.includes(a.name), a.name)
 })
 
-test('the stego page has seven sections, and its first two render before any answer has arrived', () => {
+test('the stego page has eight sections, and its first two render before any answer has arrived', () => {
   const bench = (node) => renderToStaticMarkup(<MemoryRouter initialEntries={[STEGO_BASE]}><BenchProvider>{node}</BenchProvider></MemoryRouter>)
-  assert.deepEqual(STEGO_SECTIONS.map((s) => s.id), ['hide', 'how', 'reveal', 'detect', 'survive', 'sound', 'numbers'])
+  assert.deepEqual(STEGO_SECTIONS.map((s) => s.id), ['hide', 'how', 'reveal', 'detect', 'phone', 'survive', 'sound', 'numbers'])
   const hide = bench(<Hide />)
   assert.match(hide, /Meet me at the old lighthouse/)
   for (const name of Object.values(METHOD_NAMES)) assert.ok(hide.includes(name), name)

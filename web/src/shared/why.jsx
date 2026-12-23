@@ -34,7 +34,7 @@ export function WhyTarget({ forecast, name }) {
   return (
     <div className="why">
       <h3>Why {name(target.host_id)}?</h3>
-      {targets.length > 1 ? <div className="why-pick" role="group" aria-label="Explain another target">{targets.map((t, i) => <button key={t.host_id} type="button" aria-pressed={t === target} aria-label={`Why ${name(t.host_id)}?`} onClick={() => setPicked(i)}>#{t.rank}</button>)}</div> : null}
+      {targets.length > 1 ? <div className="why-pick" role="group" aria-label="Explain another target">{targets.map((t, i) => <button key={t.host_id} type="button" aria-pressed={t === target} aria-label={`#${t.rank} ${name(t.host_id)}`} onClick={() => setPicked(i)}>#{t.rank}</button>)}</div> : null}
       <p className="why-line">{line}</p>
       <ul>
         {rows.map((r) => (

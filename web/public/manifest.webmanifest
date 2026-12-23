@@ -19,6 +19,7 @@
   ],
   "shortcuts": [
     { "name": "Defend", "url": "/app/mobile/defend", "icons": [{ "src": "/app/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Secret photo", "url": "/app/mobile/secret", "icons": [{ "src": "/app/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Forecast", "url": "/app/mobile/forecast", "icons": [{ "src": "/app/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

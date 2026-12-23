@@ -227,11 +227,11 @@ async function stegoRun(page, theme) {
   const loaded = () => page.waitForFunction(() => { const all = [...document.querySelectorAll('.lab-compare img')]; return all.length > 1 && all.every((i) => i.complete && i.naturalWidth > 0) }, null, { timeout: 20000 })
   const pick = (value) => page.locator(`.lab-panel input[type="radio"][value="${value}"]`).check()
 
-  await check(T('the sidebar opens the page with its seven sections, and an example is there at once'), async () => {
+  await check(T('the sidebar opens the page with its eight sections, and an example is there at once'), async () => {
     await page.locator('.app-sidebar a, .sidebar a, nav a').filter({ hasText: /^Stego Lab$/ }).first().click()
     await page.waitForURL('**/app/console/stego')
     await shows(page, 'Hide something in a picture')
-    assert(await page.locator('.lab-tabs a').count() === 7, 'not seven sections')
+    assert(await page.locator('.lab-tabs a').count() === 8, 'not eight sections')
     await shows(page, /The two pictures look the same\. [\d,]+ of 819,840 colour values changed, each by 1\./)
     await loaded()
   })
@@ -355,7 +355,7 @@ async function stegoRun(page, theme) {
   await check(T('no sideways scrolling'), () => noOverflow(page))
 }
 
-const SECTIONS = { crypto: ['', '/ciphers', '/attacks', '/files', '/passwords', '/signatures', '/aes'], stego: ['', '/how', '/reveal', '/detect', '/survive', '/sound', '/numbers'] }
+const SECTIONS = { crypto: ['', '/ciphers', '/attacks', '/files', '/passwords', '/signatures', '/aes'], stego: ['', '/how', '/reveal', '/detect', '/phone', '/survive', '/sound', '/numbers'] }
 
 async function main() {
   mkdirSync(shots, { recursive: true })

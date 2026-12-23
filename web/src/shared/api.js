@@ -248,6 +248,12 @@ export const api = {
   stegoSurvive: (id, test) => apiGet(`/api/x/lab/stego/survival/${encodeURIComponent(id)}/${encodeURIComponent(test)}`),
   stegoScoreboard: (part) => apiGet(`/api/x/lab/stego/scoreboard/${encodeURIComponent(part)}`),
   stegoMeasure: (fields) => apiForm('/api/x/lab/stego/measure', fields),
+  // secret photos: from the phone app to the Stego Lab (addons/phone/secret_photo.py)
+  photoSend: (fields) => apiForm('/api/x/phone/photos', fields),
+  photosSent: () => apiGet('/api/x/phone/photos'),
+  photosArrived: () => apiGet('/api/x/phone/photos/arrived'),
+  photoCheck: (id) => apiPost(`/api/x/phone/photos/${encodeURIComponent(id)}/check`, {}),
+  photoTruth: (id) => apiPost(`/api/x/phone/photos/${encodeURIComponent(id)}/truth`, {}),
   // cyber range
   rangePresets: () => apiGet('/api/x/range/presets'),
   rangeGenerate: (preset, seed) => apiGet(`/api/x/range/generate?preset=${encodeURIComponent(preset)}&seed=${Number(seed) || 0}`),
