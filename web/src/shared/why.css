@@ -1,0 +1,17 @@
+/* The reasons behind a forecast. The middle of each bar is "average"; longer to the right speaks for the computer. */
+.why { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-2); }
+.why h3 { margin: 0; color: var(--text); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.why-pick { display: flex; gap: 4px; }
+.why-pick button { min-width: 34px; min-height: 30px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: transparent; color: var(--text); font: 500 13px var(--font-mono); cursor: pointer; }
+.why-pick button[aria-pressed="true"] { border-color: var(--forecast); color: var(--forecast-text); box-shadow: inset 0 0 0 1px var(--forecast); }
+.why-line, .why-note, .why ul { grid-column: 1 / -1; margin: 0; }
+.why-line { color: var(--text); font-size: 14px; }
+.why-note { color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.why ul { list-style: none; padding: 0; display: grid; gap: 10px; }
+.why li { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--space-2); color: var(--text); font-size: 14px; }
+.why li b { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.why li i { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 3px; background: var(--surface-inset); box-shadow: inset 0 0 0 1px var(--border); }
+.why li i::after { content: ''; position: absolute; inset: -3px auto -3px 50%; width: 1px; background: var(--text-muted); }
+.why li u { position: absolute; top: 0; bottom: 0; right: 50%; border-radius: 3px 0 0 3px; background: var(--text-muted); }
+.why li i[data-up] u { right: auto; left: 50%; border-radius: 0 3px 3px 0; background: var(--forecast); }
+@media (pointer: coarse) { .why-pick button { min-width: 44px; min-height: 44px; } }

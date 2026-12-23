@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { api } from '../../../../shared/api.js'
 import { actionsFor, sidesFor } from '../logic/actions.js'
 import { ChartCanvas, download, fmt, Glyph, pct } from './bits.jsx'
+import { WhyTarget } from '../../../../shared/why.jsx'
 import { DEBUG_VIEWS } from '../engine/Engine.js'
 import { QUALITY_ORDER, QUALITY_PRESETS } from '../engine/quality.js'
 
@@ -108,6 +109,7 @@ export function ForecastPanel({ session, network, active, onScrub, scrubbed }) {
           <p className="rng-muted">Entropy {fmt(shown.entropy_bits, 3)} bits · computed in {fmt(shown.compute_ms, 3)} ms{shown.outcome ? ` · attacker went to ${name(shown.outcome.attempted_host)} (${shown.outcome.rank_hit ? `rank ${shown.outcome.rank_hit} hit` : 'miss'}${shown.outcome.blocked ? ', blocked' : ''}${shown.outcome.shadowed ? ', shadowed' : ''})` : ''}.</p>
         </section>
       ) : <p className="rng-empty">No open forecast. Precog forecasts after the attacker takes a host.</p>}
+      {shown ? <section className="rng-section"><WhyTarget key={shown.forecast_id} forecast={shown} name={name} /></section> : null}
       <section className="rng-section">
         <h3>Accuracy this session</h3>
         <div className="rng-metrics">

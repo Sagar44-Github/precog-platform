@@ -242,7 +242,9 @@ async function main() {
       await page.getByRole('tab', { name: /Forecast/ }).click()
       await page.locator('[data-panel="forecast"] .rng-bars').first().waitFor({ timeout: 8000 })
       const rows = await page.locator('[data-panel="forecast"] .rng-bars li').count()
-      return { rows, screenshot: await shot(page, '04-forecast-panel') }
+      const reasons = await page.locator('[data-panel="forecast"] .why li').count()
+      if (reasons !== 3) throw new Error(`${reasons} reasons instead of 3`)
+      return { rows, reasons, screenshot: await shot(page, '04-forecast-panel') }
     }, page)
 
     await step('shadow-top-target', async () => {

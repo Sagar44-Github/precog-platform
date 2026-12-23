@@ -235,6 +235,13 @@
                     "type": "number",
                     "minimum": 0,
                     "maximum": 1
+                  },
+                  "reasons": {
+                    "description": "Why: three factors against the average candidate (1 = average).",
+                    "type": "object",
+                    "properties": {"ease": {"type": "number", "minimum": 0}, "value": {"type": "number", "minimum": 0}, "earlier": {"type": "number", "minimum": 0}},
+                    "required": ["ease", "value", "earlier"],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -326,6 +333,13 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 1
+                },
+                "reasons": {
+                  "description": "Why: three factors against the average candidate (1 = average).",
+                  "type": "object",
+                  "properties": {"ease": {"type": "number", "minimum": 0}, "value": {"type": "number", "minimum": 0}, "earlier": {"type": "number", "minimum": 0}},
+                  "required": ["ease", "value", "earlier"],
+                  "additionalProperties": false
                 }
               },
               "required": [

@@ -79,6 +79,7 @@ async function defend(browser) {
     for (let i = 0; i < 12; i += 1) if ((await act(laptop, 'attacker', 'initial_access', network.entry_points[0])).event?.result === 'success') break
     await phone.getByText('Under attack').waitFor({ timeout: 8000 })
     await phone.getByText('Precog predicts the next target').waitFor()
+    assert(await phone.locator('.why li').count() === 3 && /^Why .+\?/.test(await phone.locator('.why h3').innerText()), 'the three reasons are missing')
     await phone.screenshot({ path: join(shots, 'defend-1-attack.png'), fullPage: true })
   })
   await check('the closed app is told about it (GET /api/x/mobile/news)', async () => {

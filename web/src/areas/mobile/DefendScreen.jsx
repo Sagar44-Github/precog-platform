@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../shared/api.js'
 import { EmptyState, LoadingState, useToast } from '../../shared/components.jsx'
+import { WhyTarget } from '../../shared/why.jsx'
 import LiteMap from '../console/range/hud/LiteMap.jsx'
 import { ConfirmationSheet, StateChip } from './components.jsx'
 import { defences, newsOf } from './defendLogic.js'
@@ -57,6 +58,7 @@ export function Situation({ view }) {
               </div>
             ))}
           </div>
+          <WhyTarget key={view.forecast.forecast_id} forecast={{ ...view.forecast, targets }} name={name} />
         </section>
       )}
     </>

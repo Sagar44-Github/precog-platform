@@ -16,6 +16,7 @@ import numpy as np
 from .model import DEFAULT_ALPHA, NodeModel
 
 FEATURES = ("ease of the move", "value of the target", "earlier moves")
+REASONS = ("ease", "value", "earlier")  # the same three, as short names for reasons()
 RIDGE = 0.01          # keeps the weights small when there is little to learn from
 MAX_STEPS = 40
 FLOOR = 1e-6
@@ -99,6 +100,19 @@ class ChoiceModel:
             return {}
         shares = _shares(self._features(from_host, candidates, stage) @ self.weights)
         return {c: float(p) for c, p in zip(candidates, shares)}
+
+    def reasons(self, from_host, candidates, stage=None):
+        """Why each candidate got its chance: {host: {"ease", "value", "earlier"}}, as factors.
+
+        1.9 means "1.9 times the average candidate, for this reason". It is no estimate made afterwards: a candidate's three
+        factors multiplied, times one number that is the same for all candidates, are exactly its probability.
+        """
+        candidates = list(candidates)
+        if not candidates:
+            return {}
+        x = self._features(from_host, candidates, stage)
+        factors = np.exp((x - x.mean(axis=0)) * self.weights)
+        return {c: dict(zip(REASONS, (round(float(f), 3) for f in row))) for c, row in zip(candidates, factors)}
 
     def top(self, from_host, candidates, k=3, stage=None):
         ranked = self.probabilities(from_host, candidates, stage=stage)

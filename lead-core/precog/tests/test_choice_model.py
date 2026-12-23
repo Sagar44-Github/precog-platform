@@ -66,6 +66,19 @@ def test_probabilities_sum_to_one_and_ties_are_stable(world):
     assert [h for h, _ in same.top("x", ["c", "a", "b"])] == ["a", "b", "c"]
 
 
+def test_the_reasons_multiply_to_the_probability(world):
+    """The explanation is the calculation itself, not a story told afterwards."""
+    model = world[0]
+    options = world[2]("h00", [])
+    shares, reasons = model.probabilities("h00", options, stage=1), model.reasons("h00", options, stage=1)
+    product = {c: np.prod([reasons[c][k] for k in ("ease", "value", "earlier")]) for c in options}
+    assert {c: product[c] / sum(product.values()) for c in options} == pytest.approx(shares, abs=0.002)
+    assert model.reasons("h00", []) == {} and model.reasons("h00", options[:1])[options[0]] == {"ease": 1, "value": 1, "earlier": 1}
+    plain = ChoiceModel(NodeModel({}, alpha=0.1), [1, 1, 0], lambda a, b: 0.8 if b == "b" else 0.2, lambda h: 3)
+    seen = plain.reasons("x", ["a", "b"])
+    assert seen["b"]["ease"] == pytest.approx(2) and seen["a"]["ease"] == pytest.approx(0.5) and seen["b"]["value"] == 1
+
+
 def test_a_new_attractive_host_counts_at_once(world):
     """A decoy that was never attacked before is still likely, because it is easy and valuable."""
     model, _attacks, _candidates, ease, value = world

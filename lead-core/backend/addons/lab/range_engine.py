@@ -219,16 +219,18 @@ class RangeSession:
         ranked = self.model.top(host, candidates, 3, stage=stage)
         compute_ms = round((time.perf_counter() - t) * 1000, 3)
         probabilities = self.model.probabilities(host, candidates, stage=stage)
+        reasons = self.model.reasons(host, candidates, stage=stage) if hasattr(self.model, "reasons") else {}
         entropy = -sum(p * math.log2(p) for p in probabilities.values() if p > 0)
         forecast = {"forecast_id": "rf-%04d" % (len(self.forecasts) + 1), "tick": self.tick, "from_host": host, "stage": stage,
-                    "targets": [{"rank": i + 1, "host_id": h, "confidence": round(p, 4)} for i, (h, p) in enumerate(ranked)],
+                    "targets": [dict({"rank": i + 1, "host_id": h, "confidence": round(p, 4)}, **({"reasons": reasons[h]} if h in reasons else {}))
+                                for i, (h, p) in enumerate(ranked)],
                     "candidates": len(candidates), "entropy_bits": round(entropy, 4), "uniform": round(1 / len(candidates), 4),
                     "status": "pending", "outcome": None, "compute_ms": compute_ms}
         self.forecasts.append(forecast)
         self.pending_forecast = forecast
         self._event("precog", "forecast", host, ranked[0][0], "success",
                     "Precog forecast from %s: %s." % (self.name(host), ", ".join("%s %d%%" % (self.name(h), round(p * 100)) for h, p in ranked)),
-                    extra={"forecast_id": forecast["forecast_id"], "targets": forecast["targets"]})
+                    extra={"forecast_id": forecast["forecast_id"], "targets": [{k: t[k] for k in ("rank", "host_id", "confidence")} for t in forecast["targets"]]})
         return forecast
 
     def _resolve_forecast(self, attempted, blocked, shadowed):
