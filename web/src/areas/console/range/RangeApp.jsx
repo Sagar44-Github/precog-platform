@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ApiError, NetworkError } from '../../../shared/api.js'
+import { provenBy } from '../../pwa/fingerprint.js'
 import { useAuth } from '../../../shared/AuthContext.jsx'
 import { useTheme } from '../../../shared/theme-context.jsx'
 import { Engine, webglSupport } from './engine/Engine.js'
@@ -545,7 +546,7 @@ export default function RangeApp() {
     setPending(null)
     if (!p) return
     try {
-      const r = await api.rangeConfirm(p.confirm_token)
+      const r = await api.rangeConfirm(p.confirm_token, await provenBy(p.confirm_token))
       ingest(r.state, r.events)
     } catch (err) {
       fail(err)

@@ -213,12 +213,12 @@ export async function proposeContainmentAction(client, { targetHost, forecastId 
   return client.proposeContainment(targetHost, forecastId, requestedBy, mode)
 }
 
-export async function confirmContainmentAction(client, action) {
+export async function confirmContainmentAction(client, action, proof = {}) {
   const token = action && action.confirm_token
   if (!token) {
     throw new Error('Missing confirmation token. Try again.')
   }
-  return client.confirmContainment(action.action_id, token)
+  return client.confirmContainment(action.action_id, token, proof)
 }
 
 export function latestEngagement(sessions, channelStatus) {

@@ -1,6 +1,8 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { api } from './api.js'
+import { NetworkError, api } from './api.js'
+import { forget, keepUser, savedUser } from '../areas/pwa/saved.js'
+import { signIn } from '../areas/pwa/fingerprint.js'
 
 const AuthContext = createContext(null)
 
@@ -11,17 +13,31 @@ const profile = (reply) => ({ username: reply.username, role: reply.role || null
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(NOBODY)
   const [checking, setChecking] = useState(true)
+  // Who was signed in on this phone, while the server cannot be reached. The phone app then shows its last data, read-only.
+  const [offlineUser, setOfflineUser] = useState(null)
 
-  useEffect(() => {
-    api.me().then((reply) => setUser(profile(reply)), () => setUser(NOBODY)).finally(() => setChecking(false))
+  const enter = useCallback((reply) => {
+    const next = profile(reply)
+    setUser(next)
+    setOfflineUser(null)
+    if (next.username) keepUser(next)
+    else forget()
   }, [])
+  const check = useCallback(() => api.me().then(enter, (error) => {
+    setUser(NOBODY)
+    if (error instanceof NetworkError) setOfflineUser(savedUser())
+  }).finally(() => setChecking(false)), [enter])
+  useEffect(() => { check() }, [check])
 
   const value = {
     ...user,
+    offlineUser,
+    check,
     readOnly: user.role === 'viewer',
     checking,
-    async login(name, password) { setUser(profile(await api.login(name, password))) },
-    async logout() { await api.logout(); setUser(NOBODY) },
+    async login(name, password) { enter(await api.login(name, password)) },
+    async loginWithFingerprint() { enter(await signIn()) },
+    async logout() { await api.logout(); forget(); setUser(NOBODY) },
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
@@ -29,9 +45,10 @@ export function AuthProvider({ children }) {
 export const useAuth = () => useContext(AuthContext)
 
 export function RequireAuth({ children }) {
-  const { username, checking } = useAuth()
+  const { username, checking, offlineUser } = useAuth()
   const location = useLocation()
   if (checking) return <div className="center-page muted">Checking login...</div>
+  if (!username && offlineUser && location.pathname.startsWith('/mobile')) return children
   if (!username) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   return children
 }

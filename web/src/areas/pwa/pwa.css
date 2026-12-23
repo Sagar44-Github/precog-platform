@@ -1,0 +1,25 @@
+/* The phone's set-up card, the code to scan, and the "no connection" line. Colours only from shared/theme.css. */
+.pwa-setup ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.pwa-row { display: grid; grid-template-columns: 32px 1fr; gap: 2px var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.pwa-row:first-child { border-top: 0; }
+.pwa-icon { color: var(--accent); padding-top: 2px; }
+.pwa-row[data-done] .pwa-icon { color: var(--state-contained); }
+.pwa-row h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.pwa-row p { margin: 2px 0 0; color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.pwa-row .m-btn { grid-column: 2; justify-self: start; margin-top: var(--space-2); }
+.pwa-row .m-btn-text { padding-left: 0; }
+.pwa-done { margin-left: var(--space-2); color: var(--state-contained); font-size: 13px; font-weight: 600; }
+
+.qr { display: block; width: 100%; height: auto; border-radius: var(--radius-s); }
+.qr-ground { fill: white; }
+.qr-dark { fill: black; }
+
+.pwa-aside { display: none; }
+@media (min-width: 1040px) {
+  .pwa-aside { display: grid; gap: var(--space-3); position: fixed; top: 92px; left: calc(50% + 310px); width: min(220px, calc(50vw - 330px)); color: var(--text); }
+  .pwa-aside h2 { margin: 0; font-size: 16px; }
+  .pwa-aside p { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+  .pwa-aside .pwa-address { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+}
+
+.pwa-offline { margin: 0; padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--surface-raised); color: var(--text); font-size: 14px; }

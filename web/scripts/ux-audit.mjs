@@ -23,7 +23,7 @@ const tag = process.env.UX_TAG || 'before'
 const out = resolve(repoRoot, process.env.UX_OUT || 'docs/ux')
 const port = Number(process.env.UX_PORT || 55190)
 export const base = `http://127.0.0.1:${port}`
-const password = randomBytes(18).toString('hex')
+export const password = randomBytes(18).toString('hex')
 const gpu = process.env.UX_GPU !== '0'
 // UX_ASSERT=contrast,labels (or 1 for all): which targets fail the run.
 const checks = new Set(process.env.UX_ASSERT === '1' ? ['contrast', 'labels'] : String(process.env.UX_ASSERT || '').split(',').filter(Boolean))

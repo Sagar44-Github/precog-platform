@@ -6,7 +6,7 @@ import { EmptyState, LoadingState, useToast } from '../../shared/components.jsx'
 import LiteMap from '../console/range/hud/LiteMap.jsx'
 import { ConfirmationSheet, StateChip } from './components.jsx'
 import { defences, newsOf } from './defendLogic.js'
-import { confirmWithFingerprint } from './nativeApp.js'
+import { ownerProof } from '../pwa/fingerprint.js'
 import '../console/range/tokens.css'
 import '../console/range/range.css'
 
@@ -63,7 +63,7 @@ export function Situation({ view }) {
   )
 }
 
-export default function DefendScreen({ canOperate = true }) {
+export default function DefendScreen({ canOperate = true, offline = false }) {
   const toast = useToast()
   const { view, error, load } = useSession()
   const [ask, setAsk] = useState(null)
@@ -78,7 +78,14 @@ export default function DefendScreen({ canOperate = true }) {
     return () => window.clearInterval(timer)
   }, [ask, toast])
 
-  if (!view) return error ? <div className="m-screen"><p className="m-error" role="alert">{error}</p></div> : <LoadingState />
+  if (!view) {
+    return !error ? <LoadingState /> : (
+      <div className="m-screen">
+        <h1 className="m-title">Defend</h1>
+        <EmptyState>{offline ? 'Defending needs a connection. This screen comes back by itself.' : error}</EmptyState>
+      </div>
+    )
+  }
   if (view.none) {
     return (
       <div className="m-screen">
@@ -101,11 +108,11 @@ export default function DefendScreen({ canOperate = true }) {
   async function confirm() {
     const { token, label, done, summary } = ask
     setBusy(true)
-    const sure = await confirmWithFingerprint(`${label}?`, summary)
+    const proof = await ownerProof(token, `${label}?`, summary)
     setBusy(false)
-    if (!sure) return
+    if (!proof) return
     setAsk(null)
-    await run(() => api.rangeConfirm(token), `${done} (simulated)`)
+    await run(() => api.rangeConfirm(token, proof), `${done} (simulated)`)
   }
   const cancel = () => { api.rangeCancel(ask.token).catch(() => {}); setAsk(null) }
 

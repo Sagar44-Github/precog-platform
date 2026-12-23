@@ -30,3 +30,5 @@
   .login-page main { border: 0; border-bottom: 1px solid var(--border); padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
   .login-page form { padding: 28px 0 20px; }
 }
+.login-finger { margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border: 1px solid var(--border-strong); border-radius: 8px; background: transparent; color: var(--text); font: 600 17px var(--font-ui); cursor: pointer; }
+.login-finger:hover:not(:disabled) { background: var(--interactive-hover); }

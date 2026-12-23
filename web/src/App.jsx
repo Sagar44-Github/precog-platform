@@ -6,6 +6,7 @@ import LoginPage from './shared/LoginPage.jsx'
 import { LoadingState } from './shared/components.jsx'
 import ErrorBoundary from './shared/ErrorBoundary.jsx'
 import { MOVED } from './shared/pages.js'
+import { startPage } from './areas/pwa/install.js'
 import { ThemeProvider } from './shared/theme-context.jsx'
 import { UiPreferencesProvider } from './shared/ui-preferences.jsx'
 
@@ -65,6 +66,9 @@ function Moved({ to }) {
   return <Navigate to={{ pathname: generatePath(to, params), search, hash }} state={state} replace />
 }
 
+/** The first page of the installed app: the phone app on a phone, the console on a computer. */
+const Start = () => <Navigate to={startPage({ width: window.innerWidth, coarse: window.matchMedia('(pointer: coarse)').matches })} replace />
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -72,6 +76,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Suspense fallback={loading}><LandingPage /></Suspense>} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/start" element={<Start />} />
           {Object.entries(WORKSPACE).map(([path, Page]) => <Route key={path} path={path} element={<WorkspacePage><Page /></WorkspacePage>} />)}
           {/* The phone app has its own header and tab bar, so it runs full screen rather than inside the desktop shell. */}
           <Route path="/mobile/*" element={<RequireAuth><Suspense fallback={loading}><MobileApp /></Suspense></RequireAuth>} />

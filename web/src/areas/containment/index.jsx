@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../../shared/api.js'
+import { provenBy } from '../pwa/fingerprint.js'
 import { EmptyState, LoadingState } from '../../shared/components.jsx'
 import { useAuth } from '../../shared/AuthContext.jsx'
 import { allowedPlaybooksForRole, filterGovernanceRecords, previewProbabilityPercent } from './logic.js'
@@ -130,7 +131,7 @@ export default function ContainmentPage() {
     if (!active) return
     setConfirming(false); setBusy(true); setError('')
     try {
-      const response = await api.confirmPlaybook(active.action_id)
+      const response = await api.confirmPlaybook(active.action_id, await provenBy(active.action_id))
       setActiveRecord(response.record)
       const [, network] = await Promise.all([refreshRecords(), api.topology()])
       setTopology(network)

@@ -3,6 +3,7 @@ import { blockingPendingAction, isGoneError, pendingBlockReason, timedCall } fro
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { api, apiGet, apiPost } from '../../shared/api.js'
+import { provenBy } from '../pwa/fingerprint.js'
 import { POLL_INTERVAL_MS } from '../../shared/usePolling.js'
 import { CollapsibleSection } from '../../shared/components.jsx'
 import { AccuracyCounter, AttackPath2D, ForecastBars, SeverityBadge, StateChip } from '../../shared/operational-widgets.jsx'
@@ -112,8 +113,7 @@ export function containmentClient(client = api) {
   return {
     proposeContainment: (targetHost, forecastId, requestedBy, mode = 'contain') =>
       apiPost('/api/x/containment/propose', { target_host: targetHost, forecast_id: forecastId, requested_by: requestedBy, mode }),
-    confirmContainment: (actionId, confirmToken) =>
-      apiPost('/api/x/containment/confirm', { action_id: actionId, confirm_token: confirmToken }),
+    confirmContainment: async (actionId, confirmToken) => client.confirmContainment(actionId, confirmToken, await provenBy(confirmToken)),
     cancelContainment: (actionId) => client.cancelContainment(actionId),
   }
 }

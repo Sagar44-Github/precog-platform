@@ -1,10 +1,11 @@
 // Sign-in: the form, next to the demo network at the moment of a forecast.
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ApiError } from './api.js'
 import { useAuth } from './AuthContext.jsx'
 import { SimulationBadge } from './components.jsx'
 import { Icon } from './icons.jsx'
+import { canUse, held } from '../areas/pwa/fingerprint.js'
 import { ThemeToggle, useTheme } from './theme-context.jsx'
 import ThemeLogo from './ThemeLogo.jsx'
 import './login.css'
@@ -13,7 +14,7 @@ const CityStage = lazy(() => import('../three/CityStage.jsx'))
 const FORECAST = 2
 
 export default function LoginPage() {
-  const { login, username } = useAuth()
+  const { login, loginWithFingerprint, username } = useAuth()
   const { theme } = useTheme()
   const from = useLocation().state?.from || '/console'
   const [name, setName] = useState('admin')
@@ -21,20 +22,23 @@ export default function LoginPage() {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [shown, setShown] = useState(false)
+  const [finger, setFinger] = useState(false)
+  useEffect(() => { if (held()) canUse().then(setFinger) }, [])
 
   if (username) return <Navigate to={from} replace />
 
-  async function submit(event) {
-    event.preventDefault()
+  async function enter(work) {
     setBusy(true)
     setMessage('')
     try {
-      await login(name, password)
+      await work()
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : 'Cannot reach the server.')
+      setFinger((on) => on && Boolean(held()))
       setBusy(false)
     }
   }
+  const submit = (event) => { event.preventDefault(); enter(() => login(name, password)) }
 
   return (
     <div className="login-page">
@@ -52,6 +56,7 @@ export default function LoginPage() {
           </div>
           <p className="login-error" role="alert">{message}</p>
           <button className="login-submit" type="submit" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
+          {finger ? <button className="login-finger" type="button" disabled={busy} onClick={() => enter(loginWithFingerprint)}><Icon name="fingerprint" size={20} />Use my fingerprint</button> : null}
         </form>
         <footer><Link to="/">Back to the front page</Link><SimulationBadge /></footer>
       </main>

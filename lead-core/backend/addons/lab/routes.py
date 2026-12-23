@@ -13,7 +13,7 @@ from flask_login import current_user
 
 from .. import auth, mobile_news
 from ..errors import ApiError
-from ..routes import bp
+from ..routes import bp, check_owner
 from . import netgen
 from .crypto_lab import CryptoLab
 from .range_engine import RangeManager
@@ -225,7 +225,10 @@ def range_confirm():
     manager = labs()["range"]
     session = manager.get(_user())
     before = len(session.events)
-    result = manager.confirm(_user(), _json().get("confirm_token"))
+    data = _json()
+    if isinstance(data.get("confirm_token"), str):
+        check_owner(data["confirm_token"], data)
+    result = manager.confirm(_user(), data.get("confirm_token"))
     with session.lock:
         return jsonify({"event": result, "events": session.events[before:], "state": session.view(before)})
 
@@ -288,16 +291,21 @@ def range_audit_verify():
 
 
 # ---------- the phone app ----------
-@bp.get("/mobile/news")
-@auth.json_login_required
-def phone_news():
-    # Asked every few seconds by the Android app while it is closed (android/, WatchService).
-    session = labs()["range"].peek(_user())
+def news_for(username):
+    """What this account's phone should be told: by the Android app's question, and by phone/web_push.py."""
+    session = labs()["range"].peek(username)
     items = mobile_news.from_replay(current_app.extensions["precog"]["world"].snapshot())
     if session is not None:
         with session.lock:
             items += mobile_news.from_console(session)
-    return jsonify({"news": items})
+    return items
+
+
+@bp.get("/mobile/news")
+@auth.json_login_required
+def phone_news():
+    # Asked every few seconds by the Android app while it is closed (android/, WatchService).
+    return jsonify({"news": news_for(_user())})
 
 
 # ---------- results export ----------

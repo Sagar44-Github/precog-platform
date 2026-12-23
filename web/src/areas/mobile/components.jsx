@@ -7,15 +7,15 @@ import {
   containmentTargetKey, formatTime, forecastRows, hostStateMeta, initialContain, mitreUrl, outcomeText,
   hostName, proposeContainmentAction, selectContainmentTarget, severityMeta, sliderComplete, threatLevel,
 } from './logic.js'
-import { confirmWithFingerprint, inAndroidApp } from './nativeApp.js'
+import { held, ownerProof } from '../pwa/fingerprint.js'
+import { inAndroidApp } from './nativeApp.js'
 
 // Phone-screen building blocks (owner: GRAPH). Colours only come from CSS variables (see mobile.css and shared/theme.css).
 
 export const mobileClient = {
   proposeContainment: (targetHost, forecastId, requestedBy, mode = 'contain') =>
     apiPost('/api/x/containment/propose', { target_host: targetHost, forecast_id: forecastId, requested_by: requestedBy, mode }),
-  confirmContainment: (actionId, confirmToken) =>
-    apiPost('/api/x/containment/confirm', { action_id: actionId, confirm_token: confirmToken }),
+  confirmContainment: (actionId, confirmToken, proof) => api.confirmContainment(actionId, confirmToken, proof),
   cancelContainment: (actionId) => apiPost('/api/x/containment/cancel', { action_id: actionId }),
   verifyAudit: () => apiGet('/api/x/audit/verify'),
   channelStatus: () => apiGet('/api/x/channel/status'),
@@ -248,17 +248,19 @@ export function ContainFlow({ state, hostId = null, client = mobileClient, onDon
     if (flow.step !== 'confirming' || confirmingRef.current) return
     const confirmationTargetKey = targetKey
     confirmingRef.current = true
-    // In the Android app the fingerprint comes after the slide. Until it is given, nothing is sent.
-    if (inAndroidApp()) {
+    // Where the fingerprint is on, it comes after the slide. Until it is given, nothing is sent.
+    let proof = {}
+    if (inAndroidApp() || held()) {
       const copy = SHEET_COPY[flow.mode] || SHEET_COPY.contain
-      if (!await confirmWithFingerprint(copy.heading(target.name), 'Simulated: nothing on a real network changes.') || targetKeyRef.current !== confirmationTargetKey) {
+      proof = await ownerProof(flow.action?.confirm_token, copy.heading(target.name), 'Simulated: nothing on a real network changes.')
+      if (!proof || targetKeyRef.current !== confirmationTargetKey) {
         confirmingRef.current = false
         return
       }
     }
     confirmingTargetKeyRef.current = confirmationTargetKey
     dispatch({ type: 'confirm' })
-    confirmContainmentAction(client, flow.action)
+    confirmContainmentAction(client, flow.action, proof)
       .then((action) => {
         if (targetKeyRef.current !== confirmationTargetKey) return
         dispatch({ type: 'confirmed', action })

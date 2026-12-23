@@ -138,7 +138,8 @@ export const api = {
   precogExperiments: () => apiGet('/api/x/analytics/experiments'),
   proposeContainment: (targetHost, forecastId, requestedBy, mode = 'contain') =>
     apiPost('/api/x/containment/propose', { target_host: targetHost, forecast_id: forecastId, requested_by: requestedBy, mode }),
-  confirmContainment: (actionId, confirmToken) => apiPost('/api/x/containment/confirm', { action_id: actionId, confirm_token: confirmToken }),
+  // proof: what ownerProof() resolved, {} without a fingerprint
+  confirmContainment: (actionId, confirmToken, proof = {}) => apiPost('/api/x/containment/confirm', { action_id: actionId, confirm_token: confirmToken, ...proof }),
   cancelContainment: (actionId) => apiPost('/api/x/containment/cancel', { action_id: actionId }),
   containmentReevaluations: () => apiGet('/api/x/containment/reevaluations'),
   responsePlaybooks: () => apiGet('/api/x/containment/playbooks'),
@@ -146,7 +147,7 @@ export const api = {
   responseRecords: (limit = 100) => apiGet(`/api/x/containment/governance?limit=${limit}`),
   proposePlaybook: (input) => apiPost('/api/x/containment/governance/propose', input),
   approvePlaybook: (actionId, decision, reason = '') => apiPost('/api/x/containment/governance/approve', { action_id: actionId, decision, reason }),
-  confirmPlaybook: (actionId) => apiPost('/api/x/containment/governance/confirm', { action_id: actionId }),
+  confirmPlaybook: (actionId, proof = {}) => apiPost('/api/x/containment/governance/confirm', { action_id: actionId, ...proof }),
   cancelPlaybook: (actionId, reason) => apiPost('/api/x/containment/governance/cancel', { action_id: actionId, reason }),
   exportResponseRecords: (format = 'json') => `/api/x/containment/governance/export?format=${encodeURIComponent(format)}`,
   session: () => apiGet('/api/x/session'),
@@ -192,7 +193,14 @@ export const api = {
   segmentationPreview: (from, removeFrom, removeTo) => apiGet(`/api/x/topology/segmentation-preview?from=${encodeURIComponent(from)}&remove_from=${encodeURIComponent(removeFrom)}&remove_to=${encodeURIComponent(removeTo)}`),
   host: (id) => apiGet(`/api/x/hosts/${encodeURIComponent(id)}`),
   hostHistory: (id, limit = 200) => apiGet(`/api/x/hosts/${encodeURIComponent(id)}/history?limit=${limit}`),
-  registerPush: (token) => apiPost('/api/x/push/register', { token }),
+  // the installed phone app: fingerprint (areas/pwa/fingerprint.js) and notifications (areas/push)
+  passkeyOptions: (purpose) => apiPost('/api/x/phone/passkey/options', { purpose }),
+  passkeyRegister: (key) => apiPost('/api/x/phone/passkey/register', key),
+  passkeyLogin: (proof) => apiPost('/api/x/phone/passkey/login', proof),
+  passkeyOff: (proof) => apiPost('/api/x/phone/passkey/off', proof),
+  pushStatus: () => apiGet('/api/x/phone/push'),
+  pushSubscribe: (subscription) => apiPost('/api/x/phone/push/subscribe', subscription),
+  pushUnsubscribe: (endpoint) => apiPost('/api/x/phone/push/unsubscribe', { endpoint }),
   workspaces: () => apiGet('/api/x/workspaces'),
   activeWorkspace: () => apiGet('/api/x/workspaces/active'),
   workspaceCard: (id) => apiGet(`/api/x/workspaces/${encodeURIComponent(id)}/card`),
@@ -248,7 +256,7 @@ export const api = {
   // Resolves { active: false } instead of failing when this user has no range session yet.
   rangeSessionIfAny: () => apiGet('/api/x/range/session?since=0&network=1&optional=1'),
   rangeAction: (side, action, target = null, extra = {}) => apiPost('/api/x/range/action', { side, action, target, ...extra }),
-  rangeConfirm: (token) => apiPost('/api/x/range/confirm', { confirm_token: token }),
+  rangeConfirm: (token, proof = {}) => apiPost('/api/x/range/confirm', { confirm_token: token, ...proof }),
   rangeCancel: (token) => apiPost('/api/x/range/cancel', { confirm_token: token }),
   rangeTick: (steps = 1) => apiPost('/api/x/range/tick', { steps }),
   rangeReset: () => apiPost('/api/x/range/reset'),

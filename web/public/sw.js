@@ -1,14 +1,56 @@
 // Service worker for the Precog web app (owner: LEAD-CORE).
-// It makes the app installable. It does not cache API calls, so data is never out of date.
-// VIZ's push-notification code lives in /app/push/push-sw.js and is loaded below.
+// It makes the app installable, opens the phone app without a connection, and shows the notifications.
+// Answers of the server (/api/...) are never kept here, so data is never silently out of date: the phone app keeps its last
+// screen itself and says how old it is. VIZ's notification code lives in /app/push/push-sw.js and is loaded below.
 try {
   importScripts('/app/push/push-sw.js')
 } catch (error) {
   // The push file is optional. The app works without it.
 }
 
-self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+// The build writes { version, files } here: the page and every file the phone app needs (web/vite.config.js).
+const OFFLINE = /*offline*/null/*offline*/
+const CACHE = OFFLINE ? 'precog-' + OFFLINE.version : null
+const FILES = new Set(OFFLINE ? OFFLINE.files : [])
+const PAGE = '/app/'
+const PHONE_PAGES = /^\/app\/(mobile|start|join|login)(\/|$)/
+const SLOW_MS = 3000 // a hosted server that slept needs about a minute; the app opens before that
 
-// A fetch handler must exist for the browser to offer "install". We simply let every request go to the network.
-self.addEventListener('fetch', () => {})
+self.addEventListener('install', (event) => {
+  self.skipWaiting()
+  if (!OFFLINE) return
+  // Without these files the app still installs; it only does not open offline.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(OFFLINE.files.map((file) => new Request(file, { cache: 'reload' })))).catch(() => {}))
+})
+
+self.addEventListener('activate', (event) => event.waitUntil(
+  caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith('precog-') && name !== CACHE).map((name) => caches.delete(name))))
+    .then(() => self.clients.claim()),
+))
+
+/** The newest page from the server; the kept one when there is no answer, no quick answer, or an error page. */
+async function phonePage(request) {
+  const kept = await caches.match(PAGE)
+  const live = fetch(request)
+  if (!kept) return live
+  live.catch(() => {})
+  try {
+    const first = await Promise.race([live, new Promise((resolve) => { setTimeout(resolve, SLOW_MS) })])
+    if (first && first.status < 500) return first
+  } catch (error) {
+    // No connection.
+  }
+  return kept
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !CACHE) return
+  if (request.mode === 'navigate') {
+    if (PHONE_PAGES.test(url.pathname)) event.respondWith(phonePage(request))
+    return
+  }
+  // These files carry their version in their name, or never change, so the kept copy is always right.
+  if (FILES.has(url.pathname) && url.pathname !== PAGE) event.respondWith(caches.match(url.pathname).then((kept) => kept || fetch(request)))
+})

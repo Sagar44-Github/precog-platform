@@ -2,7 +2,7 @@
 
 Every error answers JSON like {"error": {"code": "...", "message": "..."}}.
 """
-from flask import Blueprint, Response, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request, session as flask_session
 import platform
 import sqlite3
 import uuid
@@ -23,6 +23,7 @@ from .contracts import ContractError
 from .dataset_packs import PackError
 from .uploads import UploadError
 from .errors import ApiError
+from .phone import passkeys
 
 bp = Blueprint("precog_addons", __name__, url_prefix="/api/x")
 
@@ -38,6 +39,7 @@ INCIDENT_SORTS = ("updated_desc", "created_asc", "severity_desc")
 INCIDENT_ID = re.compile(r"^INC-[0-9]{4}$")
 RUN_ID = re.compile(r"^RUN-[0-9]{6}$")
 MAX_WRITE_BYTES = 32768
+FINGERPRINT = "precog_fingerprint"  # in the signed session cookie: this browser confirms with a passkey
 # Lab endpoints with their own body limits (the range import carries a whole session log; stego takes a PNG upload).
 LARGE_JSON_LIMITS = {"precog_addons.range_import": 1024 * 1024}
 # Lab endpoints that take a file, and the largest request each accepts.
@@ -94,6 +96,24 @@ def _audit_workspace(pack_id, summary):
 def _governance_result(record):
     kind = "release_record" if record.get("playbook_id") == "release-host" else "approval_record"
     return {"record_type": "release" if kind == "release_record" else "approval", "record": _out(kind, record)}
+
+
+def site():
+    """(host, origin) as the browser sees this server: what a passkey is tied to."""
+    return (urlsplit("//" + request.host).hostname or ""), "%s://%s" % (request.scheme, request.host)
+
+
+def check_owner(reference, data):
+    """Before a defence is carried out: in a browser that turned the fingerprint on, the request must carry it.
+
+    reference is the action's own one-time token or id, so a fingerprint given for one action fits no other.
+    """
+    proof = data.pop("passkey", None)
+    if proof is None and not flask_session.get(FINGERPRINT):
+        return
+    if proof is None:
+        raise ApiError("fingerprint_needed", "This phone confirms with your fingerprint. Confirm in the phone app.", 403)
+    passkeys.from_app(current_app).confirm(current_user.username, reference, proof, *site())
 
 
 def _body():
@@ -253,6 +273,7 @@ def login():
 @bp.post("/logout")
 def logout():
     auth.do_logout()
+    flask_session.pop(FINGERPRINT, None)
     return jsonify({"status": "ok"})
 
 
@@ -674,6 +695,7 @@ def containment_confirm():
     if stored is None:
         raise ApiError("not_found", "No containment action with id %s." % action_id, 404)
     mode = stored.get("mode", "contain")
+    check_owner(confirm_token, data)
     ctx["signer"].verify(confirm_token, action_id, stored["target_host"], mode)
     action = ctx["hooks"].require("containment").confirm(ctx["world"], action_id)
     action = dict(action)
@@ -874,9 +896,10 @@ def containment_governance_approve():
 @auth.role_required("analyst")
 def containment_governance_confirm():
     data = _body()
-    if set(data) != {"action_id"}:
+    if set(data) - {"passkey"} != {"action_id"}:
         raise ApiError("bad_request", "Send exactly one field: action_id.", 400)
     action_id = _text(data, "action_id")
+    check_owner(action_id, data)
     if len(action_id) > 32:
         raise ApiError("bad_request", "Invalid action id.", 400)
     return jsonify(_governance_result(_governance().confirm(action_id, current_user.username, auth.current_role())))
@@ -2121,6 +2144,7 @@ def replay_scenario_save():
 from .lab import routes as _lab_routes  # noqa: E402,F401  (registers the lab, range and results routes on bp)
 from .lab import workshop_routes as _workshop_routes  # noqa: E402,F401  (the full-page Crypto Lab and Stego Lab)
 from .lab import lab_status as _lab_status  # noqa: E402
+from .phone import routes as _phone_routes  # noqa: E402,F401  (the installed phone app: fingerprint and notifications)
 
 
 @bp.route("/<path:rest>", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

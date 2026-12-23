@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../shared/api.js'
 import { EmptyState, LoadingState, useToast } from '../../shared/components.jsx'
 import { AlertVolumeChart, ForecastAccuracyChart } from '../charts/index.jsx'
-import { usePushRegistration } from '../push/index.jsx'
+import PhoneSetup from '../pwa/PhoneSetup.jsx'
 import DemoStart from '../../shared/DemoStart.jsx'
 import {
   AccuracyCounter, AlertCard, AttackPath2D, AuditVerifyCard, ContainFlow, EngagementCard,
@@ -25,6 +25,7 @@ export function HomeScreen({ state, stale, canOperate = true }) {
   return (
     <div className="m-screen">
       <ThreatLevelCard state={state} stale={stale} />
+      {inAndroidApp() ? null : <PhoneSetup />}
       {state.replay?.state === 'idle' && (canOperate ? <DemoStart className="demo-launch-mobile" hostCount={state.graph.hosts.length} /> : <p className="m-caption">Viewer access is read-only. Ask an analyst to start a replay.</p>)}
       <section className="m-card">
         <ForecastBars state={state} />
@@ -36,7 +37,6 @@ export function HomeScreen({ state, stale, canOperate = true }) {
         {latest ? <AlertCard alert={latest} onOpen={(a) => navigate(`/mobile/alerts/${encodeURIComponent(a.event_id)}`)} /> : <EmptyState>No alerts yet. Start the replay to see activity.</EmptyState>}
       </section>
       <section className="m-card"><AccuracyCounter metrics={state.metrics} /></section>
-      <PushPrimer />
     </div>
   )
 }
@@ -150,21 +150,8 @@ export function HistoryScreen({ state, client = mobileClient, initialSessions = 
             <p className="m-caption">{report.notes}</p>
           </div>)}
       </section>
-      <section className="m-card"><h2>About this data</h2><p style={{ margin: 0 }} className="m-caption">All data in this app is simulated. {inAndroidApp() ? 'This is the Android app.' : 'There is an Android app with notifications and a fingerprint check (android/README.md in the project). On a hosted address, the browser can also add this page to the home screen.'}</p></section>
+      {inAndroidApp() ? null : <PhoneSetup always />}
+      <section className="m-card"><h2>About this data</h2><p style={{ margin: 0 }} className="m-caption">All data in this app is simulated. The defences change a made-up network, never a real one.</p></section>
     </div>
-  )
-}
-
-/** Shown once, before the browser's own permission box. VIZ provides usePushRegistration. */
-export function PushPrimer() {
-  const push = usePushRegistration()
-  const [hidden, setHidden] = useState(() => { try { return window.localStorage.getItem('precog-push-primer') === 'no' } catch (e) { return false } })
-  if (push.status !== 'prompt' || hidden || inAndroidApp()) return null // the Android app has its own notifications
-  const dismiss = () => { try { window.localStorage.setItem('precog-push-primer', 'no') } catch (e) { /* storage may be blocked */ } setHidden(true) }
-  return (
-    <section className="m-card m-primer">
-      <p style={{ margin: 0 }}>Get an alert when something serious happens. We only send high-risk alerts.</p>
-      <div className="m-row"><button type="button" className="m-btn" onClick={() => push.enable && push.enable()}>Turn on alerts</button><button type="button" className="m-btn m-btn-text" onClick={dismiss}>Not now</button></div>
-    </section>
   )
 }
