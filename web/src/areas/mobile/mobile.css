@@ -111,7 +111,7 @@
 .m-tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); min-height: 62px; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom, 0px); z-index: 25; }
 .m-tab { min-height: 56px; display: grid; place-items: center; align-content: center; gap: 2px; text-decoration: none; color: var(--text-muted); font-size: 12px; border-top: 2px solid transparent; position: relative; }
 .m-tab[aria-current="page"] { color: var(--accent); border-top-color: var(--accent); }
-.m-tab-badge { position: absolute; top: 4px; right: 22%; background: var(--severity-high); color: var(--bg); border-radius: 999px; font-size: 11px; min-width: 18px; text-align: center; font-weight: 700; }
+.m-tab-badge { position: absolute; top: 4px; right: 22%; background: var(--severity-high); color: var(--bg); border-radius: 999px; font-size: 12px; line-height: 18px; min-width: 18px; text-align: center; font-weight: 700; }
 .m-tab-dot { position: absolute; top: 8px; right: 30%; width: 8px; height: 8px; border-radius: 50%; background: var(--forecast); }
 
 .m-primer { border: 1px solid var(--accent); }
@@ -121,3 +121,18 @@
   .m-app { border-right: 1px solid var(--border); border-left: 1px solid var(--border); }
   .m-screen { padding-inline: 22px; }
 }
+
+/* The defender's screen: the plan, the answers, what happened. */
+.m-goal { margin: calc(-1 * var(--space-2)) 0 0; }
+.m-plan { padding: var(--space-2) 0; }
+.m-plan .rng-lite { position: static; }
+.m-plan .rng-lite svg { display: block; height: auto; }
+.m-plan .rng-lite text { font-size: 0.72px; }
+.m-btn > span { display: grid; gap: 2px; padding: var(--space-2) 0; }
+.m-btn small { color: var(--text-muted); font-size: 13px; font-weight: 400; }
+.m-news, .m-hosts { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.m-news li { padding-left: var(--space-3); border-left: 3px solid var(--border-strong); font-size: 15px; }
+.m-news li[data-side="red"] { border-color: var(--state-compromised); }
+.m-news li[data-side="violet"] { border-color: var(--forecast); }
+.m-news li[data-side="teal"] { border-color: var(--state-contained); }
+.m-hosts li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

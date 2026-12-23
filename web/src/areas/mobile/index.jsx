@@ -2,6 +2,7 @@ import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { SimulationBadge, StaleBanner, ToastProvider } from '../../shared/components.jsx'
 import { ThemeToggle } from '../../shared/theme-context.jsx'
 import { useWorldState } from '../../shared/usePolling.js'
+import DefendScreen from './DefendScreen.jsx'
 import { AlertDetailScreen, AlertsScreen, ForecastScreen, HistoryScreen, HomeScreen } from './screens.jsx'
 import { highAlertCount } from './logic.js'
 import { useAuth } from '../../shared/AuthContext.jsx'
@@ -17,7 +18,7 @@ export function TabBar({ state }) {
     ['/mobile', 'Home', '⌂', true],
     ['/mobile/alerts', 'Alerts', '△', false],
     ['/mobile/forecast', 'Forecast', '◌', false],
-    ['/incidents', 'Cases', '◉', false],
+    ['/mobile/defend', 'Defend', '⬡', false],
     ['/mobile/history', 'History', '◷', false],
   ]
   return (
@@ -48,6 +49,7 @@ export default function MobileApp() {
           <Route path="alerts" element={<AlertsScreen state={state} />} />
           <Route path="alerts/:id" element={<AlertDetailScreen state={state} />} />
           <Route path="forecast" element={<ForecastScreen state={state} canOperate={canOperate} />} />
+          <Route path="defend" element={<DefendScreen canOperate={canOperate} />} />
           <Route path="history" element={<HistoryScreen state={state} />} />
           <Route path="*" element={<Navigate to="/mobile" replace />} />
         </Routes>

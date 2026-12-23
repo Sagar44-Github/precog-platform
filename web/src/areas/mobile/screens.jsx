@@ -9,6 +9,7 @@ import {
   AccuracyCounter, AlertCard, AttackPath2D, AuditVerifyCard, ContainFlow, EngagementCard,
   ForecastBars, OutcomeCard, SeverityBadge, StateChip, ThreatLevelCard, mitreUrl, mobileClient,
 } from './components.jsx'
+import { inAndroidApp } from './nativeApp.js'
 import { filterAlerts, formatTime, hostName, hostState, latestEngagement } from './logic.js'
 
 // The phone screens (owner: GRAPH). Each screen receives the live world state as "state".
@@ -130,6 +131,7 @@ export function HistoryScreen({ state, client = mobileClient, initialSessions = 
   return (
     <div className="m-screen">
       <h1 className="m-title">History</h1>
+      <Link className="m-btn" to="/incidents">Open the incident cases</Link>
       <section className="m-card"><AccuracyCounter metrics={state.metrics} /><ForecastAccuracyChart metrics={state.metrics} /></section>
       <EngagementCard engagement={engagement} />
       <AuditVerifyCard client={client} />
@@ -148,7 +150,7 @@ export function HistoryScreen({ state, client = mobileClient, initialSessions = 
             <p className="m-caption">{report.notes}</p>
           </div>)}
       </section>
-      <section className="m-card"><h2>About this data</h2><p style={{ margin: 0 }} className="m-caption">All data in this app is simulated. To install the app, use your browser&apos;s Add to Home Screen.</p></section>
+      <section className="m-card"><h2>About this data</h2><p style={{ margin: 0 }} className="m-caption">All data in this app is simulated. {inAndroidApp() ? 'This is the Android app.' : 'There is an Android app with notifications and a fingerprint check (android/README.md in the project). On a hosted address, the browser can also add this page to the home screen.'}</p></section>
     </div>
   )
 }
@@ -157,7 +159,7 @@ export function HistoryScreen({ state, client = mobileClient, initialSessions = 
 export function PushPrimer() {
   const push = usePushRegistration()
   const [hidden, setHidden] = useState(() => { try { return window.localStorage.getItem('precog-push-primer') === 'no' } catch (e) { return false } })
-  if (push.status !== 'prompt' || hidden) return null
+  if (push.status !== 'prompt' || hidden || inAndroidApp()) return null // the Android app has its own notifications
   const dismiss = () => { try { window.localStorage.setItem('precog-push-primer', 'no') } catch (e) { /* storage may be blocked */ } setHidden(true) }
   return (
     <section className="m-card m-primer">

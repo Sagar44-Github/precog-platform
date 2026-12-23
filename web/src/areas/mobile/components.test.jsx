@@ -228,7 +228,7 @@ test('history screen includes verify audit log button and engagement card', () =
 
 test('the tab bar has five tabs, a high-alert count and a forecast dot', () => {
   const out = html(<TabBar state={state} />)
-  for (const word of ['Home', 'Alerts', 'Cases', 'Forecast', 'History']) assert.match(out, new RegExp(word))
+  for (const word of ['Home', 'Alerts', 'Forecast', 'Defend', 'History']) assert.match(out, new RegExp(word))
   assert.match(out, /1 high alerts/)
   assert.match(out, /A forecast is pending/)
 })

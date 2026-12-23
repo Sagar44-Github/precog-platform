@@ -494,6 +494,19 @@ export default function RangeApp() {
     return () => clearInterval(id)
   }, [stale, ingest])
 
+  // The phone app can defend this same session (/mobile/defend). Only news is taken in, so nothing redraws in between.
+  const sessionId = session?.session_id
+  useEffect(() => {
+    if (!sessionId || stale) return undefined
+    const id = setInterval(() => {
+      if (document.hidden) return
+      api.rangeSession(lastSeq.current).then((s) => {
+        if (s.session_id === sessionId && s.events?.at(-1)?.seq > lastSeq.current) ingest(s)
+      }).catch(() => {}) // a lost connection is noticed, and said, by the next action
+    }, 3000)
+    return () => clearInterval(id)
+  }, [sessionId, stale, ingest])
+
   // ---------- actions ----------
   const runAction = useCallback(async (actionId, selectionOverride) => {
     const meta = ACTIONS_BY_ID[actionId]

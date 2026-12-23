@@ -7,6 +7,7 @@ import {
   containmentTargetKey, formatTime, forecastRows, hostStateMeta, initialContain, mitreUrl, outcomeText,
   hostName, proposeContainmentAction, selectContainmentTarget, severityMeta, sliderComplete, threatLevel,
 } from './logic.js'
+import { confirmWithFingerprint, inAndroidApp } from './nativeApp.js'
 
 // Phone-screen building blocks (owner: GRAPH). Colours only come from CSS variables (see mobile.css and shared/theme.css).
 
@@ -168,15 +169,15 @@ const SHEET_COPY = {
   },
 }
 
-export function ConfirmationSheet({ mode = 'contain', targetName, secondsLeft, sending, message = '', onConfirm, onCancel }) {
+export function ConfirmationSheet({ mode = 'contain', targetName, title: given, summary, secondsLeft, sending, message = '', onConfirm, onCancel }) {
   const copy = SHEET_COPY[mode] || SHEET_COPY.contain
-  const title = copy.heading(targetName)
+  const title = given || copy.heading(targetName)
   return (
     <>
       <div className="m-sheet-backdrop" />
       <div className="m-sheet" role="dialog" aria-modal="true" aria-label={title}>
         <h2 style={{ margin: 0 }}>{title}</h2>
-        <p style={{ margin: 0 }}>{copy.summary}</p>
+        <p style={{ margin: 0 }}>{summary || copy.summary}</p>
         <SlideToConfirm onConfirm={onConfirm} disabled={sending} />
         <button type="button" className="m-btn m-btn-text" onClick={onCancel} disabled={sending}>Cancel</button>
         <p className="m-caption m-mono" style={{ margin: 0 }}>{Number.isFinite(secondsLeft) ? `${secondsLeft} s left` : 'Expiry not reported by the server'}</p>
@@ -243,10 +244,18 @@ export function ContainFlow({ state, hostId = null, client = mobileClient, onDon
     return () => clearInterval(timer)
   }, [flow.step])
 
-  const confirm = () => {
+  const confirm = async () => {
     if (flow.step !== 'confirming' || confirmingRef.current) return
     const confirmationTargetKey = targetKey
     confirmingRef.current = true
+    // In the Android app the fingerprint comes after the slide. Until it is given, nothing is sent.
+    if (inAndroidApp()) {
+      const copy = SHEET_COPY[flow.mode] || SHEET_COPY.contain
+      if (!await confirmWithFingerprint(copy.heading(target.name), 'Simulated: nothing on a real network changes.') || targetKeyRef.current !== confirmationTargetKey) {
+        confirmingRef.current = false
+        return
+      }
+    }
     confirmingTargetKeyRef.current = confirmationTargetKey
     dispatch({ type: 'confirm' })
     confirmContainmentAction(client, flow.action)

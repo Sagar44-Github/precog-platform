@@ -127,11 +127,11 @@ export default function LandingPage() {
         <section id="phone" className="ld-part ld-phone" aria-labelledby="phone-title">
           <div>
             <h2 id="phone-title">The same alarm, in your pocket</h2>
-            <p className="ld-lead">The phone app follows the same attack live.</p>
+            <p className="ld-lead">The Android app follows the same attack live. The laptop attacks, the phone defends.</p>
             <ul>
-              <li><b>See it.</b> The threat level and the newest alerts, in plain words.</li>
+              <li><b>Hear of it.</b> A notification when a computer is taken over, even while the app is closed.</li>
               <li><b>Know what comes next.</b> The three most likely targets, with their odds.</li>
-              <li><b>Stop it.</b> Slide to confirm, so a slip of the thumb does nothing.</li>
+              <li><b>Stop it.</b> Slide, then your fingerprint. A slip of the thumb does nothing.</li>
             </ul>
           </div>
           <div className="ld-phones">

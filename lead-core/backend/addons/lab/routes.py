@@ -11,7 +11,7 @@ import json
 from flask import Response, current_app, jsonify, request
 from flask_login import current_user
 
-from .. import auth
+from .. import auth, mobile_news
 from ..errors import ApiError
 from ..routes import bp
 from . import netgen
@@ -285,6 +285,19 @@ def range_audit_verify():
     session = labs()["range"].get(_user())
     with session.lock:
         return jsonify(session.verify_audit())
+
+
+# ---------- the phone app ----------
+@bp.get("/mobile/news")
+@auth.json_login_required
+def phone_news():
+    # Asked every few seconds by the Android app while it is closed (android/, WatchService).
+    session = labs()["range"].peek(_user())
+    items = mobile_news.from_replay(current_app.extensions["precog"]["world"].snapshot())
+    if session is not None:
+        with session.lock:
+            items += mobile_news.from_console(session)
+    return jsonify({"news": items})
 
 
 # ---------- results export ----------

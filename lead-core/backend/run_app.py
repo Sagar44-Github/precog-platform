@@ -5,6 +5,7 @@ It never edits a NIDS file. It imports NIDS's Flask app and adjusts it from the 
 """
 import logging
 import os
+import socket
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -144,14 +145,27 @@ def create_app():
     return flask_app
 
 
+def wifi_address():
+    """This computer's address on the local network. Nothing is sent: it only asks which network card would be used."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("10.255.255.255", 1))
+            return probe.getsockname()[0]
+        except OSError:
+            return None
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     flask_app = create_app()
-    host = os.environ.get("HOST", "127.0.0.1")
+    # --phone: also answer the phone app on the same Wi-Fi. Otherwise only this computer can connect.
+    host = os.environ.get("HOST") or ("0.0.0.0" if "--phone" in sys.argv[1:] else "127.0.0.1")
     port = int(os.environ.get("PORT", "5000"))
     from waitress import serve
 
-    print("Backend ready:  http://%s:%d/app/   (API: /api/x/health)" % (host, port))
+    print("Backend ready:  http://%s:%d/app/   (API: /api/x/health)" % ("127.0.0.1" if host == "0.0.0.0" else host, port))
+    if host == "0.0.0.0" and wifi_address():
+        print("In the phone app type:  %s:%d" % (wifi_address(), port))
     serve(flask_app, host=host, port=port, threads=4)  # waitress works on Windows; never debug mode
 
 
