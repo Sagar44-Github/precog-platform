@@ -585,7 +585,7 @@
   .rng-lite { inset: 80px var(--sp-2) 150px var(--sp-2); }
 }
 
-/* Landing hero (three/LandingCity.jsx): the same city with quieter, smaller labels. */
+/* The public pages (three/CityStage.jsx): the same network with quieter, smaller labels. */
 .landing-city .rng-label { padding: 2px var(--sp-1); }
 .landing-city .rng-label-host:not(.state-compromised):not(.state-contained) span { display: none; }
 @media (max-width: 720px) {

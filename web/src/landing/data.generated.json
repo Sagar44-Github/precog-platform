@@ -8,7 +8,7 @@
     "contracts/data/hosts.json": "b815311f20f8c534d1e218675431640ef1bae23f454edf2337d579277b525762",
     "graph/graph_net/data/topology.json": "a89405d7204cb4bc0118c4d89f5b55d4265f13f4628bf64a6ae5e0273ff42ee6",
     "detect/detect_events/data/attack_techniques.json": "2047ff8c11396b09bb2d449e48cbfb840f4702b342e0d2ab98aed79be9aba05c",
-    "web/landing.config.json": "968cd8dfbb5a0e9e12e445c4ccb6246a4ae3b071a7bb7268d653cf8adf584769"
+    "web/landing.config.json": "cfdb9ef1b032bf2b4b04b001dde1f5875bd77a54846adf82f1ce12b32592e932"
   },
   "simulation": {
     "label": "SIMULATION",
@@ -310,78 +310,33 @@
     "unseenRateMaxPercent": 6,
     "notes": "Attack = any class except BENIGN. 44043 rows after removing 12537 duplicates. Share of each attack type still flagged as an attack when the model was trained WITHOUT it: Bot 0.00, BruteForce 0.06, DoS 0.03, Infiltration 0.00, PortScan 0.04, WebAttack 0.01. This is lab data from a public sample, not live traffic, and it is not comparable with NIDS's live Isolation Forest detector."
   },
-  "chapters": [
-    {
-      "number": "01",
-      "id": "detect",
-      "label": "Detect",
-      "title": "A packet becomes evidence.",
-      "body": "Scripted traffic enters the detector. The replay marks the compromised host in plain view.",
-      "status": "shipped"
-    },
-    {
-      "number": "02",
-      "id": "reconstruct",
-      "label": "Reconstruct",
-      "title": "The path records what changed.",
-      "body": "Read the observed compromise separately from the attempted move. ATT&CK labels describe the scripted events.",
-      "status": "shipped"
-    },
-    {
-      "number": "03",
-      "id": "forecast",
-      "label": "Forecast",
-      "title": "Three reachable futures, ranked.",
-      "body": "The model ranks feasible next hosts from repository transition counts. Each share is derived from those counts.",
-      "status": "shipped"
-    },
-    {
-      "number": "04",
-      "id": "act",
-      "label": "Act",
-      "title": "A proposal is not an action.",
-      "body": "Review the predicted target, then confirm the simulated response. No real network is changed.",
-      "status": "shipped"
-    },
-    {
-      "number": "05",
-      "id": "reevaluate",
-      "label": "Re-evaluate",
-      "title": "The blocked move resolves as a hit.",
-      "body": "The forecast is scored against the observed replay. Held-out evaluations also include misses.",
-      "status": "shipped"
-    },
-    {
-      "number": "06",
-      "id": "evidence",
-      "label": "Evidence",
-      "title": "Read the numbers with their limits.",
-      "body": "These results come from held-out or public sample data. They do not establish live detection or protection quality.",
-      "status": "shipped"
-    },
-    {
-      "number": "07",
-      "id": "enter",
-      "label": "Enter",
-      "title": "A closed loop, ready to replay.",
-      "body": "Detect, forecast, act, and re-evaluate in one scripted demonstration.",
-      "status": "shipped"
-    }
-  ],
   "credits": {
     "institution": "Dayananda Sagar Academy of Technology and Management",
     "course": "CSE · Semester 5 · Project-Based Learning",
-    "guide": "Precog SOC project documentation",
-    "team": []
+    "guide": "Dr. Nandini C, Vice Principal and Head of Department",
+    "team": [
+      {
+        "name": "Sagar R",
+        "role": "Team lead: backend, Precog Engine, integration"
+      },
+      {
+        "name": "Neha",
+        "role": "Flow features, attack detection, security events, ATT&CK"
+      },
+      {
+        "name": "Pallavi Bammanni",
+        "role": "Data, simulation, attack graph, phone app"
+      },
+      {
+        "name": "Preethi S Pujari",
+        "role": "3D network, charts, push messages, containment"
+      }
+    ]
   },
   "attribution": {
     "attackgraph": "attackgraph; MIT License.",
     "networkx": "NetworkX; BSD-3-Clause License.",
     "three": "Three.js; MIT License.",
     "nids": "123dars/NIDS; MIT License."
-  },
-  "copy": {
-    "promise": "See where the attacker goes next, before they get there.",
-    "product": "Precog SOC detects an intrusion, reconstructs how it spread, forecasts the next host, and lets an analyst contain it in two confirmed steps. Everything you see is a simulation."
   }
 }

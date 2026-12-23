@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../../shared/api.js'
 import { useTheme } from '../../../shared/theme-context.jsx'
-import { cssVar, Glyph } from '../../console/range/hud/bits.jsx'
+import { cssVar, Glyph } from '../../console/range/hud/glyph.jsx'
 import { bitsOf, count, spotIn } from './logic.js'
 
 const GRID = 16

@@ -12,7 +12,7 @@
     "preview": "vite preview --port 4173",
     "pretest": "npm run build-landing-data",
     "test": "node --test scripts/run-tests-paths.test.mjs && node scripts/run-tests.mjs",
-    "audit:landing": "node scripts/landing-browser-audit.mjs",
+    "e2e:landing": "node scripts/landing-e2e.mjs",
     "e2e:pages": "node scripts/pages-e2e.mjs",
     "e2e:containment": "node scripts/containment-e2e.mjs",
     "e2e:demo": "node scripts/demo-e2e.mjs",

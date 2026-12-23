@@ -1,6 +1,23 @@
 {
   "institution": "Dayananda Sagar Academy of Technology and Management",
   "course": "CSE · Semester 5 · Project-Based Learning",
-  "guide": "Precog SOC project documentation",
-  "team": []
+  "guide": "Dr. Nandini C, Vice Principal and Head of Department",
+  "team": [
+    {
+      "name": "Sagar R",
+      "role": "Team lead: backend, Precog Engine, integration"
+    },
+    {
+      "name": "Neha",
+      "role": "Flow features, attack detection, security events, ATT&CK"
+    },
+    {
+      "name": "Pallavi Bammanni",
+      "role": "Data, simulation, attack graph, phone app"
+    },
+    {
+      "name": "Preethi S Pujari",
+      "role": "3D network, charts, push messages, containment"
+    }
+  ]
 }

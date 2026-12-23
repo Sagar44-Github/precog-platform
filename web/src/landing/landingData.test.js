@@ -15,7 +15,7 @@ test('generated landing data matches every checked repository source hash', () =
   assert.equal(data.simulation.attemptTechniqueId, 'T1021.004')
   assert.equal(data.simulation.blockedHit, data.forecast.top1.hostId === data.simulation.attemptedTo)
   assert.deepEqual(data.evaluation.top3, { nodeModel: 100, ruleBased: 100, uniform: 100 })
-  assert.equal(data.chapters.every((chapter) => chapter.status === 'shipped'), true)
+  assert.ok(data.credits.team.length > 0 && data.credits.team.every((m) => m.name && m.role), 'everyone in the team is named with their part')
 })
 
 test('staleness check rejects a missing or edited generated data file', () => {

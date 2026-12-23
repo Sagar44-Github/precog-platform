@@ -21,14 +21,16 @@ test('routes follow real links from the internet to the entry host', () => {
   for (const id of route.links) assert.ok(linkIds.has(id))
 })
 
-test('each Golden Path step maps to the right city state', () => {
+test('each moment of the story maps to the right state of the network', () => {
   const sim = data.simulation
   assert.deepEqual(landingSession(0).hosts, {})
   assert.equal(landingSession(0).forecast, null)
   assert.equal(landingSession(1).hosts[sim.entryHost].state, 'compromised')
-  const forecast = landingSession(3).forecast
+  const forecast = landingSession(2).forecast
   assert.equal(forecast.from_host, sim.attemptedFrom)
   assert.deepEqual(forecast.targets.map((t) => t.host_id), data.forecast.candidates.map((c) => c.hostId))
   assert.equal(forecast.targets[0].confidence, data.forecast.candidates[0].confidence)
+  assert.equal(landingSession(3).hosts[sim.attemptedTo].state, 'contained')
   assert.equal(landingSession(4).hosts[sim.attemptedTo].state, 'contained')
+  assert.equal(landingSession(4).forecast, null, 'the forecast is settled once the move is made')
 })

@@ -17,16 +17,6 @@ const INPUTS = {
   config: 'web/landing.config.json',
 }
 
-const CHAPTER_COPY = [
-  { id: 'detect', label: 'Detect', title: 'A packet becomes evidence.', body: 'Scripted traffic enters the detector. The replay marks the compromised host in plain view.', status: 'shipped' },
-  { id: 'reconstruct', label: 'Reconstruct', title: 'The path records what changed.', body: 'Read the observed compromise separately from the attempted move. ATT&CK labels describe the scripted events.', status: 'shipped' },
-  { id: 'forecast', label: 'Forecast', title: 'Three reachable futures, ranked.', body: 'The model ranks feasible next hosts from repository transition counts. Each share is derived from those counts.', status: 'shipped' },
-  { id: 'act', label: 'Act', title: 'A proposal is not an action.', body: 'Review the predicted target, then confirm the simulated response. No real network is changed.', status: 'shipped' },
-  { id: 'reevaluate', label: 'Re-evaluate', title: 'The blocked move resolves as a hit.', body: 'The forecast is scored against the observed replay. Held-out evaluations also include misses.', status: 'shipped' },
-  { id: 'evidence', label: 'Evidence', title: 'Read the numbers with their limits.', body: 'These results come from held-out or public sample data. They do not establish live detection or protection quality.', status: 'shipped' },
-  { id: 'enter', label: 'Enter', title: 'A closed loop, ready to replay.', body: 'Detect, forecast, act, and re-evaluate in one scripted demonstration.', status: 'shipped' },
-]
-
 function jsonInput(root, relativePath) {
   const path = resolve(root, relativePath)
   const bytes = readFileSync(path)
@@ -166,7 +156,6 @@ export function buildLandingData(root = PROJECT_ROOT) {
       unseenRateMaxPercent: rate.max,
       notes: detector.notes,
     },
-    chapters: CHAPTER_COPY.filter((chapter) => chapter.status === 'shipped').map((chapter, index) => ({ number: String(index + 1).padStart(2, '0'), ...chapter })),
     credits: source.config.value,
     attribution: {
       mitreNotice: techniques.notice,
@@ -174,10 +163,6 @@ export function buildLandingData(root = PROJECT_ROOT) {
       networkx: 'NetworkX; BSD-3-Clause License.',
       three: 'Three.js; MIT License.',
       nids: '123dars/NIDS; MIT License.',
-    },
-    copy: {
-      promise: 'See where the attacker goes next, before they get there.',
-      product: 'Precog SOC detects an intrusion, reconstructs how it spread, forecasts the next host, and lets an analyst contain it in two confirmed steps. Everything you see is a simulation.',
     },
   }
 }

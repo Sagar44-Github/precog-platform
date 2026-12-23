@@ -133,7 +133,7 @@ still there (now `/app/scenarios/replay`, **Scenarios → Replay**; see section 
 | Fallbacks | Lite 2D map; software-renderer detection picks the low preset; auto-downgrade when frame time stays high | `engine/quality.js` |
 | Guided demo, help, save/load | step-by-step guide, shortcut sheet, session file export and deterministic replay | `/range/export`, `/range/import` |
 
-The landing hero (`web/src/three/LandingCity.jsx`) renders the same 3D city with the demo-6 network, driven by the
+The landing page (`web/src/three/CityStage.jsx`, see `LANDING_DESIGN.md`) renders the same 3D city with the demo-6 network, driven by the
 Golden Path steps and the real forecast numbers.
 
 ## 9. Verification (Phase 5)

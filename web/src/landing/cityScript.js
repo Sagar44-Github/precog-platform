@@ -1,4 +1,4 @@
-// Pure helpers for the landing page's 3D city (three/LandingCity.jsx): kept free of WebGL so they can be
+// Pure helpers for the landing page's 3D city (three/CityStage.jsx): kept free of WebGL so they can be
 // unit-tested.
 import data from './data.generated.json'
 import { demoState } from './demoState.js'
@@ -36,12 +36,12 @@ export function routeBetween(net, from, to) {
   return { path, links }
 }
 
-/** The range "session view" that matches a Golden Path step. */
+/** The console's "session view" at one moment of the story. */
 export function landingSession(step) {
   const state = demoState(step)
   const sim = data.simulation
   const hosts = {}
-  if (state.detected) hosts[sim.entryHost] = { state: 'compromised', detected: true }
+  if (state.breached) hosts[sim.entryHost] = { state: 'compromised', detected: true }
   if (state.contained) hosts[sim.attemptedTo] = { state: 'contained' }
   const forecast = state.forecast
     ? {
@@ -57,7 +57,7 @@ export function landingSession(step) {
     links: {},
     isolated_zones: [],
     defender: { inspect_links: [] },
-    attacker: { position: state.detected ? sim.entryHost : null },
+    attacker: { position: state.breached ? sim.entryHost : null },
     forecast,
   }
 }
