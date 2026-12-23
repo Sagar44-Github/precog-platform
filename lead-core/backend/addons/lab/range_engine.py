@@ -314,6 +314,10 @@ class RangeSession:
                                                                      ", and was detected" if detected else ""),
                            path=nodes, links=link_ids, extra=dict(extra or {}, roll=round(roll, 4), p=base_probability, detected=detected), score=delta)
 
+    def attempt(self, action, source, target, verb):
+        """A move that works for certain, unless the defender stops it (the class game)."""
+        return self._attempt("attacker", action, source, target, 1.0, verb)
+
     def _detection_chance(self, target):
         zone = self.hosts[target]["zone"] if target in self.hosts else "campus"
         return {"core": 0.55, "datacenter": 0.45, "servers": 0.35, "dmz": 0.3, "campus": 0.2, "iot": 0.1}.get(zone, 0.2)

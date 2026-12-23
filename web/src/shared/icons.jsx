@@ -1,4 +1,5 @@
 const paths = {
+  diamond: <path d="M12 3.5 20.5 12 12 20.5 3.5 12z" fill="currentColor" />,
   home: <><path d="m3.5 11 8.5-7 8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5" /></>,
   check: <><circle cx="12" cy="12" r="9" /><path d="m8 12.2 2.8 2.8L16 9.6" /></>,
   bell: <><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7Z" /><path d="M10 20.2a2.2 2.2 0 0 0 4 0" /></>,

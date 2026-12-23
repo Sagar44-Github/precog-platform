@@ -18,13 +18,13 @@ export class NetworkError extends Error {
   }
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, headers = {}) {
   let response
   try {
     response = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'X-Precog-Request': '1' },
+      headers: body === undefined ? headers : { 'Content-Type': 'application/json', 'X-Precog-Request': '1' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch (error) {
@@ -248,6 +248,14 @@ export const api = {
   stegoSurvive: (id, test) => apiGet(`/api/x/lab/stego/survival/${encodeURIComponent(id)}/${encodeURIComponent(test)}`),
   stegoScoreboard: (part) => apiGet(`/api/x/lab/stego/scoreboard/${encodeURIComponent(part)}`),
   stegoMeasure: (fields) => apiForm('/api/x/lab/stego/measure', fields),
+  // the class game (addons/classgame): the host's room, and the players without an account
+  classRoom: () => apiGet('/api/x/class/room'),
+  classOpen: (rounds, seconds) => apiPost('/api/x/class/room', { rounds, seconds }),
+  classNetwork: () => apiGet('/api/x/class/room/network'),
+  classStep: (step, body = {}) => apiPost(`/api/x/class/room/${step}`, body),
+  classJoin: (code, name) => apiPost('/api/x/class/join', { code, name }),
+  classPlay: (code, token) => request('GET', `/api/x/class/play/${encodeURIComponent(code)}`, undefined, { 'X-Precog-Player': token }),
+  classVote: (code, token, choice) => apiPost('/api/x/class/vote', { code, token, choice }),
   // secret photos: from the phone app to the Stego Lab (addons/phone/secret_photo.py)
   photoSend: (fields) => apiForm('/api/x/phone/photos', fields),
   photosSent: () => apiGet('/api/x/phone/photos'),

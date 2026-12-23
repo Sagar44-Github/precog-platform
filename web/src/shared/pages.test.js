@@ -10,7 +10,7 @@ const routes = [...app.matchAll(/^ {2}'(\/[^']*)': page\(/gm)].map((m) => m[1])
 const hasPage = (path) => path === '/mobile' || routes.some((route) => matchPath(route, path))
 
 test('the sidebar has eight pages, then Settings and Help', () => {
-  assert.deepEqual(PAGES.map((p) => p.label), ['Live console', 'Scenarios', 'Incidents', 'Hosts', 'Forecast model', 'Reports', 'Audit log', 'Phone app'])
+  assert.deepEqual(PAGES.map((p) => p.label), ['Live console', 'Scenarios', 'Incidents', 'Hosts', 'Forecast model', 'Reports', 'Audit log', 'Class game', 'Phone app'])
   assert.deepEqual(FOOT_PAGES.map((p) => p.label), ['Settings', 'Help'])
 })
 

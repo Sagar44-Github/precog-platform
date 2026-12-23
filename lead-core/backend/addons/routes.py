@@ -2146,6 +2146,7 @@ from .lab import routes as _lab_routes  # noqa: E402,F401  (registers the lab, r
 from .lab import workshop_routes as _workshop_routes  # noqa: E402,F401  (the full-page Crypto Lab and Stego Lab)
 from .lab import lab_status as _lab_status  # noqa: E402
 from .phone import routes as _phone_routes  # noqa: E402,F401  (the installed phone app: fingerprint, notifications, secret photo)
+from .classgame import routes as _class_routes  # noqa: E402,F401  (the class game: a room, a code, votes)
 
 
 @bp.route("/<path:rest>", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])

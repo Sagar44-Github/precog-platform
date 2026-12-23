@@ -53,6 +53,7 @@ export const PAGES = [
     ],
   },
   { to: '/audit', label: 'Audit log', icon: 'audit', detail: 'The hash-chained record of every action', keywords: 'hash chain verify log' },
+  { to: '/class', label: 'Class game', icon: 'users', full: true, detail: 'The whole class votes on phones: where does the attacker go next?', keywords: 'quiz vote projector qr code students play kahoot score' },
   { to: '/mobile', label: 'Phone app', icon: 'smartphone', detail: 'Status, alerts, forecast, defending and history on a phone', keywords: 'mobile android defend' },
 ]
 

@@ -9,8 +9,22 @@ import { iconPath } from './hostIcons.jsx'
 
 const Icon = ({ type, size }) => <path className="lite-icon" d={iconPath(type)} transform={`scale(${size / 24}) translate(-12 -12)`} />
 
-/** `route` draws a way from host to host, `cut` ("a>b") marks one step of it as removed. */
-export default function LiteMap({ network, session, selection, onSelect, arrangement = null, route = [], cut = '' }) {
+const MARK = 0.95 // radius of a letter
+/** Gives every letter a free place beside its host. Hosts in one rack stand closer together than their letters are wide. */
+function placeMarks(marks) {
+  const taken = []
+  return marks.map((m) => {
+    const far = m.size / 2 + MARK * 0.72
+    const spots = [1, 1.7, 2.4, 3.1].flatMap((k) => [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1.3, 0], [1.3, 0], [0, -1.3]].map(([dx, dz]) => [m.x + dx * far * k, m.z + dz * far * k]))
+    const at = spots.find(([x, z]) => taken.every(([a, b]) => Math.hypot(a - x, b - z) > MARK * 2.1)) || spots[0]
+    taken.push(at)
+    const near = m.size / 2 / Math.hypot(at[0] - m.x, at[1] - m.z) // the line ends at the host's edge, not on its icon
+    return { ...m, at, from: [m.x + (at[0] - m.x) * near, m.z + (at[1] - m.z) * near] }
+  })
+}
+
+/** `route` draws a way from host to host, `cut` ("a>b") marks one step of it as removed, `marks` puts a letter on hosts. */
+export default function LiteMap({ network, session, selection, onSelect, arrangement = null, route = [], cut = '', marks = {} }) {
   const layout = useMemo(() => (network ? applyArrangement(computeLayout(network), arrangement) : null), [network, arrangement])
   const routes = useMemo(() => (layout ? routeLinks(network.links || [], layout) : {}), [network, layout])
   if (!layout) return <div className="rng-lite"><p className="rng-empty">No network yet.</p></div>
@@ -86,16 +100,19 @@ export default function LiteMap({ network, session, selection, onSelect, arrange
           const r = size / 2
           const badge = `translate(${r * 0.86} ${-r * 0.86}) scale(${size > 1 ? 1 : 0.55})`
           return (
-            <g key={h.id} data-host={h.id} className={`lite-host state-${st} ${selected ? 'is-selected' : ''} ${h.decoy ? 'is-decoy' : ''} ${h.crown_jewel ? 'is-crown' : ''}`} transform={`translate(${x} ${z})`} onClick={(e) => { e.stopPropagation(); onSelect({ kind: 'host', id: h.id }) }} role="button" aria-label={`${f ? `${Math.round(f.confidence * 100)}% ` : ''}${h.name}: ${st}${f ? ', forecast' : ''}`}>
+            <g key={h.id} data-host={h.id} className={`lite-host state-${st} ${selected ? 'is-selected' : ''} ${h.decoy ? 'is-decoy' : ''} ${h.crown_jewel ? 'is-crown' : ''}`} transform={`translate(${x} ${z})`} onClick={(e) => { e.stopPropagation(); onSelect({ kind: 'host', id: h.id }) }} role="button" aria-label={`${marks[h.id] ? `${marks[h.id]} ` : ''}${f ? `${Math.round(f.confidence * 100)}% ` : ''}${h.name}: ${st}${f ? ', forecast' : ''}`}>
               {st === 'shadowed' ? <rect className="ring" x={-r - 0.22} y={-r - 0.22} width={size + 0.44} height={size + 0.44} rx={r * 0.4} /> : null}
               <rect className="tile" x={-r} y={-r} width={size} height={size} rx={r * 0.28} />
               <Icon type={h.type} size={size * 0.68} />
               {st === 'compromised' ? <path className="badge" d="M0 -0.48L0.48 0L0 0.48L-0.48 0Z" transform={badge} /> : st === 'contained' ? <rect className="badge" x="-0.36" y="-0.36" width="0.72" height="0.72" transform={badge} /> : null}
               {f ? <text y={-r - 0.3} textAnchor="middle" className="lite-pct">{Math.round(f.confidence * 100)}%</text> : null}
-              {small || selected || st !== 'normal' || h.crown_jewel || f ? <text y={r + 0.75} textAnchor="middle">{h.name}</text> : null}
+              {small || marks[h.id] || selected || st !== 'normal' || h.crown_jewel || f ? <text y={r + 0.75} textAnchor="middle">{h.name}</text> : null}
             </g>
           )
         })}
+        {placeMarks(Object.entries(marks).filter(([id]) => pos(id)).map(([id, letter]) => ({ id, letter, ...spot(id) }))).map((m) => (
+          <g key={`mark-${m.id}`} className="lite-mark" aria-hidden="true"><path d={`M${m.from[0]} ${m.from[1]}L${m.at[0]} ${m.at[1]}`} /><g transform={`translate(${m.at[0]} ${m.at[1]})`}><circle r={MARK} /><text y="0.42" textAnchor="middle">{m.letter}</text></g></g>
+        ))}
       </svg>
     </div>
   )

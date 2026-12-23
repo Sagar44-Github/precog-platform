@@ -38,6 +38,7 @@ const WORKSPACE = {
   '/forecasts/data': page(datasets),
   '/forecasts/data/:id': page(datasets, 'DatasetDetailPage'),
   '/forecasts/:id': page(precog, 'ForecastDetailPage'),
+  '/class': page(() => import('./areas/classgame/HostPage.jsx')),
   '/reports': page(() => import('./areas/ops/reports.jsx')),
   '/reports/runs': page(replay, 'RunListPage'),
   '/reports/runs/compare': page(replay, 'RunComparePage'),
@@ -51,6 +52,7 @@ const WORKSPACE = {
 }
 
 const LandingPage = lazy(() => import('./landing/LandingPage.jsx'))
+const JoinPage = lazy(() => import('./areas/classgame/JoinPage.jsx'))
 const MobileApp = lazy(() => import('./areas/mobile/index.jsx'))
 const loading = <LoadingState />
 
@@ -78,6 +80,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/start" element={<Start />} />
           {Object.entries(WORKSPACE).map(([path, Page]) => <Route key={path} path={path} element={<WorkspacePage><Page /></WorkspacePage>} />)}
+          <Route path="/join/:code?" element={<Suspense fallback={loading}><JoinPage /></Suspense>} />
           {/* The phone app has its own header and tab bar, so it runs full screen rather than inside the desktop shell. */}
           <Route path="/mobile/*" element={<RequireAuth><Suspense fallback={loading}><MobileApp /></Suspense></RequireAuth>} />
           {Object.entries(MOVED).map(([from, to]) => <Route key={from} path={from} element={<Moved to={to} />} />)}

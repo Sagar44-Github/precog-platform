@@ -1,7 +1,7 @@
 /* The live console's visual system: one token set, built on the shared theme tokens (shared/theme.css) so light
    and dark follow the app theme. Every rule in range.css uses these names; tokens.test.js keeps it that way.
    Scoped to the console, so the replay console and the other pages keep their own look. */
-.rng-app, .landing-city, .ld-stego-view, .lab-page, .replay-map, .m-plan {
+.rng-app, .landing-city, .ld-stego-view, .lab-page, .replay-map, .m-plan, .cg-plan {
   /* Neutrals: three surface levels, three text levels, one border and one strong border. */
   --ui-sunken: var(--surface-sunken);
   --ui-surface: var(--surface);
