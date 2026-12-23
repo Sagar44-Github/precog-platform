@@ -1,13 +1,14 @@
 """The installed phone app: the fingerprint check (addons/phone/passkeys.py) and the notifications (web_push.py)."""
 import hashlib
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
-from conftest import ADMIN_PASSWORD
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]  # set by conftest.py
 HOST, ORIGIN = "localhost", "http://localhost"
 
 

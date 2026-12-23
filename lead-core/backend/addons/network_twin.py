@@ -103,7 +103,10 @@ class NetworkTwin:
         for host in ordered:
             stats = zone_stats[host.get("zone", "unknown")]
             stats["host_count"] += 1
-            stats[states.get(host["host_id"], "normal") + "_count"] += 1
+            # The contract has no count for a shadowed host: it is in host_count and keeps its state in "items".
+            count = states.get(host["host_id"], "normal") + "_count"
+            if count in stats:
+                stats[count] += 1
         edge_bundles = defaultdict(int)
         page_edges = []
         page_ids = {host["host_id"] for host in page}

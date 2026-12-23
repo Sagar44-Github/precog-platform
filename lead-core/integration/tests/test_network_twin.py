@@ -23,6 +23,25 @@ def test_topology_summary_pages_filters_and_aggregates(logged_in, ctx):
     assert ctx["world"].version == before_version
 
 
+@pytest.mark.parametrize("state, counted_as", [
+    ("compromised", "compromised_count"), ("contained", "contained_count"), ("shadowed", None),
+])
+def test_topology_summary_answers_for_every_host_state(logged_in, ctx, state, counted_as):
+    graph = ctx["hooks"].require("graph")
+    graph.reset()
+    try:
+        graph.set_host_state("server-b", state)
+        response = logged_in.get("/api/x/topology/summary?offset=0&limit=100")
+        assert response.status_code == 200, response.get_json()
+        body = response.get_json()
+        assert {host["host_id"]: host["state"] for host in body["items"]}["server-b"] == state
+        dmz = next(zone for zone in body["zones"] if zone["zone"] == "dmz")
+        assert dmz["host_count"] == 1 and dmz["normal_count"] == 0
+        assert {name for name in ("compromised_count", "contained_count") if dmz[name]} == ({counted_as} if counted_as else set())
+    finally:
+        graph.reset()
+
+
 @pytest.mark.parametrize("query", [
     "offset=-1", "offset=not-a-number", "limit=0", "limit=201",
     "q=" + ("x" * 121), "zone=" + ("z" * 81),
