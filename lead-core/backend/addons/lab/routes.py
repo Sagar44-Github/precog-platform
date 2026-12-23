@@ -154,7 +154,7 @@ def range_presets():
         {"id": "sandbox", "name": "Sandbox", "you": "both sides", "text": "Drive the attacker and the defender yourself."},
         {"id": "red", "name": "Red team", "you": "attacker", "text": "Reach the crown-jewel host while a defender AI reacts to Precog."},
         {"id": "blue", "name": "Blue team", "you": "defender", "text": "Stop a scripted adversary following the most likely attack path."},
-        {"id": "auto", "name": "Auto-adversary", "you": "defender", "text": "Defend against an adaptive attacker driven by Precog's own transition model."}]})
+        {"id": "auto", "name": "Auto-adversary", "you": "defender", "text": "Defend against an attacker that weighs how easy and how valuable each host is, and learns from its failures."}]})
 
 
 @bp.get("/range/generate")

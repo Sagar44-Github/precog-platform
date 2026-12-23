@@ -31,6 +31,8 @@ class PrecogLab:
         root = Path(ctx.config.repo_root)
         self.training_path = root / "graph" / "graph_replay" / "training" / "sequences.json"
         self.evaluation_path = root / "lead-core" / "precog" / "results" / "precog_evaluation.json"
+        self.fresh_path = root / "lead-core" / "precog" / "results" / "fresh_attacks.json"
+        self.anomaly_path = root / "detect" / "offline_model" / "results" / "anomaly_report.json"
         self.model_path = root / "lead-core" / "precog" / "precog_engine" / "data" / "node_model.json"
         self.detection_path = root / "detect" / "offline_model" / "results" / "detection_report.json"
         self.data_dir = Path(ctx.config.data_dir) / "analytics"
@@ -257,7 +259,9 @@ class PrecogLab:
         evaluation = self.shipped_evaluation()
         dataset = self.dataset_context
         detection = json.loads(self.detection_path.read_text(encoding="utf-8")) if self.detection_path.is_file() and (dataset is None or dataset.detector_mode == "nids-live") else None
-        return {"evaluation": evaluation, "model_card": self.model_card(), "technique_source": getattr(self.engine.layer, "default_source", "lookup") if self.engine else "lookup",
+        extra = {name: json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+                 for name, path in (("fresh_attacks", self.fresh_path), ("anomaly_report", self.anomaly_path))}
+        return {"evaluation": evaluation, **extra, "model_card": self.model_card(), "technique_source": getattr(self.engine.layer, "default_source", "lookup") if self.engine else "lookup",
                 "detection_report": detection, "live_metrics": self.ctx.world.metrics()}
 
     def run_evaluation(self, seed, test_fraction, grid):

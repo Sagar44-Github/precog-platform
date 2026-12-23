@@ -5,6 +5,8 @@
     "lead-core/precog/results/precog_evaluation.json": "b626ee6a00f7f11d195daf6ad4ac107cd2417e4086bfe1811e6f6db64d0c45ba",
     "lead-core/precog/precog_engine/data/node_model.json": "3385e07d6507dc62444f34e08c06454c00fa8f0032634a2d4c37f16525599f4d",
     "detect/offline_model/results/detection_report.json": "6b4e9363fb391ea27b6b5cc565f1703fae02a6995160b160cefa693afbcf8a33",
+    "lead-core/precog/results/fresh_attacks.json": "1459ab27cc93c4421dde516882bc394e91f1f813ea436eb9bfa785b02524bfcd",
+    "detect/offline_model/results/anomaly_report.json": "32d871e1af2cbba169731c0127ab43973ffb725401390e5f8accebe7b10251bf",
     "contracts/data/hosts.json": "b815311f20f8c534d1e218675431640ef1bae23f454edf2337d579277b525762",
     "graph/graph_net/data/topology.json": "a89405d7204cb4bc0118c4d89f5b55d4265f13f4628bf64a6ae5e0273ff42ee6",
     "detect/detect_events/data/attack_techniques.json": "2047ff8c11396b09bb2d449e48cbfb840f4702b342e0d2ab98aed79be9aba05c",
@@ -309,6 +311,279 @@
     "unseenRateMinPercent": 0,
     "unseenRateMaxPercent": 6,
     "notes": "Attack = any class except BENIGN. 44043 rows after removing 12537 duplicates. Share of each attack type still flagged as an attack when the model was trained WITHOUT it: Bot 0.00, BruteForce 0.06, DoS 0.03, Infiltration 0.00, PortScan 0.04, WebAttack 0.01. This is lab data from a public sample, not live traffic, and it is not comparable with NIDS's live Isolation Forest detector."
+  },
+  "fresh": {
+    "attacksPerNetwork": 2500,
+    "networks": [
+      {
+        "network": "demo-6",
+        "name": "Demo network",
+        "hosts": 6,
+        "model": "counting",
+        "forecasts": 12644,
+        "mean_candidates": 2.2,
+        "chance": 0.5181,
+        "limit": 0.6079,
+        "precog": 0.6053,
+        "rules": 0.5682,
+        "precog_std_error": 0.0043,
+        "lead_over_rules": 0.0371,
+        "lead_std_error": 0.004
+      },
+      {
+        "network": "office-40",
+        "name": "Live console, office",
+        "hosts": 40,
+        "model": "choice",
+        "forecasts": 9836,
+        "mean_candidates": 9.8,
+        "chance": 0.1446,
+        "counting": 0.3479,
+        "limit": 0.3812,
+        "precog": 0.3803,
+        "rules": 0.3277,
+        "precog_std_error": 0.0049,
+        "lead_over_rules": 0.0527,
+        "lead_std_error": 0.0057
+      },
+      {
+        "network": "enterprise-120",
+        "name": "Live console, enterprise",
+        "hosts": 120,
+        "model": "choice",
+        "forecasts": 10456,
+        "mean_candidates": 12.7,
+        "chance": 0.1095,
+        "counting": 0.2692,
+        "limit": 0.2864,
+        "precog": 0.292,
+        "rules": 0.2577,
+        "precog_std_error": 0.0044,
+        "lead_over_rules": 0.0343,
+        "lead_std_error": 0.0034
+      },
+      {
+        "network": "datacenter-150",
+        "name": "Live console, data centre",
+        "hosts": 150,
+        "model": "choice",
+        "forecasts": 10781,
+        "mean_candidates": 12.8,
+        "chance": 0.1041,
+        "counting": 0.2838,
+        "limit": 0.3071,
+        "precog": 0.3063,
+        "rules": 0.2824,
+        "precog_std_error": 0.0044,
+        "lead_over_rules": 0.0238,
+        "lead_std_error": 0.0032
+      },
+      {
+        "network": "synth-enterprise-30",
+        "name": "Dataset, enterprise",
+        "hosts": 30,
+        "model": "counting",
+        "forecasts": 5248,
+        "mean_candidates": 5.9,
+        "chance": 0.1708,
+        "limit": 0.231,
+        "precog": 0.2247,
+        "rules": 0.1677,
+        "precog_std_error": 0.0058,
+        "lead_over_rules": 0.057,
+        "lead_std_error": 0.0081
+      },
+      {
+        "network": "synth-enterprise-120",
+        "name": "Dataset, enterprise",
+        "hosts": 120,
+        "model": "counting",
+        "forecasts": 5368,
+        "mean_candidates": 8,
+        "chance": 0.1256,
+        "limit": 0.193,
+        "precog": 0.1969,
+        "rules": 0.1537,
+        "precog_std_error": 0.0054,
+        "lead_over_rules": 0.0432,
+        "lead_std_error": 0.0069
+      },
+      {
+        "network": "synth-enterprise-300",
+        "name": "Dataset, enterprise",
+        "hosts": 300,
+        "model": "counting",
+        "forecasts": 5306,
+        "mean_candidates": 8,
+        "chance": 0.1253,
+        "limit": 0.1922,
+        "precog": 0.1936,
+        "rules": 0.1315,
+        "precog_std_error": 0.0054,
+        "lead_over_rules": 0.062,
+        "lead_std_error": 0.0072
+      },
+      {
+        "network": "synth-datacenter-300",
+        "name": "Dataset, data centre",
+        "hosts": 300,
+        "model": "counting",
+        "forecasts": 5554,
+        "mean_candidates": 8,
+        "chance": 0.1253,
+        "limit": 0.1595,
+        "precog": 0.1487,
+        "rules": 0.1161,
+        "precog_std_error": 0.0048,
+        "lead_over_rules": 0.0326,
+        "lead_std_error": 0.0066
+      }
+    ]
+  },
+  "anomaly": {
+    "model": "Nearest-neighbour distance + Local Outlier Factor, trained on normal traffic only",
+    "dataset": "CICIDS2017 (5% sample from the Western OC2 Lab repository)",
+    "splits": 5,
+    "attack_rows": {
+      "Bot": 1437,
+      "BruteForce": 1987,
+      "DoS": 16429,
+      "Infiltration": 36,
+      "PortScan": 324,
+      "WebAttack": 2143
+    },
+    "shown_level": 0.05,
+    "levels": [
+      {
+        "allowed_false_alarms": 0.01,
+        "false_alarms": {
+          "mean": 0.0095,
+          "min": 0.0067,
+          "max": 0.0127
+        },
+        "found": {
+          "Bot": {
+            "mean": 0.0074,
+            "min": 0.0056,
+            "max": 0.0084
+          },
+          "BruteForce": {
+            "mean": 0.0016,
+            "min": 0.0015,
+            "max": 0.002
+          },
+          "DoS": {
+            "mean": 0.2881,
+            "min": 0.2443,
+            "max": 0.3251
+          },
+          "Infiltration": {
+            "mean": 0.5278,
+            "min": 0.4722,
+            "max": 0.5556
+          },
+          "PortScan": {
+            "mean": 0.134,
+            "min": 0.1049,
+            "max": 0.2284
+          },
+          "WebAttack": {
+            "mean": 0.0061,
+            "min": 0,
+            "max": 0.0285
+          }
+        }
+      },
+      {
+        "allowed_false_alarms": 0.02,
+        "false_alarms": {
+          "mean": 0.0192,
+          "min": 0.0154,
+          "max": 0.021
+        },
+        "found": {
+          "Bot": {
+            "mean": 0.0178,
+            "min": 0.016,
+            "max": 0.0188
+          },
+          "BruteForce": {
+            "mean": 0.0037,
+            "min": 0.0015,
+            "max": 0.0065
+          },
+          "DoS": {
+            "mean": 0.5666,
+            "min": 0.4659,
+            "max": 0.6213
+          },
+          "Infiltration": {
+            "mean": 0.8056,
+            "min": 0.6111,
+            "max": 0.8889
+          },
+          "PortScan": {
+            "mean": 0.4,
+            "min": 0.1296,
+            "max": 0.5586
+          },
+          "WebAttack": {
+            "mean": 0.3909,
+            "min": 0.0401,
+            "max": 0.8852
+          }
+        }
+      },
+      {
+        "allowed_false_alarms": 0.05,
+        "false_alarms": {
+          "mean": 0.0504,
+          "min": 0.0452,
+          "max": 0.0569
+        },
+        "found": {
+          "Bot": {
+            "mean": 0.0309,
+            "min": 0.0306,
+            "max": 0.0313
+          },
+          "BruteForce": {
+            "mean": 0.4062,
+            "min": 0.4051,
+            "max": 0.4076
+          },
+          "DoS": {
+            "mean": 0.8632,
+            "min": 0.8481,
+            "max": 0.8876
+          },
+          "Infiltration": {
+            "mean": 0.9278,
+            "min": 0.9167,
+            "max": 0.9444
+          },
+          "PortScan": {
+            "mean": 0.9741,
+            "min": 0.9105,
+            "max": 0.9938
+          },
+          "WebAttack": {
+            "mean": 0.8872,
+            "min": 0.8847,
+            "max": 0.8885
+          }
+        }
+      }
+    ],
+    "notes": "No attack was used in training or for choosing the alarm level. The pair of methods itself was picked from nine after looking at this dataset, so expect somewhat less on other data. Lab data, not live traffic; the live detector does not use this model. At 5% false alarms one normal flow in twenty raises an alarm, far too many to page a person for: it is a second opinion next to the trained detector.",
+    "trained_detector_found": {
+      "Bot": 0,
+      "BruteForce": 0.0609,
+      "DoS": 0.0274,
+      "Infiltration": 0,
+      "PortScan": 0.0401,
+      "WebAttack": 0.0131
+    }
   },
   "credits": {
     "institution": "Dayananda Sagar Academy of Technology and Management",

@@ -259,3 +259,39 @@ def test_range_import_body_limit_is_raised_but_bounded(logged_in):
     assert 32 * 1024 < len(body) < 1024 * 1024
     reply = logged_in.post("/api/x/range/import", data=body, content_type="application/json")
     assert reply.status_code == 200
+
+
+# ---------- the forecast model of the live console ----------
+def test_the_forecast_learned_that_easy_and_valuable_hosts_are_attacked(logged_in):
+    view = _session(logged_in, preset="office-40", seed=7, mode="sandbox")
+    model = view["model"]
+    assert model["kind"].startswith("Target choice model") and model["routes"] > 100 and model["train_ms"] > 0
+    assert model["weights"]["ease of the move"] > 0.8 and model["weights"]["value of the target"] > 0.8, "learned from the simulated attacks"
+
+
+def test_the_same_network_is_learned_once():
+    from addons.lab import netgen
+
+    network = netgen.generate("office-40", 4242)
+    first, second = netgen.train_forecast(network), netgen.train_forecast(network, lambda a, b: 0.5, lambda h: 1)
+    assert first.weights is second.weights and first.markov is second.markov
+    here = network["entry_points"][0]
+    near = sorted({e["dst"] for e in network["attack_edges"] if e["src"] == here})
+    assert first.probabilities(here, near) != second.probabilities(here, near), "each session brings its own view of the network"
+
+
+def test_the_automatic_attacker_never_reads_the_forecast():
+    """Otherwise the forecast would be tested against itself."""
+    from addons.lab.range_engine import RangeSession
+
+    def moves(blind):
+        s = RangeSession("u", "office-40", 11, "auto")
+        if blind:
+            s.model.probabilities = lambda here, candidates, stage=0: {c: 1 / len(candidates) for c in candidates}
+        for _ in range(12):
+            if s.status == "active":
+                s.advance()
+        return [(e["action"], e["source"], e["target"], e["result"]) for e in s.events if e["actor"] == "attacker"]
+
+    seen = moves(False)
+    assert len(seen) > 5 and seen == moves(True)

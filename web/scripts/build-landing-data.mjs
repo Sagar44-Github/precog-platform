@@ -11,6 +11,8 @@ const INPUTS = {
   evaluation: 'lead-core/precog/results/precog_evaluation.json',
   nodeModel: 'lead-core/precog/precog_engine/data/node_model.json',
   detection: 'detect/offline_model/results/detection_report.json',
+  fresh: 'lead-core/precog/results/fresh_attacks.json',
+  anomaly: 'detect/offline_model/results/anomaly_report.json',
   hosts: 'contracts/data/hosts.json',
   topology: 'graph/graph_net/data/topology.json',
   techniques: 'detect/detect_events/data/attack_techniques.json',
@@ -156,6 +158,8 @@ export function buildLandingData(root = PROJECT_ROOT) {
       unseenRateMaxPercent: rate.max,
       notes: detector.notes,
     },
+    fresh: { attacksPerNetwork: source.fresh.value.attacks_per_network, networks: source.fresh.value.networks },
+    anomaly: source.anomaly.value,
     credits: source.config.value,
     attribution: {
       mitreNotice: techniques.notice,

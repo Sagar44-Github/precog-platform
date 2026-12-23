@@ -9,6 +9,8 @@
     "model_card": {"$ref": "forecast_explanation.schema.json#/$defs/model_card"},
     "technique_source": {"enum": ["repo", "lookup"]},
     "detection_report": {"type": ["object", "null"], "additionalProperties": true},
+    "fresh_attacks": {"type": ["object", "null"], "required": ["networks", "attacks_per_network", "notes"], "additionalProperties": true},
+    "anomaly_report": {"type": ["object", "null"], "required": ["levels", "splits", "notes"], "additionalProperties": true},
     "live_metrics": {"type": "object", "additionalProperties": true}
   },
   "additionalProperties": false

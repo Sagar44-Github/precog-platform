@@ -66,3 +66,7 @@
 .precog-profile-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 650px) {.precog-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }.precog-metric { min-height: 78px; padding: 10px; }.precog-metric > b { font-size: 18px; }.precog-targets > span { grid-template-columns: 22px minmax(65px, .8fr) minmax(75px, 1fr); gap: 5px; font-size: 12px; }.precog-confidence { min-width: 0; gap: 4px; font-size: 12px; }.precog-confidence > i { width: 45px; }.precog-forecast-card { gap: 7px; padding: 9px; }.precog-status { grid-column: 1 / 2; }.precog-forecast-main { grid-column: 2 / 3; }.precog-card-arrow { grid-column: 3; grid-row: 1; }.precog-subgrid { grid-template-columns: 1fr; }
 .precog-profile-grid { gap: 6px; }.precog-calibration-table > div { gap: 3px; padding: 7px 5px; font-size: 12px; }.precog-eval-form { grid-template-columns: 1fr; }.precog-eval-form > button, .precog-eval-form > small { grid-column: auto; }.precog-section { padding: 12px; } }
+.precog-measured { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 14px; margin-bottom: 26px; }
+.precog-measured .precog-section { display: grid; align-content: start; gap: 12px; padding: 20px; }
+.precog-measured p { margin: 0; line-height: 1.55; }
+.precog-part { margin: 0 0 12px; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }

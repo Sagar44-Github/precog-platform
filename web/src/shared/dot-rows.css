@@ -1,0 +1,28 @@
+.dot-rows { --dot-rows-mark: var(--forecast); }
+.dot-rows.is-detected { --dot-rows-mark: var(--severity-medium); }
+.dot-rows table { width: 100%; border-collapse: collapse; }
+.dot-rows caption { padding-bottom: 10px; color: var(--text); font-size: 16px; font-weight: 600; text-align: left; }
+.dot-rows th, .dot-rows td { padding: 9px 0; border: 0; background: none; color: var(--text); font-size: 16px; font-weight: 400; text-align: left; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.dot-rows td:nth-child(2) { width: 62%; padding-inline: 16px; }
+.dot-rows tr > :last-child { text-align: right; white-space: nowrap; }
+.dot-rows thead th { color: var(--text-muted); font-size: 14px; vertical-align: bottom; }
+.dot-rows small { display: block; color: var(--text-muted); font-size: 13px; }
+.dot-rows tbody tr:hover { background: var(--surface-raised); }
+.dot-rows-line { position: relative; display: block; height: 22px; }
+.dot-rows-line::before { position: absolute; top: 50%; right: 0; left: 0; height: 1px; background: var(--border-strong); content: ''; }
+.dot-rows-line u { position: absolute; top: calc(50% - 2px); height: 4px; background: var(--dot-rows-mark); }
+.dot-rows i { display: block; box-sizing: border-box; }
+.dot-rows-line i { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.dot-rows i.is-triangle { width: 9px; height: 9px; background: var(--text-muted); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.dot-rows i.is-ring { width: 11px; height: 11px; border: 2px solid var(--text-muted); border-radius: 50%; background: var(--bg); }
+.dot-rows i.is-dot { width: 13px; height: 13px; border-radius: 50%; background: var(--dot-rows-mark); outline: 2px solid var(--bg); }
+.dot-rows i.is-line { width: 3px; height: 20px; background: var(--text); }
+.dot-rows-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.dot-rows-key li { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 14px; white-space: nowrap; }
+.dot-rows-key i { flex: none; }
+.dot-rows-key i.is-line { height: 14px; }
+.dot-rows-scale { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 13px; }
+@media (max-width: 560px) {
+  .dot-rows td:nth-child(2) { width: 50%; padding-inline: 10px; }
+  .dot-rows tbody th small { max-width: 11ch; }
+}

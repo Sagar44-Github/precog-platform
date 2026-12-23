@@ -170,6 +170,15 @@ Routes are split into training and held-out sets with a fixed seed. Alpha and co
 **What does 65.1% mean?**  
 For the six-host generated demo routes, the Top-1 target matched the held-out next host in 65.1% of 149 forecasts. The rule baseline was 63.76%, and uniform was 55.03%. This is not real attacker accuracy. The Top-3 number is 100% because at most three candidates exist, so it does not show a useful improvement.
 
+**Is 65.1% really better than simple rules (63.8%)?**  
+Not proven by that test: it has only 149 forecasts, so the possible error (±3.9 points) is larger than the lead. So we made a bigger one: 2,500 new simulated attacks on each of eight networks (`lead-core/precog/tools/evaluate_fresh.py`). There Precog's first guess beats simple rules on every network by 2.4 to 6.2 points, each time more than three times the possible error. On the demo network it is 60.5% against 56.8%. All attacks are simulated, so this says nothing about real attackers.
+
+**Why not a stronger model, then?**  
+We tried. The attackers in our simulation choose partly at random, so we can calculate the best score anyone could reach: 60.8% on the demo network. Precog is already at 60.5%, so no model can do much better there. On the live console's larger networks counting was not enough, because most connections never appear in training. There a **target choice model** (a conditional logit: how easy is the move, how valuable is the target, how often did it happen before) lifts the first guess from 34.8% to 38.0% on the 40-host network, where the best possible is 38.1%.
+
+**Does the automatic attacker use Precog's forecast?**  
+Not any more. It used to weigh the forecast when choosing, which made the forecast look better than it was. It now chooses by ease and value only, and a test makes sure it never reads the forecast.
+
 **Does the model use alerts or packet features?**  
 No. The current host ranking uses the route transition model, feasible candidates, and supported route-stage/zone context. Detector labels, ports, bytes, and ATT&CK techniques do not affect the host score. Technique prediction is a separate hint.
 
@@ -259,6 +268,21 @@ The DETECT part also contains an offline LCCDE ensemble experiment using LightGB
 
 These high scores apply to a **random test split from the same prepared dataset**, not future traffic. The experiment also hid one attack class from training at a time. In those checks, the hidden attack detection rate ranged from 0% to 6% by class. That is a crucial limitation: high scores on familiar labels do not mean the model recognizes an attack type it has never seen. The offline experiment is separate from the live NIDS detector and should not be presented as its accuracy.
 
+### Anomaly detection: the answer to unknown attack types
+
+`detect/offline_model/run_anomaly.py` tests a second detector that learns **only normal traffic** and flags what does not fit, so no attack type is new to it. Mean of five random splits, with false alarms on 5% of normal traffic:
+
+| Attack type | Trained detector, type left out | Anomaly detector |
+|---|---:|---:|
+| Port scan | 4% | 97% |
+| Infiltration (only 36 rows) | 0% | 93% |
+| Web attack | 1% | 89% |
+| DoS | 3% | 86% |
+| Brute force | 6% | 41% |
+| Bot | 0% | 3% |
+
+Say the price too: 5% false alarms is far too many to page a person for. With only 2%, it finds 36% on average instead of 68%. Bot traffic looks like normal traffic to it. The live detector does not use this model.
+
 ### Live NIDS detector and generated-pack modes
 
 The demo replay calls the vendored NIDS Isolation Forest detector. The project does not present a comparable held-out score for this live replay detector in the saved offline report. Avoid borrowing the offline LCCDE score and attributing it to NIDS. For larger generated packs, `labels` mode replays known generated labels and is not prospective detection; `graph-novelty` is a simple first-seen-edge heuristic, not a trained detector. They are demonstration modes, so do not report their replay label agreement as real detector accuracy.
@@ -291,6 +315,8 @@ The demo replay calls the vendored NIDS Isolation Forest detector. The project d
 - Backend startup and composition: `lead-core/backend/run_app.py`, `lead-core/backend/addons/loader.py`
 - Hook contracts and shared state: `lead-core/backend/addons/hooks.py`, `lead-core/backend/addons/world_state.py`, `contracts/schemas/`
 - Precog algorithm and runtime: `lead-core/precog/precog_engine/model.py`, `lead-core/precog/precog_engine/engine.py`, `lead-core/precog/precog_engine/technique_layer.py`
+- Live console forecast: `lead-core/precog/precog_engine/choice.py`, `train_forecast` in `lead-core/backend/addons/lab/netgen.py`
+- Larger tests: `lead-core/precog/tools/evaluate_fresh.py`, `detect/offline_model/run_anomaly.py`
 - Evaluation: `lead-core/precog/precog_engine/evaluation.py`, `lead-core/precog/precog_engine/metrics.py`, `lead-core/precog/tools/evaluate_precog.py`
 - Workspace isolation: `lead-core/backend/addons/workspaces.py`, `docs/WORKSPACES.md`
 - Current prediction analysis and caveats: `docs/PRECOG_PREDICTION_AUDIT.md`

@@ -8,7 +8,7 @@ random.Random, and the cryptographic keys of the simulated channels are derived 
 save/load work: an exported session is the seed plus the ordered input log, and import replays it.
 
 Real components used here (not imitations):
-    Precog forecasts     precog_engine.model.NodeModel trained on routes sampled from the generated network,
+    Precog forecasts     precog_engine.choice.ChoiceModel trained on routes sampled from the generated network,
                          metrics from precog_engine.metrics.session_metrics (precision@1/@3, calibration bins)
     encrypted C2         graph_channel.crypto: X25519 + HKDF + AES-256-GCM (ChannelCrypto)
     hidden data          graph_channel.lsb.embed on a generated cover, checked by detect_events.stego chi-square
@@ -53,8 +53,6 @@ class RangeSession:
             self.network = netgen.generate(preset, seed)
         except ValueError as exc:
             raise ApiError("bad_request", str(exc), 400) from None
-        from precog_engine.model import NodeModel
-
         self.owner, self.preset, self.seed, self.mode = owner, preset, seed, mode
         self.session_id = "rng-" + hashlib.sha256(("%s|%s|%d|%s|%s" % (owner, preset, seed, mode, secrets.token_hex(4))).encode()).hexdigest()[:10]
         self.created_at = _now()
@@ -63,15 +61,12 @@ class RangeSession:
         self.audit_hook = audit_hook
         self.replaying = False
         self.lock = threading.RLock()
-        zones = {h["id"]: h["zone"] for h in self.network["hosts"]}
-        t = time.perf_counter()
-        self.model = NodeModel.train(self.network["training"]["routes"], alpha=0.1, host_zones=zones)
-        self.model_train_ms = round((time.perf_counter() - t) * 1000, 2)
         self.hosts = {h["id"]: h for h in self.network["hosts"]}
         self.adj = netgen.physical_adjacency(self.network)
         self.edges = {}
         for e in self.network["attack_edges"]:
             self.edges.setdefault(e["src"], {})[e["dst"]] = e
+        self.model = netgen.train_forecast(self.network, lambda here, there: self.edges[here][there]["probability"], lambda host: self.hosts[host]["criticality"])
         self.state = {hid: {"state": "normal", "scanned": False, "persistence": False, "patched": [], "detected": False,
                             "decoy": False, "isolated": False} for hid in self.hosts}
         self.links = {l["id"]: {"state": "normal", "load": l["base_load"], "encrypted": False, "tampered": False}
@@ -101,7 +96,7 @@ class RangeSession:
         self._event("system", "session_start", None, None, "success",
                     "%s network generated (seed %d): %d hosts, %d links, %d attack edges. Precog trained on %d routes in %.1f ms." % (
                         self.network["name"], seed, self.network["counts"]["hosts"], self.network["counts"]["links"],
-                        self.network["counts"]["attack_edges"], self.network["training"]["route_count"], self.model_train_ms))
+                        self.network["counts"]["attack_edges"], self.network["training"]["route_count"], self.model.train_ms))
 
     # ---------- setup helpers ----------
     def _plan_route(self):
@@ -936,7 +931,8 @@ class RangeSession:
                     if src not in (None, "internet") and a["memory"].get(hop, 0) < 2:
                         return hop, src
                 break
-        # adaptive: Precog's own transition probabilities x exploitability x value, minus what it learned
+        # adaptive: ease x value (as in the simulated attacks Precog learned from), minus what it learned here. It never
+        # looks at the forecast: an attacker that follows Precog's own numbers would make every forecast look good.
         best = None
         for src in a["foothold"]:
             if self.state[src]["state"] != "compromised":
@@ -944,13 +940,10 @@ class RangeSession:
             candidates = [c for c in self.feasible_targets(src) if c not in a["burned"]]
             if not candidates:
                 continue
-            stage = a["path"].index(src) if src in a["path"] else 0
-            probs = self.model.probabilities(src, candidates, stage=stage)
             for c in candidates:
-                edge = self.edges[src][c]
-                value = (probs.get(c, 0) + 0.05) * (0.4 + edge["probability"]) * (1 + self.hosts[c]["criticality"] / 2.5)
+                value = self.edges[src][c]["probability"] ** 1.4 * self.hosts[c]["criticality"] ** 1.3
                 value /= (1 + 2.5 * a["memory"].get(c, 0))
-                value *= self.rng.uniform(0.85, 1.15)
+                value *= self.rng.uniform(0.6, 1.4)
                 if best is None or value > best[0]:
                     best = (value, c, src)
         return (best[1], best[2]) if best else (None, None)
@@ -987,8 +980,8 @@ class RangeSession:
             "forecast": copy.deepcopy(self.pending_forecast), "forecasts": copy.deepcopy(self.forecasts[-60:]),
             "metrics": m, "events": [e for e in self.events if e["seq"] > since], "last_seq": len(self.events),
             "packets": self.packets[-20:], "route_hint": self.route if self.mode == "blue" else None,
-            "model": {"kind": "NodeModel (first-order Markov + route-stage/zone backoff)", "alpha": self.model.alpha,
-                      "train_ms": self.model_train_ms, "routes": self.network["training"]["route_count"]},
+            "model": {**self.model.describe(),
+                      "train_ms": self.model.train_ms, "routes": self.network["training"]["route_count"]},
             "audit_head": self.audit_head,
         }
         if include_network:

@@ -123,6 +123,8 @@ def test_model_overview_returns_held_out_baselines_and_separate_detector_report(
     assert body["evaluation"]["node_model"]["precision_at_1"] == 0.651
     assert body["evaluation"]["baseline_rule_based"]["precision_at_1"] == 0.6376
     assert "not live" in body["detection_report"]["notes"]
+    assert len(body["fresh_attacks"]["networks"]) == 8 and body["fresh_attacks"]["networks"][0]["hosts"] == 6
+    assert body["anomaly_report"]["shown_level"] in [level["allowed_false_alarms"] for level in body["anomaly_report"]["levels"]]
 
 
 def test_new_precog_contract_samples_validate(ctx):

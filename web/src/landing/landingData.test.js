@@ -9,7 +9,7 @@ test('generated landing data matches every checked repository source hash', () =
   const result = checkGeneratedData()
   assert.equal(result.fresh, true, 'run npm run build-landing-data to refresh stale landing data')
   const data = JSON.parse(readFileSync(OUTPUT_PATH, 'utf8'))
-  assert.equal(Object.keys(data.sourceHashes).length, 8)
+  assert.equal(Object.keys(data.sourceHashes).length, 10)
   assert.equal(data.simulation.hostsCount, 6)
   assert.deepEqual(data.forecast.candidates.map(({ percent }) => percent), [45, 39, 16])
   assert.equal(data.simulation.attemptTechniqueId, 'T1021.004')

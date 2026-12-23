@@ -41,7 +41,8 @@ WebCrypto only works on https or localhost. Elsewhere the first demo says so ins
 `npm run build-landing-data` reads the result files in the repository, records their hashes and writes
 `web/src/landing/data.generated.json`; it runs before every test and build, and a test fails when the file is out of date.
 No number is typed by hand. The sentence that compares Precog with simple rules is worked out from the numbers and their
-standard errors (`landing/verdict.js`): it only claims a win that is larger than the possible error.
+standard errors (`shared/measured.jsx`, `landing/verdict.js`): it only claims a win that is larger than the possible error.
+The two charts are the same parts as on **Forecast model → How good is it?**
 
 `landingRules.test.js` keeps the limits on the page (simulation, held-out data, unseen attack types, no claim about future
 or live traffic) and keeps colour codes out of the sources. Institution, course, guide and team are in

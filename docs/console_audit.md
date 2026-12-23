@@ -124,7 +124,7 @@ still there (now `/app/scenarios/replay`, **Scenarios → Replay**; see section 
 | Session control | pick a network (demo-6, office-40, enterprise-120, datacenter-150) and mode (sandbox, red, blue, auto), start, step one tick, run/pause at 1×/2×/4×, reset | `/api/x/range/session`, `/tick`, `/reset` |
 | Network view | 3D districts per zone, instanced hosts, conduits; click, Shift+drag box select, right-click action ring (keys 1–9) | `/range/action`, `/range/confirm`, `/range/cancel` |
 | Attack / defend tools | 9 attacker and 8 defender actions; contain, cut channel and isolate zone ask for confirmation with an expiring token | range engine rules (`addons/lab/range_engine.py`) |
-| Forecast | violet fields and % labels for Precog's ranked next hosts, outcome when the next move lands | Precog `NodeModel` via `/range/forecasts` |
+| Forecast | violet fields and % labels for Precog's ranked next hosts, outcome when the next move lands | Precog's target choice model (`precog_engine/choice.py`) via `/range/forecasts` |
 | Crypto Lab (own page, `/console/crypto`) | one message in six 3D steps, four ciphers compared, five attacks, file lock, passwords, signatures, inside AES | `/lab/crypto/*` (trace checked against the `cryptography` library on every request) |
 | Stego Lab (own page, `/console/stego`) | hide a message or file in a picture or sound, before/after slider, magnifier, six detectors, seventeen kinds of damage | `/lab/stego/*` (row by row is the real `lsb.py`; "pairs" is DETECT's chi-square) |
 | Results tab | crypto, stego, range Precog metrics, CSV / LaTeX export | `/results` |

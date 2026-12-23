@@ -1,0 +1,145 @@
+{
+ "model": "Nearest-neighbour distance + Local Outlier Factor, trained on normal traffic only",
+ "dataset": "CICIDS2017 (5% sample from the Western OC2 Lab repository)",
+ "splits": 5,
+ "attack_rows": {
+  "Bot": 1437,
+  "BruteForce": 1987,
+  "DoS": 16429,
+  "Infiltration": 36,
+  "PortScan": 324,
+  "WebAttack": 2143
+ },
+ "shown_level": 0.05,
+ "levels": [
+  {
+   "allowed_false_alarms": 0.01,
+   "false_alarms": {
+    "mean": 0.0095,
+    "min": 0.0067,
+    "max": 0.0127
+   },
+   "found": {
+    "Bot": {
+     "mean": 0.0074,
+     "min": 0.0056,
+     "max": 0.0084
+    },
+    "BruteForce": {
+     "mean": 0.0016,
+     "min": 0.0015,
+     "max": 0.002
+    },
+    "DoS": {
+     "mean": 0.2881,
+     "min": 0.2443,
+     "max": 0.3251
+    },
+    "Infiltration": {
+     "mean": 0.5278,
+     "min": 0.4722,
+     "max": 0.5556
+    },
+    "PortScan": {
+     "mean": 0.134,
+     "min": 0.1049,
+     "max": 0.2284
+    },
+    "WebAttack": {
+     "mean": 0.0061,
+     "min": 0.0,
+     "max": 0.0285
+    }
+   }
+  },
+  {
+   "allowed_false_alarms": 0.02,
+   "false_alarms": {
+    "mean": 0.0192,
+    "min": 0.0154,
+    "max": 0.021
+   },
+   "found": {
+    "Bot": {
+     "mean": 0.0178,
+     "min": 0.016,
+     "max": 0.0188
+    },
+    "BruteForce": {
+     "mean": 0.0037,
+     "min": 0.0015,
+     "max": 0.0065
+    },
+    "DoS": {
+     "mean": 0.5666,
+     "min": 0.4659,
+     "max": 0.6213
+    },
+    "Infiltration": {
+     "mean": 0.8056,
+     "min": 0.6111,
+     "max": 0.8889
+    },
+    "PortScan": {
+     "mean": 0.4,
+     "min": 0.1296,
+     "max": 0.5586
+    },
+    "WebAttack": {
+     "mean": 0.3909,
+     "min": 0.0401,
+     "max": 0.8852
+    }
+   }
+  },
+  {
+   "allowed_false_alarms": 0.05,
+   "false_alarms": {
+    "mean": 0.0504,
+    "min": 0.0452,
+    "max": 0.0569
+   },
+   "found": {
+    "Bot": {
+     "mean": 0.0309,
+     "min": 0.0306,
+     "max": 0.0313
+    },
+    "BruteForce": {
+     "mean": 0.4062,
+     "min": 0.4051,
+     "max": 0.4076
+    },
+    "DoS": {
+     "mean": 0.8632,
+     "min": 0.8481,
+     "max": 0.8876
+    },
+    "Infiltration": {
+     "mean": 0.9278,
+     "min": 0.9167,
+     "max": 0.9444
+    },
+    "PortScan": {
+     "mean": 0.9741,
+     "min": 0.9105,
+     "max": 0.9938
+    },
+    "WebAttack": {
+     "mean": 0.8872,
+     "min": 0.8847,
+     "max": 0.8885
+    }
+   }
+  }
+ ],
+ "notes": "No attack was used in training or for choosing the alarm level. The pair of methods itself was picked from nine after looking at this dataset, so expect somewhat less on other data. Lab data, not live traffic; the live detector does not use this model. At 5% false alarms one normal flow in twenty raises an alarm, far too many to page a person for: it is a second opinion next to the trained detector.",
+ "trained_detector_found": {
+  "Bot": 0.0,
+  "BruteForce": 0.0609,
+  "DoS": 0.0274,
+  "Infiltration": 0.0,
+  "PortScan": 0.0401,
+  "WebAttack": 0.0131
+ }
+}

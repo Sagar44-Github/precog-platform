@@ -13,7 +13,7 @@ A network has
     attack_edges    feasible attacker moves (src host -> dst host over an allowed, exposed service) with probability
     entry_points    hosts reachable from outside (DMZ services) or by phishing (campus endpoints)
     crown_jewel     the most critical data-centre database
-    training        attack routes sampled from the same graph; Precog's NodeModel is trained on them
+    training        attack routes sampled from the same graph; Precog's forecast model is trained on them (train_forecast)
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ import hashlib
 import json
 import math
 import random
+import time
 from collections import deque
 
 ZONES = {
@@ -241,7 +242,7 @@ def _infra_and_links(hosts, rng):
 
 
 def _sample_routes(hosts, edges, entry_points, crown, rng, count):
-    """Attack campaigns sampled on this graph; they train Precog's transition model (real NodeModel.train)."""
+    """Attack campaigns sampled on this graph; they train Precog's forecast model (train_forecast below)."""
     by_src = {}
     for e in edges:
         by_src.setdefault(e["src"], []).append(e)
@@ -332,6 +333,34 @@ def generate(preset="office-40", seed=1337):
     }
     network["digest"] = hashlib.sha256(json.dumps({k: v for k, v in network.items() if k != "training"}, sort_keys=True).encode()).hexdigest()
     return network
+
+
+_FORECASTS = {}  # what was learned per network: the same network and seed always gives the same model
+
+
+def train_forecast(network, edge_probability=None, criticality=None):
+    """Precog's model for this network. The two lookups say how easy a move is and what a host is worth right now; a live
+    session passes its own, so decoys count from the moment they stand."""
+    from precog_engine.choice import ChoiceModel
+
+    reach, ease = {}, {}
+    for e in network["attack_edges"]:
+        reach.setdefault(e["src"], []).append(e["dst"])
+        ease[(e["src"], e["dst"])] = e["probability"]
+    value = {h["id"]: h["criticality"] for h in network["hosts"]}
+    learned = _FORECASTS.get(network["digest"])
+    if learned is None:
+        started = time.perf_counter()
+        learned = ChoiceModel.train(network["training"]["routes"], lambda here, there: ease[(here, there)], value.__getitem__,
+                                    lambda here, path: [c for c in reach.get(here, []) if c not in path],
+                                    alpha=0.1, host_zones={h["id"]: h["zone"] for h in network["hosts"]})
+        learned.train_ms = round((time.perf_counter() - started) * 1000, 2)
+        if len(_FORECASTS) >= 8:
+            _FORECASTS.pop(next(iter(_FORECASTS)))
+        _FORECASTS[network["digest"]] = learned
+    model = ChoiceModel(learned.markov, learned.weights, edge_probability or learned._edge_probability, criticality or learned._criticality)
+    model.train_ms = learned.train_ms  # what learning took, also when it was learned for an earlier session
+    return model
 
 
 def physical_adjacency(network):

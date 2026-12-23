@@ -322,6 +322,12 @@ Detection plus a graph is a solved problem. The contribution here is what happen
 P(j | i) = ( count(i -> j) + alpha ) / ( sum over candidates k of count(i -> k) + alpha * number_of_candidates )
 ```
 
+That is the model of the demo replay and of the datasets. The **live console** draws new networks with 6 to 150 hosts, where most connections are never seen in training, so counting alone says little. There Precog adds a **target choice model** (`precog_engine/choice.py`, a conditional logit): it learns from the simulated attacks how much an easy move, a valuable target and earlier moves matter, and scores hosts it has never seen attacked, a new decoy included.
+
+```text
+score(i -> j) = w1 * log ease(i -> j) + w2 * log value(j) + w3 * log P(j | i)        P'(j | i) = softmax over the candidates of i
+```
+
 `i` is the compromised host, `j` a candidate, and `alpha` a small smoothing constant (starting at 0.1 and tuned on the training split). Candidates are the hosts **reachable from `i`** along feasible paths, excluding hosts already compromised or contained.
 
 <details>
@@ -1145,7 +1151,14 @@ Security ML is judged on rigour, so the method is fixed up front, not retrofitte
 | Calibration | Forecasts grouped into confidence bins of width 0.1; each bin's average stated confidence vs its observed hit rate |
 | Containment success rate | Of held-out scenarios where Contain was applied to a predicted host, the share in which the chain ended early |
 
-Numbers are produced by the evaluation scripts and surfaced in the app's **History** tab (including the honest note that unseen attacks are mostly missed). They are deliberately **not hard-coded in this README**.
+Numbers are produced by the evaluation scripts and surfaced in the app's **History** tab (including the honest note that the trained detector mostly misses attack types it never saw). **Forecast model → How good is it?** and the front page also show the two larger tests. The numbers are deliberately **not hard-coded in this README**.
+
+| Test | Command | Result file |
+|---|---|---|
+| The demo network, held-out routes | `python lead-core/precog/tools/evaluate_precog.py` | `lead-core/precog/results/precog_evaluation.json` |
+| Eight networks (6 to 300 hosts), 2,500 new simulated attacks each, against simple rules, guessing and the best possible score | `python lead-core/precog/tools/evaluate_fresh.py` | `lead-core/precog/results/fresh_attacks.json` |
+| The trained detector on CICIDS2017, each attack type left out once | `python detect/offline_model/run_evaluation.py` | `detect/offline_model/results/detection_report.json` |
+| The anomaly detector, which learns normal traffic only, on all attack types | `python detect/offline_model/run_anomaly.py` | `detect/offline_model/results/anomaly_report.json` |
 
 ---
 
